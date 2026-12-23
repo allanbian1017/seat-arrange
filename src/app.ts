@@ -4,10 +4,12 @@ import * as Text from './i18n.ts';
 import type { Label, Language, Words } from './i18n.ts';
 import * as Sheet from './sheet.ts';
 
+interface ExcelCell { v?: unknown; w?: string } // the stored value, and the text Excel shows
+type ExcelSheet = Record<string, ExcelCell> | undefined; // undefined: SheetJS could not read it
 /** The parts of SheetJS used here. It is loaded only when an Excel file is opened. */
 interface ExcelReader {
-  read(data: Uint8Array, options: { type: 'array' }): { SheetNames: string[]; Sheets: Record<string, unknown> };
-  utils: { sheet_to_json(sheet: unknown, options: { header: 1; raw: false; defval: '' }): unknown[][] };
+  read(data: Uint8Array, options: { type: 'array' }): { SheetNames: string[]; Sheets: Record<string, ExcelSheet> };
+  utils: { sheet_to_json(sheet: ExcelSheet, options: { header: 1; raw: false; defval: '' }): unknown[][] };
 }
 declare global {
   interface Window { XLSX?: ExcelReader }
@@ -550,6 +552,14 @@ function loadExcelReader(): Promise<ExcelReader> {
   });
 }
 
+/** Excel shows a number of 12 or more digits as 1.12024E+11. Put its digits back. */
+function showAllDigits(sheet: ExcelSheet) {
+  for (const cell of Object.values(sheet ?? {})) {
+    if (Number.isSafeInteger(cell.v) && /E\+\d+$/i.test(cell.w ?? '')) cell.w = String(cell.v);
+  }
+  return sheet;
+}
+
 async function readFile(file: File) {
   const turn = ++fileTurn;
   $('file-name').textContent = file.name;
@@ -562,7 +572,7 @@ async function readFile(file: File) {
       const excel = await loadExcelReader();
       const book = excel.read(bytes, { type: 'array' });
       for (const name of book.SheetNames) { // the first sheet that has students
-        result = Core.rowsToStudents(excel.utils.sheet_to_json(book.Sheets[name], { header: 1, raw: false, defval: '' }));
+        result = Core.rowsToStudents(excel.utils.sheet_to_json(showAllDigits(book.Sheets[name]), { header: 1, raw: false, defval: '' }));
         if (result.students.length) break;
       }
     } else if (/\.(xlsx?|csv|tsv|txt)$/i.test(file.name) && !bytes.subarray(0, 1000).some((b) => b === 0 && bytes[0] !== 0xff)) {
@@ -623,7 +633,7 @@ function adopt(students: Entry[]) {
 }
 
 function useSample() {
-  adopt(T.sample.map((name, i) => ({ no: String(i + 1), name })));
+  adopt(T.sample.map((name, i) => ({ no: `A${1001 + i}`, name })));
 }
 
 applyLanguage();

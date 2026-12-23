@@ -9,7 +9,29 @@ async function chooseFile(page: Page, name: string, buffer: Buffer) {
   await page.locator('#file').setInputFiles({ name, mimeType: 'application/octet-stream', buffer });
 }
 
+const excelFile = (sheet: XLSX.WorkSheet, bookType: 'xlsx' | 'xls'): Buffer => {
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet);
+  return XLSX.write(book, { type: 'buffer', bookType });
+};
+
+for (const type of ['xlsx', 'xls', 'csv'] as const) {
+  test(`student numbers such as A1015 import from .${type}`, async ({ page }) => {
+    const rows = [['座號', '學號', '姓名'], ['1', 'A1015', '王小明'], ['2', 'A1002', '陳怡君']];
+    const file = type === 'csv' ? Buffer.from(rows.join('\r\n')) : excelFile(XLSX.utils.aoa_to_sheet(rows), type);
+    await chooseFile(page, `class.${type}`, file);
+    await expect(page.locator('#list-text')).toHaveValue('A1015\t王小明\nA1002\t陳怡君');
+  });
+}
+
 for (const type of ['xlsx', 'xls'] as const) {
+  test(`student numbers stored as numbers in .${type} keep every digit`, async ({ page }) => {
+    const sheet = XLSX.utils.aoa_to_sheet([['學號', '姓名'], [1015, '王小明'], [15, '陳怡君'], [112024001001, '林志豪']]);
+    sheet.A3.z = '0000'; // Excel shows 15 as 0015
+    await chooseFile(page, `class.${type}`, excelFile(sheet, type));
+    await expect(page.locator('#list-text')).toHaveValue('1015\t王小明\n0015\t陳怡君\n112024001001\t林志豪');
+  });
+
   test(`imports an Excel .${type} file`, async ({ page }) => {
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['學號', '姓名'], ['01', '王小明'], ['02', '陳怡君']]));

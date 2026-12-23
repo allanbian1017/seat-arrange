@@ -117,6 +117,7 @@ function findHeader(rows: string[][]): { at: number; blocks: Block[] } | null {
 function guessColumns(rows: string[][]): Block[] {
   const width = Math.max(...rows.map((r) => r.length));
   let no: { c: number; distinct: number } | null = null;
+  let lettered: { c: number; distinct: number } | null = null;
   let name: { c: number; distinct: number } | null = null;
   let textColumns = 0;
   for (let c = 0; c < width; c++) {
@@ -126,11 +127,14 @@ function guessColumns(rows: string[][]): Block[] {
     const share = (re: RegExp) => cells.filter((v) => re.test(v)).length / cells.length;
     if (share(LOOKS_LIKE_NUMBER) >= 0.8) {
       if (!no || distinct > no.distinct) no = { c, distinct };
+      if (cells.every((v) => /^[A-Za-z]/.test(v)) && (!lettered || distinct > lettered.distinct)) lettered = { c, distinct };
     } else if (share(LOOKS_LIKE_NAME) >= 0.5) {
       textColumns++;
       if (!name || distinct > name.distinct) name = { c, distinct };
     }
   }
+  // Beside a name, "A1015" is the student number and plain digits are a row counter.
+  if (no && name && lettered && lettered.distinct === no.distinct) no = lettered;
   // "Wong, Alice" typed without numbers splits into two text columns.
   if (!no && textColumns === 2 && width === 2) return [{ no: -1, name: [0, 1] }];
   return [{ no: no ? no.c : -1, name: [name ? name.c : no && no.c === 0 ? 1 : 0] }];
