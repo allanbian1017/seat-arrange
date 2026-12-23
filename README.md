@@ -48,4 +48,6 @@ The browser tests use Chromium on a fresh build in `.test-site`, so they never c
 
 Each `git commit` first runs lint, the type check, the unit tests and the smoke tests, and stops if any fail. Commits that only touch `docs` or `.md` files skip this. To add a browser test to the commit checks, tag it `{ tag: '@smoke' }`. The checks read the files as they are on disk, including changes you have not staged. `git commit --no-verify` skips them in an emergency.
 
+GitHub runs everything again on each pull request and each push to `main` (`.github/workflows/ci.yml`). When a browser test fails there, the run's `playwright-traces` download shows what happened, step by step.
+
 Git holds only the source. `node_modules` and `upload` are ignored, because `npm install` and `npm run build` recreate them. The Excel reader (SheetJS) comes from the publisher's own site, `cdn.sheetjs.com`, which is where it releases current versions.
