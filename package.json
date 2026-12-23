@@ -1,0 +1,16 @@
+{
+  "name": "seating-chart",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc",
+    "test": "node --test",
+    "build": "tsc && node build.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  }
+}
