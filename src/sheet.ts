@@ -91,7 +91,7 @@ function draw(plan: Plan, T: Words, date = new Date()) {
     if (all.length > lines.length) lines[4] = ellipsize(ctx, lines[4] + ' …', width);
     const start = bottom - (lines.length - 1) * 56;
     ctx.fillStyle = INK;
-    lines.forEach((l, i) => ctx.fillText(l, MARGIN + indent, start + i * 56));
+    lines.forEach((l, i) => { ctx.fillText(l, MARGIN + indent, start + i * 56); });
     ctx.font = font(40, 700);
     ctx.fillText(label, MARGIN, start);
     bottom = start - 90;
@@ -200,7 +200,7 @@ export function pdfFromJpeg(jpeg: Uint8Array, width: number, height: number, tit
   });
   const xref = length;
   add(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`);
-  offsets.forEach((o) => add(`${String(o).padStart(10, '0')} 00000 n \n`));
+  offsets.forEach((o) => { add(`${String(o).padStart(10, '0')} 00000 n \n`); });
   add(`trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   const out = new Uint8Array(length);
   let pos = 0;

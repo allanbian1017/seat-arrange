@@ -11,11 +11,11 @@
 <header class="bar">
   <h1 class="title"><input id="title" data-t-label="className" data-t-placeholder="className" aria-label="班級名稱" placeholder="班級名稱" maxlength="80" autocomplete="off" spellcheck="false"></h1>
   <div class="bar-actions">
-    <button id="language" class="quiet" lang="en">English</button>
-    <button id="undo" class="quiet" data-t="undo">復原</button>
-    <button id="redo" class="quiet" data-t="redo">重做</button>
-    <button id="print" data-t="print">列印</button>
-    <button id="pdf" class="primary" data-t="downloadPdf">下載 PDF</button>
+    <button type="button" id="language" class="quiet" lang="en">English</button>
+    <button type="button" id="undo" class="quiet" data-t="undo">復原</button>
+    <button type="button" id="redo" class="quiet" data-t="redo">重做</button>
+    <button type="button" id="print" data-t="print">列印</button>
+    <button type="button" id="pdf" class="primary" data-t="downloadPdf">下載 PDF</button>
   </div>
 </header>
 
@@ -23,7 +23,7 @@
   <aside class="roster" id="roster" data-t-label="classList" aria-label="學生名單">
     <div class="roster-head">
       <h2 data-t="classList">學生名單</h2>
-      <button id="edit-list" data-t="editList">匯入或編輯</button>
+      <button type="button" id="edit-list" data-t="editList">匯入或編輯</button>
     </div>
     <div id="lists"></div>
   </aside>
@@ -33,21 +33,21 @@
       <div class="tool-group" role="group" data-t-label="layout" aria-label="教室座位配置">
         <div class="stepper">
           <label for="cols" data-t="columns">直排</label>
-          <button data-step="cols" data-by="-1" data-t-label="removeColumn" aria-label="減少一直排">−</button>
+          <button type="button" data-step="cols" data-by="-1" data-t-label="removeColumn" aria-label="減少一直排">−</button>
           <input id="cols" inputmode="numeric" autocomplete="off">
-          <button data-step="cols" data-by="1" data-t-label="addColumn" aria-label="增加一直排">+</button>
+          <button type="button" data-step="cols" data-by="1" data-t-label="addColumn" aria-label="增加一直排">+</button>
         </div>
         <div class="stepper">
           <label for="rows" data-t="rows">橫排</label>
-          <button data-step="rows" data-by="-1" data-t-label="removeRow" aria-label="減少一橫排">−</button>
+          <button type="button" data-step="rows" data-by="-1" data-t-label="removeRow" aria-label="減少一橫排">−</button>
           <input id="rows" inputmode="numeric" autocomplete="off">
-          <button data-step="rows" data-by="1" data-t-label="addRow" aria-label="增加一橫排">+</button>
+          <button type="button" data-step="rows" data-by="1" data-t-label="addRow" aria-label="增加一橫排">+</button>
         </div>
       </div>
       <div class="tool-group">
-        <button id="by-number" data-t="byNumber">依學號排座</button>
-        <button id="shuffle" data-t="shuffle">隨機排座</button>
-        <button id="clear" data-t="clearSeats">清空座位</button>
+        <button type="button" id="by-number" data-t="byNumber">依學號排座</button>
+        <button type="button" id="shuffle" data-t="shuffle">隨機排座</button>
+        <button type="button" id="clear" data-t="clearSeats">清空座位</button>
       </div>
     </div>
 
@@ -61,8 +61,8 @@
     <div class="foot">
       <div class="status"><span id="status" role="status"></span><span id="status-actions"></span></div>
       <div class="segmented" role="group" data-t-label="frontView" aria-label="講台顯示位置">
-        <button data-front="bottom" data-t="frontBottom">講台在下</button>
-        <button data-front="top" data-t="frontTop">講台在上</button>
+        <button type="button" data-front="bottom" data-t="frontBottom">講台在下</button>
+        <button type="button" data-front="top" data-t="frontTop">講台在上</button>
       </div>
     </div>
   </section>
@@ -81,7 +81,7 @@
     <div id="list-report" role="status"></div>
     <div class="dialog-actions">
       <button type="button" id="list-cancel" data-t="cancel">取消</button>
-      <button id="list-save" class="primary">儲存名單</button>
+      <button type="submit" id="list-save" class="primary">儲存名單</button>
     </div>
   </form>
 </dialog>

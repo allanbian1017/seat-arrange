@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as C from '../src/core.ts';
-import type { ClassList, Plan } from '../src/core.ts';
-import * as Text from '../src/i18n.ts';
-import { pdfFromJpeg } from '../src/sheet.ts';
+import * as C from '../../src/core.ts';
+import type { ClassList, Plan } from '../../src/core.ts';
+import * as Text from '../../src/i18n.ts';
+import { pdfFromJpeg } from '../../src/sheet.ts';
 
 const pairs = (r: ClassList) => r.students.map((s) => [s.no, s.name]);
 let n = 0;
@@ -45,7 +45,7 @@ test('reads UTF-8, Big5 and GBK files', () => {
 
 test('every label named in index.html exists as fixed text in both languages', () => {
   assert.equal(Text.DEFAULT, 'zh-Hant');
-  const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../../src/index.html', import.meta.url), 'utf8');
   const keys = [...html.matchAll(/data-t(?:-label|-placeholder)?="(\w+)"/g)].map((m) => m[1]!);
   assert.ok(keys.length > 20);
   for (const words of Object.values(Text.languages)) {
@@ -139,6 +139,6 @@ test('nobody moves when an older saved chart is opened', () => {
 test('PDF cross-reference offsets point at objects', () => {
   const s = Buffer.from(pdfFromJpeg(new Uint8Array([255, 216, 255, 217]), 1, 1, '三班')).toString('latin1');
   const offsets = [...s.matchAll(/^(\d{10}) 00000 n/gm)].map((m) => +m[1]!);
-  offsets.forEach((o, i) => assert.ok(s.startsWith(`${i + 1} 0 obj`, o)));
+  offsets.forEach((o, i) => { assert.ok(s.startsWith(`${i + 1} 0 obj`, o)); });
   assert.ok(s.startsWith('xref', +s.match(/startxref\n(\d+)/)![1]!));
 });
