@@ -1,11 +1,13 @@
-/* Makes upload/seating-chart, the folder to put on a web server. Run: npm run build */
+/* Makes upload/seating-chart, the folder to put on a web server. Run: npm run build
+ * The browser tests pass --test to build into .test-site, so they never touch the upload folder. */
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const out = `${root}upload/seating-chart/`;
+const testing = process.argv.includes('--test');
+const out = `${root}${testing ? '.test-site' : 'upload/seating-chart'}/`;
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -33,4 +35,4 @@ for (const file of ['style.css', 'app.js']) {
   html = html.replace(`"${file}"`, `"${file}?v=${version}"`);
 }
 writeFileSync(`${out}index.html`, html);
-console.log(`Ready to upload: ${out}`);
+console.log(`${testing ? 'Built for testing' : 'Ready to upload'}: ${out}`);

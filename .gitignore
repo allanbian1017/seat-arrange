@@ -5,4 +5,9 @@ vendor/
 # Made by npm run build
 upload/
 
+# Made by the browser tests
+.test-site/
+test-results/
+playwright-report/
+
 .DS_Store

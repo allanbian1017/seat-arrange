@@ -3,13 +3,23 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "lint": "biome lint --error-on-warnings",
     "check": "tsc",
-    "test": "node --test",
-    "build": "tsc && node build.ts"
+    "test": "npm run test:unit && playwright test",
+    "test:unit": "node --test \"tests/unit/*.test.ts\"",
+    "test:page": "playwright test --project=page",
+    "test:e2e": "playwright test --project=e2e",
+    "test:smoke": "playwright test --grep @smoke",
+    "build": "tsc && node build.ts",
+    "prepare": "husky"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@biomejs/biome": "^2.6.12",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "esbuild": "^0.28.2",
+    "husky": "^9.1.7",
     "typescript": "^7.1.2",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   }

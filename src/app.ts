@@ -49,7 +49,7 @@ let T: Words = Text.languages[language];
 function applyLanguage() {
   document.documentElement.lang = language;
   all('[data-t]').forEach((n) => { n.textContent = T[n.dataset.t as Label]; });
-  all('[data-t-label]').forEach((n) => n.setAttribute('aria-label', T[n.dataset.tLabel as Label]));
+  all('[data-t-label]').forEach((n) => { n.setAttribute('aria-label', T[n.dataset.tLabel as Label]); });
   all<HTMLInputElement>('[data-t-placeholder]').forEach((n) => { n.placeholder = T[n.dataset.tPlaceholder as Label]; });
   $('language').textContent = T.otherLanguage;
   $('language').lang = language === 'en' ? 'zh-Hant' : 'en';
@@ -69,7 +69,7 @@ type Picked = { student: string; seat?: undefined } | { seat: number; student?: 
 type Message = (words: Words) => string;
 
 let plan = load() || Core.newPlan();
-let past: Plan[] = [];
+const past: Plan[] = [];
 let future: Plan[] = [];
 let picked: Picked | null = null;
 let focusSeat = 0;
@@ -226,7 +226,7 @@ function renderLists() {
 function renderStatus() {
   const actions: HTMLElement[] = [];
   const s = picked?.student ? person(picked.student) : undefined;
-  let text;
+  let text: string;
   if (s) {
     text = T.studentPicked(label(s));
     if (plan.seats.includes(s.id)) {

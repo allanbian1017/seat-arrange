@@ -18,11 +18,11 @@ Use a separate `https` address, such as a subdomain. Class lists are saved in ea
 
 ## Changing the code
 
-The site is written in TypeScript and needs Node 24 or later to build. Run `npm install` once, then:
+The site is written in TypeScript and needs Node 24 or later to build. Run `npm install` and `npx playwright install chromium` (the browser for the tests) once, then:
 
 - `npm run build` checks the types and remakes the upload folder
-- `npm test` runs the tests
-- `npm run check` only checks the types
+- `npm test` runs all the tests
+- `npm run lint` looks for likely mistakes in the code, and `npm run check` checks the types
 
 Edit the files in `src`, never the ones in `upload`, which each build replaces.
 
@@ -31,7 +31,21 @@ Edit the files in `src`, never the ones in `upload`, which each build replaces.
 - `src/sheet.ts`: the printed page and PDF
 - `src/app.ts`, `src/index.html`, `src/style.css`: the page itself
 - `build.ts`: makes the folder to upload
+- `tests/`: the tests, described below
 - `docs/`: the approved spec
 - `package.json`, `package-lock.json`: the packages used and their exact versions
+
+### Tests
+
+| Command | Where | What it covers |
+|---|---|---|
+| `npm run test:unit` | `tests/unit` | list parsing, seating rules, wording and PDF structure, without a browser |
+| `npm run test:page` | `tests/page` | the page itself: first visit, languages, screen sizes, accessibility, printing |
+| `npm run test:e2e` | `tests/e2e` | what teachers do: import, drag, swap, undo, resize, download |
+| `npm run test:smoke` | tests tagged `@smoke` | the few browser tests that run before each commit |
+
+The browser tests use Chromium on a fresh build in `.test-site`, so they never change the upload folder.
+
+Each `git commit` first runs lint, the type check, the unit tests and the smoke tests, and stops if any fail. Commits that only touch `docs` or `.md` files skip this. To add a browser test to the commit checks, tag it `{ tag: '@smoke' }`. The checks read the files as they are on disk, including changes you have not staged. `git commit --no-verify` skips them in an emergency.
 
 Git holds only the source. `node_modules` and `upload` are ignored, because `npm install` and `npm run build` recreate them. The Excel reader (SheetJS) comes from the publisher's own site, `cdn.sheetjs.com`, which is where it releases current versions.
