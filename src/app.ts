@@ -623,7 +623,7 @@ function adopt(students: Entry[]) {
 }
 
 function useSample() {
-  adopt(T.sample.map((name, i) => ({ no: String(i + 1), name })));
+  adopt(T.sample.map((name, i) => ({ no: `A${1001 + i}`, name })));
 }
 
 applyLanguage();

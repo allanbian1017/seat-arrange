@@ -31,6 +31,26 @@ test('reads Chinese lists, prefers student number, handles side-by-side blocks',
     [['1', '王小明'], ['2', '李华'], ['3', '张伟']]);
 });
 
+test('student numbers can be text such as A1015', () => {
+  const want = [['A1015', '王小明'], ['A1002', 'Alice Wong']];
+  for (const text of [
+    '學號,姓名\nA1015,王小明\nA1002,Alice Wong',
+    'A1015\t王小明\nA1002\tAlice Wong',
+    'A1015  王小明\nA1002  Alice Wong',
+    '座號,學號,姓名\n1,A1015,王小明\n2,A1002,Alice Wong',
+    '1,A1015,王小明\n2,A1002,Alice Wong', // a row counter, with no headings to say so
+    'A1015,1,王小明\nA1002,2,Alice Wong',
+  ]) assert.deepEqual(pairs(C.parseText(text)), want, text);
+
+  // With no other name column, the second column is the name even if it looks like a number.
+  assert.deepEqual(pairs(C.parseText('1\tS1\n2\tS2')), [['1', 'S1'], ['2', 'S2']]);
+
+  const list = ['A1015', 'B1001', 'A1002', 'A999'].map((no) => ({ no, name: 'S' + no }));
+  const p = C.seatByNumber(C.replaceStudents(C.newPlan(), list, () => 'id' + n++));
+  assert.deepEqual(p.seats.slice(0, 4).map((id) => p.students.find((s) => s.id === id)?.no), ['A999', 'A1002', 'A1015', 'B1001']);
+  assert.deepEqual(C.restore(JSON.parse(JSON.stringify(C.toSave(p)))), p);
+});
+
 test('joins separate family and given name columns', () => {
   assert.deepEqual(pairs(C.parseText('座號,姓,名\n1,陳,怡君\n2,歐陽,思遠')), [['1', '陳怡君'], ['2', '歐陽思遠']]);
 });
