@@ -15,7 +15,9 @@
     "test:page": "playwright test --project=page",
     "test:e2e": "playwright test --project=e2e",
     "test:smoke": "playwright test --grep @smoke",
-    "build": "tsc && vite build",
+    "dev": "node scripts/dev.ts",
+    "build": "tsc && npm run build:web",
+    "build:web": "vite build",
     "prepare": "husky"
   },
   "devDependencies": {
