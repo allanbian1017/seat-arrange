@@ -4,8 +4,8 @@
  *   node scripts/coverage.ts unit|browser|report */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { transform } from 'esbuild';
 import { MCR } from 'monocart-coverage-reports';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -45,6 +45,7 @@ async function browser() {
 
 /** The website's files. Those no test loads are in it too, with nothing covered. */
 async function website(): Promise<FileCoverage[]> {
+  const { transformWithOxc } = await import('vite');
   const results = await MCR({
     name: 'Seating chart',
     inputDir: [`${folder}unit/raw`, `${folder}browser/raw`],
@@ -52,13 +53,14 @@ async function website(): Promise<FileCoverage[]> {
     clean: false, // what was recorded is in there
     logging: 'error',
     reports: ['v8'],
+    sourceFilter: (path: string) => path.startsWith('src/'), // of what is in the build; spares reading React's code
     outputFilter: ({ sourcePath }: { sourcePath: string }) => sourcePath.startsWith('src/'),
     all: {
       dir: [`${root}src`],
-      filter: (path: string) => path.endsWith('.ts'),
+      filter: (path: string) => ['.ts', '.tsx'].includes(extname(path)),
       transformer: async (entry: { url: string; source: string; sourceMap?: unknown }) => {
-        const { code, map } = await transform(entry.source, { loader: 'ts', sourcemap: 'external', sourcefile: fileURLToPath(entry.url) });
-        Object.assign(entry, { source: code, sourceMap: JSON.parse(map) });
+        const { code, map } = await transformWithOxc(entry.source, fileURLToPath(entry.url), { sourcemap: true });
+        Object.assign(entry, { source: code, sourceMap: map });
       },
     },
   }).generate();

@@ -5,88 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>座位表</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='1' width='12' height='3' fill='%23234b3e'/%3E%3Cg fill='%23ffc83d' stroke='%2317211d'%3E%3Crect x='2.5' y='7.5' width='4' height='3'/%3E%3Crect x='9.5' y='7.5' width='4' height='3'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="bar">
-  <h1 class="title"><input id="title" data-t-label="className" data-t-placeholder="className" aria-label="班級名稱" placeholder="班級名稱" maxlength="80" autocomplete="off" spellcheck="false"></h1>
-  <div class="bar-actions">
-    <button type="button" id="language" class="quiet" lang="en">English</button>
-    <button type="button" id="undo" class="quiet" data-t="undo">復原</button>
-    <button type="button" id="redo" class="quiet" data-t="redo">重做</button>
-    <button type="button" id="print" data-t="print">列印</button>
-    <button type="button" id="pdf" class="primary" data-t="downloadPdf">下載 PDF</button>
-  </div>
-</header>
-
-<main>
-  <aside class="roster" id="roster" data-t-label="classList" aria-label="學生名單">
-    <div class="roster-head">
-      <h2 data-t="classList">學生名單</h2>
-      <button type="button" id="edit-list" data-t="editList">匯入或編輯</button>
-    </div>
-    <div id="lists"></div>
-  </aside>
-
-  <section class="room" data-t-label="classroom" aria-label="教室">
-    <div class="tools">
-      <div class="tool-group" role="group" data-t-label="layout" aria-label="教室座位配置">
-        <div class="stepper">
-          <label for="cols" data-t="columns">直排</label>
-          <button type="button" data-step="cols" data-by="-1" data-t-label="removeColumn" aria-label="減少一直排">−</button>
-          <input id="cols" inputmode="numeric" autocomplete="off">
-          <button type="button" data-step="cols" data-by="1" data-t-label="addColumn" aria-label="增加一直排">+</button>
-        </div>
-        <div class="stepper">
-          <label for="rows" data-t="rows">橫排</label>
-          <button type="button" data-step="rows" data-by="-1" data-t-label="removeRow" aria-label="減少一橫排">−</button>
-          <input id="rows" inputmode="numeric" autocomplete="off">
-          <button type="button" data-step="rows" data-by="1" data-t-label="addRow" aria-label="增加一橫排">+</button>
-        </div>
-      </div>
-      <div class="tool-group">
-        <button type="button" id="by-number" data-t="byNumber">依學號排座</button>
-        <button type="button" id="shuffle" data-t="shuffle">隨機排座</button>
-        <button type="button" id="clear" data-t="clearSeats">清空座位</button>
-      </div>
-    </div>
-
-    <div class="floor" id="floor">
-      <div class="chart" id="chart">
-        <div class="board" data-t="front">講台</div>
-        <div class="grid" id="grid" role="group" data-t-label="seats" aria-label="座位"></div>
-      </div>
-    </div>
-
-    <div class="foot">
-      <div class="status"><span id="status" role="status"></span><span id="status-actions"></span></div>
-      <div class="segmented" role="group" data-t-label="frontView" aria-label="講台顯示位置">
-        <button type="button" data-front="bottom" data-t="frontBottom">講台在下</button>
-        <button type="button" data-front="top" data-t="frontTop">講台在上</button>
-      </div>
-    </div>
-  </section>
-</main>
-
-<dialog id="list-dialog" aria-labelledby="list-title">
-  <form method="dialog" id="list-form">
-    <h2 id="list-title" data-t="classList">學生名單</h2>
-    <p data-t="listHelp">選擇 Excel 或 CSV 檔案，或從試算表複製後貼上。每行一位學生，先學號後姓名。</p>
-    <div class="file-row">
-      <button type="button" id="choose-file" data-t="chooseFile">選擇檔案</button>
-      <span id="file-name">或將檔案拖曳到這裡</span>
-      <input type="file" id="file" accept=".xlsx,.xls,.csv,.tsv,.txt" hidden>
-    </div>
-    <textarea id="list-text" data-t-label="listBox" aria-label="學生名單，每行一位" rows="14" spellcheck="false" data-t-placeholder="listExample" placeholder="A1015  王小明&#10;A1016  陳怡君&#10;A1017  Alice Wong"></textarea>
-    <div id="list-report" role="status"></div>
-    <div class="dialog-actions">
-      <button type="button" id="list-cancel" data-t="cancel">取消</button>
-      <button type="submit" id="list-save" class="primary">儲存名單</button>
-    </div>
-  </form>
-</dialog>
-
-<div id="print-page" aria-hidden="true"></div>
-<script src="app.js"></script>
+<div id="root"></div>
+<script type="module" src="./teacher/main.tsx"></script>
 </body>
 </html>

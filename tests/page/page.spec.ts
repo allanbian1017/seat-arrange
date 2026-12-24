@@ -1,6 +1,6 @@
 /* The page itself: what loads, how it looks at each size, and whether everyone can use it. */
 import { readdirSync } from 'node:fs';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { languages } from '../../src/i18n.ts';
@@ -35,16 +35,20 @@ test('switching to English changes all wording and is remembered', async ({ page
   for (const [key, text] of shown) expect(text).toBe((languages.en as Record<string, unknown>)[key]);
 });
 
-test('works when opened from the folder, without a server', async ({ page }) => {
-  await page.goto(pathToFileURL(`${site}index.html`).href);
+test('the Excel reader is downloaded only when an Excel file is opened', async ({ page }) => {
+  const scripts: string[] = [];
+  page.on('request', (r) => { if (r.resourceType() === 'script') scripts.push(r.url()); });
+  await page.goto('/');
   await page.getByRole('button', { name: '試用範例班級' }).click();
   await page.locator('#by-number').click();
   await expect(page.locator('.seat.taken')).toHaveCount(38);
+  expect(scripts.join()).not.toMatch(/xlsx|cpexcel/);
 });
 
-test('the built folder holds only the site', () => {
-  expect(readdirSync(site, { recursive: true }).map((f) => String(f).replaceAll('\\', '/')).sort()).toEqual([
-    'app.js', 'index.html', 'style.css', 'vendor', 'vendor/LICENSE', 'vendor/xlsx.full.min.js',
+test('the build holds only the site', () => {
+  const files = readdirSync(site, { recursive: true }).map((f) => String(f).replaceAll('\\', '/').replace(/-[\w-]{8}\./, '.')).sort();
+  expect(files).toEqual([
+    'assets', 'assets/cpexcel.full.js', 'assets/index.css', 'assets/index.js', 'assets/licenses.md', 'assets/xlsx.js', 'index.html',
   ]);
 });
 

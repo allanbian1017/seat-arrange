@@ -12,10 +12,10 @@ export default defineConfig({
     { name: 'page', testDir: 'tests/page' },
     { name: 'e2e', testDir: 'tests/e2e' },
   ],
-  // Tests run against a fresh build, served the way the school's server would.
+  // Tests run against a fresh build.
   // An existing server is never reused, because it could be serving an old build.
   webServer: {
-    command: 'node build.ts --test && npx esbuild --servedir=.test-site --serve=127.0.0.1:4517 --log-level=warning',
+    command: 'npx vite build --outDir ../.test-site --logLevel warn && npx vite preview --outDir ../.test-site --host 127.0.0.1 --port 4517 --strictPort',
     url,
     reuseExistingServer: false,
   },
