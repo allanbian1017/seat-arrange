@@ -1,6 +1,7 @@
 /* Before the browser tests: a fresh build of the website and the server, and a local database.
  * With COVERAGE set, both are built so that what runs can be recorded; see scripts/coverage.ts. */
 import { spawn } from 'node:child_process';
+import { rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { startFirestore } from '../scripts/firestore.ts';
 import { BUILT_WITH } from './site.ts';
@@ -16,9 +17,12 @@ function run(command: string, args: string[], env: Record<string, string> = {}) 
 }
 
 export default async function setup() {
+  const web = ['vite', 'build', '--outDir', '../.test-site/web', '--logLevel', 'warn'];
+  await rm(`${root}.test-site/web`, { recursive: true, force: true });
   const [{ host, stop }] = await Promise.all([
     startFirestore(),
-    run('npx', ['vite', 'build', '--outDir', '../.test-site/web', '--logLevel', 'warn'], { VITE_API_ORIGIN: BUILT_WITH }),
+    run('npx', web, { VITE_API_ORIGIN: BUILT_WITH }),
+    run('npx', [...web, '--mode', 'student'], { VITE_API_ORIGIN: BUILT_WITH }),
     run('go', ['-C', 'server', 'build', ...(process.env.COVERAGE ? ['-cover', '-coverpkg=./...'] : []), '-o', '../.test-site/server', '.']),
   ]);
   process.env.FIRESTORE_EMULATOR_HOST = host; // the workers inherit it

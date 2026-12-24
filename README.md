@@ -13,7 +13,7 @@ Columns are numbered from the teacher's left, so "seat by number" starts at the 
 
 ## Changing the code
 
-The site is written in TypeScript with React and needs Node 24 or later to build. Run `npm install` and `npx playwright install chromium` (the browser for the tests) once, then:
+The site is written in TypeScript with React and needs Node 24 or later to build. Run `npm install` and `npx playwright install chromium webkit` (the browsers for the tests) once, then:
 
 - `npm run dev` runs the whole site on this computer: the website at `http://localhost:5173`, the server at `http://localhost:8080`, and an empty test database. It needs Go and Java too
 - `npm run build` checks the types and remakes `dist`. `VITE_API_ORIGIN` says which server the pages use
@@ -27,7 +27,7 @@ Edit the files in `src`, never the ones in `dist`, which each build replaces.
 - `src/core.ts`: list parsing and seating rules
 - `src/sheet.ts`: the printed page and PDF
 - `server/`: the Go server, [divided into layers](docs/server-packages.md). It has no pages; the website is only files, [at an address of its own](docs/adr/0025-website-and-api-apart.md). `server/domain/turns/` holds the rules of student turns
-- `src/teacher/`, `src/signin/`, `src/language.tsx`, `src/index.html`, `src/sign-in.html`, `src/style.css`: the page itself
+- `src/teacher/`, `src/student/`, `src/signin/`, `src/language.tsx`, `src/index.html`, `src/sign-in.html`, `src/student.html`, `src/style.css`: the page itself
 - `src/_headers`, `src/_redirects`: what browsers may do on each page, and which page an address shows. Cloudflare reads them
 - `vite.config.ts`: how `dist` is built
 - `tests/`: the tests, described below
@@ -42,10 +42,11 @@ Edit the files in `src`, never the ones in `dist`, which each build replaces.
 | `npm run test:server` | `server` | each layer by itself, then sign-in, saving, deletion and student turns on a local test database; needs Go and Java 21 or later |
 | `npm run test:page` | `tests/page` | the page itself: first visit, languages, screen sizes, accessibility, printing |
 | `npm run test:e2e` | `tests/e2e` | what teachers do: import, drag, swap, undo, resize, download |
+| `npm run test:student` | `tests/student` | the student page at phone, tablet and computer size, in Chromium and in WebKit, the engine iPhones use |
 | `npm run test:smoke` | tests tagged `@smoke` | the few browser tests that run before each commit |
 | `npm run test:coverage` | all of the above | runs every test and shows how much of the website and the server they use; `coverage/index.html` shows the website line by line |
 
-The browser tests use Chromium on a fresh build in `.test-site`, with the real server and a local test database, so they never change `dist`.
+The browser tests run on a fresh build in `.test-site`, with the real server and a local test database, so they never change `dist`.
 
 Each `git commit` first runs lint, the type check, the unit and server tests and the smoke tests, and stops if any fail. Commits that only touch `docs` or `.md` files skip this. To add a browser test to the commit checks, tag it `{ tag: '@smoke' }`. The checks read the files as they are on disk, including changes you have not staged. `git commit --no-verify` skips them in an emergency.
 
