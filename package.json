@@ -4,10 +4,12 @@
   "type": "module",
   "scripts": {
     "lint": "biome lint --error-on-warnings",
+    "lint:server": "cd server && go vet ./... && test -z \"$(gofmt -l . | tee /dev/stderr)\"",
     "check": "tsc",
-    "test": "npm run test:unit && playwright test",
+    "test": "npm run test:unit && npm run test:server && playwright test",
     "test:unit": "node --test \"tests/unit/*.test.ts\"",
     "test:coverage": "node scripts/coverage.ts",
+    "test:server": "node scripts/firestore.ts go -C server test ./...",
     "test:page": "playwright test --project=page",
     "test:e2e": "playwright test --project=e2e",
     "test:smoke": "playwright test --grep @smoke",

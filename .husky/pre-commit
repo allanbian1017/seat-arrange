@@ -2,4 +2,4 @@
 # Commits that only touch documents have nothing to check.
 if ! git diff --cached --name-only | grep -qvE '^docs/|\.md$'; then exit 0; fi
 
-npm run -s lint && npm run -s check && npm run -s test:unit && npm run -s test:smoke
+npm run -s lint && npm run -s lint:server && npm run -s check && npm run -s test:unit && npm run -s test:server && npm run -s test:smoke
