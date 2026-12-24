@@ -10,4 +10,7 @@ upload/
 test-results/
 playwright-report/
 
+# Made by npm run test:coverage
+coverage/
+
 .DS_Store

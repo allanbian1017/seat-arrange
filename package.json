@@ -7,7 +7,7 @@
     "check": "tsc",
     "test": "npm run test:unit && playwright test",
     "test:unit": "node --test \"tests/unit/*.test.ts\"",
-    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" \"tests/unit/*.test.ts\"",
+    "test:coverage": "node scripts/coverage.ts",
     "test:page": "playwright test --project=page",
     "test:e2e": "playwright test --project=e2e",
     "test:smoke": "playwright test --grep @smoke",
@@ -21,6 +21,7 @@
     "@types/node": "^24.19.5",
     "esbuild": "^0.28.2",
     "husky": "^9.1.7",
+    "monocart-coverage-reports": "^3.3.2",
     "typescript": "^7.1.2",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   }

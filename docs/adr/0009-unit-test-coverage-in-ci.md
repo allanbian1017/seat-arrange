@@ -1,6 +1,6 @@
 # 0009: Unit test coverage in CI
 
-- **Status:** Accepted, 2026-12-24
+- **Status:** Superseded by [0010](0010-coverage-of-all-tests.md), 2026-12-24
 - **Decided by:** the user requested CI coverage and PR comments. The implementation chose the coverage scope and publishing permissions.
 
 ## Context
