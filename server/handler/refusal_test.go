@@ -54,6 +54,23 @@ func TestRefusals(t *testing.T) {
 			want:   `{"error":"all_locked"}`,
 		},
 		{
+			name:   "too many",
+			err:    &domain.Error{Kind: domain.TooMany, Code: "wait", Detail: domain.Seconds(30)},
+			status: http.StatusTooManyRequests,
+			want:   `{"error":"wait","seconds":30}`,
+		},
+		{
+			name: "obstacles",
+			err: &domain.Error{
+				Kind:   domain.Conflict,
+				Code:   "cannot_start",
+				Detail: []domain.Obstacle{{Code: "seats_missing", N: 2}, {Code: "limit"}},
+			},
+			status: http.StatusConflict,
+			want: `{"error":"cannot_start",
+				"problems":[{"code":"seats_missing","n":2},{"code":"limit"}]}`,
+		},
+		{
 			name:   "broken",
 			err:    errBroken,
 			status: http.StatusServiceUnavailable,
@@ -70,6 +87,7 @@ func TestRefusals(t *testing.T) {
 	}
 }
 
+// A class link lets anyone who reads it try codes, so not even an error may write it down.
 func TestLogsNameNoDocument(t *testing.T) { // not parallel: it reads the log
 	var out bytes.Buffer
 	before := log.Writer()
@@ -80,4 +98,10 @@ func TestLogsNameNoDocument(t *testing.T) { // not parallel: it reads the log
 	s.send("GET", "/charts/"+id, "")
 	assert.Contains(t, out.String(), "GET /charts/:id: the database is broken")
 	assert.NotContains(t, out.String(), id)
+
+	s.students.EXPECT().Status(mock.Anything, mock.Anything).Return(nil, errBroken)
+	s.send("POST", "/c/"+link+"/status", `{"code": "secret"}`)
+	assert.Contains(t, out.String(), "POST /c/:link/status: the database is broken")
+	assert.NotContains(t, out.String(), link)
+	assert.NotContains(t, out.String(), "secret")
 }

@@ -17,14 +17,17 @@ The server has four layers, and one package, `domain`, that defines what they do
 |---|---|
 | `access.go` | Who gets in: `Teacher`, and `AccessUsecase` for signing in and the list of teachers |
 | `chart.go` | `Chart` and its parts, `ChartUsecase`, and the checks that need only the chart itself, such as "is this a valid chart?" |
+| `round.go` | The teacher's side of student turns: `Round`, the `Plan` it starts from, and `RoundUsecase` |
+| `student_turn.go` | The students' side: `Visit`, `Turn` and `StudentTurnUsecase` |
+| `uptime.go` | `UptimeUsecase`, which makes up for the time the server was off |
 | `test_clock.go` | `TestClock`, which tests use to move the time |
-| `id_generator.go` | The making of ids that nobody can guess |
+| `id_generator.go`, `link_generator.go` | The making of ids and codes that nobody can guess, and of class links |
 | `errors.go` | How a use case refuses |
 | `duration.go` | Lengths of time |
 
 The data types are also what is stored.
 
-The rules of student turns will get a package of their own, `domain/turns/`, in [step 4 of the plan](student-seat-choice-plan.md).
+The rules of student turns have a package of their own, `domain/turns/`. They are pure calculations, such as "whose period is it now?", and are told what time it is.
 
 `settings.go` reads the settings. `main.go` creates each part and connects them. It is the only place that knows all the packages.
 
@@ -55,16 +58,16 @@ A test (`TestPackagesKeepToTheirLayer` in [`packages_test.go`](../server/package
 
 ## One request, from start to end
 
-A teacher saves a chart with `PUT /charts/{id}`:
+A student confirms a seat with `POST /c/{link}/confirm`:
 
-1. **`handler`**: `routes.go` finds the address. `begin` allows 15 seconds for the answer. `teacherOnly` checks who is signed in. `saveChart` reads the chart from the JSON.
-2. **`usecase`**: `Charts.Save` runs one `Transaction`. In it, `adopt` checks that the chart is valid and that nobody saved a newer one in the meantime.
-3. **`repo`**: reads the stored chart, and stores the new one.
-4. **`handler`**: `newChartStateResp` turns the result into JSON. If something was refused, `refuse` turns the reason into an HTTP status.
+1. **`handler`**: `routes.go` finds the address. `begin` allows 15 seconds for the answer. `visitor` reads the browser's cookie. `confirmSeat` reads the code, row and column from the JSON.
+2. **`usecase`**: `StudentTurns.Confirm` checks for guessing, then runs one `Transaction`. In it, `turns` works out whose period it is, and `Confirm` checks that the seat is free and fills it.
+3. **`repo`**: reads the round and the chart, and stores both together or not at all.
+4. **`handler`**: `newTurnResp` turns the result into JSON. If something was refused, `refuse` turns the reason into an HTTP status.
 
 ## Who gets in
 
-Every address under `/charts`, `/teachers` and `/me` is in a group in `routes.go`. Before any handler of that group runs, `teacherOnly` in [`middleware.go`](../server/handler/middleware.go) does, and it refuses a request that is not from a teacher:
+Every address under `/charts`, `/teachers` and `/me` is for teachers. They are in a group in `routes.go`. Before any handler of that group runs, `teacherOnly` in [`middleware.go`](../server/handler/middleware.go) does, and it refuses a request that is not from a teacher:
 
 1. **Signing in, once.** The page sends Google's token to `POST /auth/google`. `service.Google` checks Google's signature, that the token is for this site, and that the email address is verified. `Access` looks the address up in the allowed list, and makes a token of our own: a JWT with the address, signed with our key, good for 12 hours. The answer puts it in a cookie that code on the page cannot read.
 2. **Every later request.** `teacherOnly` takes the token from the cookie and gives it to `Access.Verify`. That checks our signature, who issued it and when it ends. Then it reads the teacher from the allowed list, so someone who was removed is out at once. If anything is wrong, the answer is 401 and the handler never runs.
@@ -72,6 +75,8 @@ Every address under `/charts`, `/teachers` and `/me` is in a group in `routes.go
 4. **Whose chart it is.** `teacherOnly` hands on only the email address, as a `domain.Caller`. The use case compares it with the chart's owner, and answers 404 for someone else's chart, so nobody learns that it exists.
 
 So the middleware only carries the token. What makes it a good one is decided in `usecase/access.go`. `TestTeacherAddressesAreAllListed` fails when an address is added that is in neither list, and `TestOnlySignedInTeachersGetIn` tries each one without a token and with one that is no longer good.
+
+**Students do not sign in.** Addresses under `/c/` need the class link and the student's own code. `StudentTurns` finds the student by that code, and slows down anyone who tries many codes.
 
 **Signing in without Google**, for tests, is in `handler/dev_sign_in.go`. That file is only in a program built with `-tags dev`. The one on the real site is built without it. More in [0029](adr/0029-test-sign-in-in-a-build-of-its-own.md).
 
@@ -85,6 +90,7 @@ So the middleware only carries the token. What makes it a good one is decided in
 | Change the JSON a page sends or gets | The type in `handler/` that ends in `Req` or `Resp` |
 | Change what a use case takes or returns | `domain/`, then the package that implements it, then `make mocks` |
 | Change a rule, such as who may save | `usecase/` |
+| Change how periods are worked out | `domain/turns/` |
 | Store a new field | The type in `domain/` |
 | Add a database query | A method on `Repo` or `Tx` in `repo/repo.go`, then in `repo/firestore.go` or `repo/firestore_transaction.go` |
 | Call another company's service | A new file in `service/`, with the interface first, and one line in `main.go` |
@@ -94,24 +100,24 @@ So the middleware only carries the token. What makes it a good one is decided in
 
 **Constructors.** Each part is made by a function that begins with `New`: `handler.New`, `repo.New`, `service.New`, and in `usecase`, which has several parts, `NewCharts`, `NewAccess` and so on. Fields are private. More in [0027](adr/0027-names-for-requests-answers-and-constructors.md).
 
-**File names.** A file is named after its topic, and has the same name in every layer: `chart.go` is in `domain/`, `usecase/` and `handler/`. If no name says what a file is for, it probably holds two things.
+**File names.** A file is named after its topic, and has the same name in every layer: `chart.go` is in `domain/`, `usecase/` and `handler/`. If no name says what a file is for, it probably holds two things. What only one layer needs has a name of its own, such as `guessing_limit.go` in `usecase/`.
 
 ## Rules to keep
 
-- **Handlers decide nothing.** Read the request, call one use case, answer. If an `if` is about charts or teachers, it belongs in `usecase`.
+- **Handlers decide nothing.** Read the request, call one use case, answer. If an `if` is about charts, turns or teachers, it belongs in `usecase`.
 - **Use cases do not know HTTP.** They refuse with a `domain.Error`, which has a kind such as `Conflict` and a code such as `stale`. Only `handler` knows that this means status 409.
 - **The repo decides nothing either.** It reads and writes what it is told. It may say "not found", but not "not allowed".
 - **Nothing is erased.** Deleting saves the record again with the time it was deleted, so it can be restored. Every use case has to look at that field: `Open` answers "not found" for a deleted chart. More in [0030](adr/0030-deleting-only-marks-a-record.md).
 - **All or nothing.** Changes that belong together go in one `Repo.Transaction`. Do all the reading before the first write, because Firestore requires it. The function may run more than once, so it must not change anything outside itself except its result.
-- **A use case asks its own clock, once, when it begins.** It gets the clock when it is made, and calls `clock.now()`. No interface in `domain/` takes the time from its caller, and nothing calls `time.Now()` directly, so tests can set the clock. `repo` and the rules in `domain/` are still told what time it is. More in [0028](adr/0028-use-cases-have-a-clock.md).
-- **Never log a name, nor later a class link or a code.** This is why Gin's own logger is left out. When logging an address, use `c.FullPath()`, which says `:id` instead of the real one.
+- **A use case asks its own clock, once, when it begins.** It gets the clock when it is made, and calls `clock.now()`. No interface in `domain/` takes the time from its caller, and nothing calls `time.Now()` directly, so tests can set the clock. `repo` and the rules in `domain/turns/` are still told what time it is. More in [0028](adr/0028-use-cases-have-a-clock.md).
+- **Never log a class link, a code or a name.** This is why Gin's own logger is left out. When logging an address, use `c.FullPath()`, which says `:link` instead of the real link.
 - **Read JSON with `read`, not with Gin's `ShouldBindJSON`.** Ours refuses unknown fields and anything after the end.
 
 ## Two shortcuts
 
 These bend the usual textbook layers, on purpose:
 
-- `domain.Content` has both `json` and `firestore` tags. A chart looks the same in the page, the use case and the database, so three copies of the type would only have to be kept equal.
+- `domain.Content` and `turns.Pick` have both `json` and `firestore` tags. A chart looks the same in the page, the use case and the database, so three copies of the type would only have to be kept equal.
 - The JWT that keeps a teacher signed in is made in `usecase/access.go`, not in `service/`. It is a calculation with our own key, and calls nobody.
 
 ## Tests

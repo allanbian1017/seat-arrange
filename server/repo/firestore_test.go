@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"seats/domain"
+	"seats/domain/turns"
 	"seats/repo"
 )
 
@@ -71,6 +72,30 @@ func saveTeachers(t *testing.T, r *repo.Firestore, teachers ...*domain.Teacher) 
 	}))
 }
 
+func roundOf(chart *domain.Chart) *domain.Round {
+	students := []turns.Student{{StudentID: "s2", No: "2", Code: "code2", Misses: 1}}
+	round := &domain.Round{
+		Round:   turns.New(students, now, now+domain.Hour, domain.Minute, now),
+		Link:    domain.NewLink(),
+		ChartID: chart.ID,
+		Owner:   chart.Owner,
+	}
+	round.CloseAt = now + domain.Hour
+	return round
+}
+
+func createRounds(t *testing.T, r *repo.Firestore, rounds ...*domain.Round) {
+	t.Helper()
+	require.NoError(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
+		for _, round := range rounds {
+			if err := tx.CreateRound(round); err != nil {
+				return err
+			}
+		}
+		return nil
+	}))
+}
+
 func TestChartsComeBackAsTheyWere(t *testing.T) {
 	t.Parallel()
 	r := newRepo(t)
@@ -105,6 +130,59 @@ func TestTeachersComeBackAsTheyWere(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrNotFound)
 }
 
+func TestRoundsComeBackAsTheyWere(t *testing.T) {
+	t.Parallel()
+	r := newRepo(t)
+	round := roundOf(chartOf(lin))
+	createRounds(t, r, round)
+	got, err := r.Read(t.Context()).Round(round.Link)
+	require.NoError(t, err)
+	assert.Equal(t, round, got)
+
+	round.Confirm("s2", 1, 2, now)
+	require.NoError(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
+		return tx.SaveRound(round)
+	}))
+	got, err = r.Read(t.Context()).Round(round.Link)
+	require.NoError(t, err)
+	assert.Equal(t, round.Students, got.Students)
+
+	require.Error(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
+		return tx.CreateRound(round)
+	}), "a link is used only once")
+	_, err = r.Read(t.Context()).Round(domain.NewLink())
+	assert.ErrorIs(t, err, domain.ErrNotFound)
+}
+
+func TestRunningRounds(t *testing.T) {
+	t.Parallel()
+	r := newRepo(t)
+	own, other, ended := roundOf(chartOf(lin)), roundOf(chartOf(chen)), roundOf(chartOf(lin))
+	ended.End(turns.ByTeacher)
+	createRounds(t, r, own, other, ended)
+	running, err := r.RunningRounds(t.Context())
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []domain.Round{*own, *other}, running)
+	require.NoError(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
+		running, err = tx.RunningRoundsOf(lin)
+		return err
+	}))
+	assert.Equal(t, []domain.Round{*own}, running)
+}
+
+func TestHeartbeat(t *testing.T) {
+	t.Parallel()
+	r := newRepo(t)
+	_, err := r.Heartbeat(t.Context())
+	require.ErrorIs(t, err, domain.ErrNotFound)
+	for _, at := range []int64{now, now + 20} {
+		require.NoError(t, r.SaveHeartbeat(t.Context(), at))
+		last, err := r.Heartbeat(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, at, last)
+	}
+}
+
 func TestChartsOf(t *testing.T) {
 	t.Parallel()
 	r := newRepo(t)
@@ -127,10 +205,10 @@ func TestATransactionIsStoredAsAWholeOrNotAtAll(t *testing.T) {
 	chart, stop := chartOf(lin), errors.New("stop")
 	create(t, r, chart)
 	err := r.Transaction(t.Context(), func(tx repo.Tx) error {
-		if err := tx.SaveTeacher(&domain.Teacher{Email: lin}); err != nil {
+		if err := tx.SaveChart(&domain.Chart{ID: chart.ID}); err != nil {
 			return err
 		}
-		if err := tx.SaveChart(&domain.Chart{ID: chart.ID}); err != nil {
+		if err := tx.SaveTeacher(&domain.Teacher{Email: lin}); err != nil {
 			return err
 		}
 		return stop

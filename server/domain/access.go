@@ -34,7 +34,8 @@ type AccessUsecase interface {
 	Teachers(ctx context.Context) ([]Teacher, error)
 	// AddTeacher also brings back a teacher who was removed, with their charts.
 	AddTeacher(ctx context.Context, address string) error
-	// RemoveTeacher signs the teacher out at once. Their charts stay in the database.
+	// RemoveTeacher signs the teacher out at once. Their turns end, and their charts stay in the
+	// database.
 	RemoveTeacher(ctx context.Context, address string) error
 }
 

@@ -7,6 +7,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"seats/domain"
+	"seats/domain/turns"
 )
 
 // Firestore implements Repo.
@@ -25,12 +26,24 @@ func (r *Firestore) chart(id string) *firestore.DocumentRef {
 	return r.db.Collection("charts").Doc(id)
 }
 
+func (r *Firestore) round(link string) *firestore.DocumentRef {
+	return r.db.Collection("rounds").Doc(link)
+}
+
+func (r *Firestore) heartbeat() *firestore.DocumentRef {
+	return r.db.Collection("system").Doc("heartbeat")
+}
+
 type snapshot = firestore.DocumentSnapshot
 
 // Each document keeps its name in the struct, but not a second time in the database.
 
 func chartFrom(doc *snapshot) (domain.Chart, error) {
 	return into(doc, domain.Chart{ID: doc.Ref.ID})
+}
+
+func roundFrom(doc *snapshot) (domain.Round, error) {
+	return into(doc, domain.Round{Link: doc.Ref.ID})
 }
 
 func teacherFrom(doc *snapshot) (domain.Teacher, error) {
@@ -84,6 +97,11 @@ func (r reader) Chart(id string) (*domain.Chart, error) {
 	return one(doc, err, chartFrom)
 }
 
+func (r reader) Round(link string) (*domain.Round, error) {
+	doc, err := r.get(r.round(link))
+	return one(doc, err, roundFrom)
+}
+
 func (r reader) Teacher(email string) (*domain.Teacher, error) {
 	doc, err := r.get(r.teacher(email))
 	return one(doc, err, teacherFrom)
@@ -101,4 +119,27 @@ func (r *Firestore) CreateChart(ctx context.Context, chart *domain.Chart) error 
 
 func (r *Firestore) Teachers(ctx context.Context) ([]domain.Teacher, error) {
 	return all(r.db.Collection("teachers").Documents(ctx), teacherFrom)
+}
+
+func (r *Firestore) RunningRounds(ctx context.Context) ([]domain.Round, error) {
+	running := r.db.Collection("rounds").Where("status", "==", turns.Running)
+	return all(running.Documents(ctx), roundFrom)
+}
+
+type beat struct {
+	At int64 `firestore:"at"`
+}
+
+func (r *Firestore) Heartbeat(ctx context.Context) (int64, error) {
+	doc, err := r.heartbeat().Get(ctx)
+	last, err := one(doc, err, func(doc *snapshot) (beat, error) { return into(doc, beat{}) })
+	if err != nil {
+		return 0, err
+	}
+	return last.At, nil
+}
+
+func (r *Firestore) SaveHeartbeat(ctx context.Context, at int64) error {
+	_, err := r.heartbeat().Set(ctx, beat{At: at})
+	return err
 }

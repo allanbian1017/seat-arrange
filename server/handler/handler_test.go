@@ -23,9 +23,11 @@ const (
 	lin   = "lin@school.example"
 	now   = int64(1799632800) // 2027-01-11 10:00 in Taiwan
 	id    = "mhvXdrZT4jP5T8vBxuvm75"
+	link  = "abcdefgh2345"
 	web   = "https://seat.example" // the website
 
-	cookieName = "__Host-seats" // keeps a teacher signed in
+	cookieName    = "__Host-seats" // keeps a teacher signed in
+	visitorCookie = "__Host-visitor"
 )
 
 var errBroken = errors.New("the database is broken")
@@ -35,6 +37,9 @@ type site struct {
 	t        *testing.T
 	access   *mocks.MockAccessUsecase
 	charts   *mocks.MockChartUsecase
+	rounds   *mocks.MockRoundUsecase
+	students *mocks.MockStudentTurnUsecase
+	uptime   *mocks.MockUptimeUsecase
 	settings handler.Settings
 	cookies  map[string]*http.Cookie
 }
@@ -42,9 +47,12 @@ type site struct {
 func newSite(t *testing.T) *site {
 	t.Helper()
 	return &site{
-		t:      t,
-		access: mocks.NewMockAccessUsecase(t),
-		charts: mocks.NewMockChartUsecase(t),
+		t:        t,
+		access:   mocks.NewMockAccessUsecase(t),
+		charts:   mocks.NewMockChartUsecase(t),
+		rounds:   mocks.NewMockRoundUsecase(t),
+		students: mocks.NewMockStudentTurnUsecase(t),
+		uptime:   mocks.NewMockUptimeUsecase(t),
 		settings: handler.Settings{
 			ClientID:  "client",
 			WebOrigin: web,
@@ -60,6 +68,7 @@ func signedIn(t *testing.T, email string) *site {
 	s := newSite(t)
 	s.cookies[cookieName] = &http.Cookie{Name: cookieName, Value: "token"}
 	s.access.EXPECT().Verify(mock.Anything, "token").Return(email, nil)
+	s.uptime.EXPECT().Awake(mock.Anything).Return(nil).Maybe()
 	return s
 }
 
@@ -68,8 +77,11 @@ func (s *site) request(r *http.Request) *httptest.ResponseRecorder {
 		r.AddCookie(cookie)
 	}
 	h := handler.New(handler.UseCases{
-		Access: s.access,
-		Charts: s.charts,
+		Access:       s.access,
+		Charts:       s.charts,
+		Rounds:       s.rounds,
+		StudentTurns: s.students,
+		Uptime:       s.uptime,
 	}, s.settings)
 	w := httptest.NewRecorder()
 	h.Routes().ServeHTTP(w, r)

@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"seats/domain"
+	"seats/domain/turns"
 	"seats/mocks"
 	"seats/usecase"
 )
@@ -247,11 +248,27 @@ func TestRemoveTeacher(t *testing.T) {
 			tx := expectTransaction(t, repo)
 			tx.EXPECT().Teacher(lin).Return(tt.stored, tt.err)
 			if tt.saved {
+				tx.EXPECT().RunningRoundsOf(lin).Return(nil, nil)
 				tx.EXPECT().SaveTeacher(removed).Return(nil)
 			}
 			assert.ErrorIs(t, access.RemoveTeacher(t.Context(), lin), tt.want)
 		})
 	}
+}
+
+func TestRemovingATeacherEndsTheirTurns(t *testing.T) { // R52
+	t.Parallel()
+	access, repo, _ := newAccess(t)
+	tx := expectTransaction(t, repo)
+	running := roundOf(stored())
+	tx.EXPECT().Teacher(lin).Return(&domain.Teacher{Email: lin}, nil)
+	tx.EXPECT().RunningRoundsOf(lin).Return([]domain.Round{*running}, nil)
+	tx.EXPECT().SaveRound(mock.Anything).Return(nil).Run(func(round *domain.Round) {
+		assert.Equal(t, turns.Ended, round.Status)
+		assert.Equal(t, new(turns.TeacherRemoved), round.EndReason)
+	}).Once()
+	tx.EXPECT().SaveTeacher(mock.Anything).Return(nil)
+	require.NoError(t, access.RemoveTeacher(t.Context(), lin))
 }
 
 func TestAddressesTheListRefuses(t *testing.T) {

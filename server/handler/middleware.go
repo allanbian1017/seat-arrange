@@ -31,6 +31,9 @@ func (h *Handler) teacherOnly(c *gin.Context) {
 		return
 	}
 	email, err := h.use.Access.Verify(c.Request.Context(), cookie.Value)
+	if err == nil {
+		err = h.use.Uptime.Awake(c.Request.Context())
+	}
 	if err != nil {
 		refuse(c, err)
 		return
@@ -48,4 +51,19 @@ func (h *Handler) adminOnly(c *gin.Context) {
 // caller is the teacher whom teacherOnly let in.
 func caller(c *gin.Context) domain.Caller {
 	return domain.Caller{Email: c.GetString(emailKey)}
+}
+
+const visitorKey = "visitor"
+
+// visitor gives every browser a random name, to slow down guessing. It is never a network address,
+// because a school often shares one.
+func (h *Handler) visitor(c *gin.Context) {
+	cookie, err := c.Request.Cookie(h.secureName("visitor"))
+	if err == nil && domain.ValidID(cookie.Value) {
+		c.Set(visitorKey, cookie.Value)
+		return
+	}
+	id := domain.NewID()
+	c.Set(visitorKey, id)
+	h.setCookie(c, "visitor", id, 0)
 }

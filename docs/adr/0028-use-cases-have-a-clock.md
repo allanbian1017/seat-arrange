@@ -25,3 +25,4 @@ The handler noted the time when a request arrived, and passed it to every use ca
 - The interfaces say only what each use case is about, and handlers know nothing about time.
 - One request can now ask the clock twice: when the token is checked, and when the chart is changed. The two differ by the time between them, usually a few milliseconds. No rule compares them.
 - Reading the request comes before the clock is asked. A slow upload counts as arriving when it is complete.
+- `StudentTurns` asks the clock only after `Uptime.Awake`. That call can move every period to the present after a stop, and a time from before it would be too early for the period that has just begun.
