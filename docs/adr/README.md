@@ -17,6 +17,7 @@ Why the site is built the way it is. Each record covers one decision, the choice
 | [0011](0011-tests-on-the-real-server.md) | Tests use the real server, a local Firestore and a clock they can move | Accepted | 2026-12-24 |
 | [0012](0012-coverage-of-the-server.md) | Coverage of the server, in a table of its own | Accepted | 2026-12-24 |
 | [0013](0013-qr-codes-drawn-on-the-page.md) | QR codes drawn on the teacher's page | Accepted | 2026-12-24 |
+| [0014](0014-student-page-built-on-its-own.md) | The student page is a build of its own | Accepted | 2026-12-24 |
 
 **Decided by** in each record says who made the choice: the user in chat, the plan where Spec v8 leaves the choice to it (its `[Delegated]` line), or Claude for choices made while building.
 

@@ -1,10 +1,9 @@
 /* The room as drawn on screen: the front, the numbered columns and rows, and every seat. */
 import { type CSSProperties, Fragment, type KeyboardEvent } from 'react';
+import { neighbour } from '../arrows.ts';
 import * as Core from '../core.ts';
 import { useWords } from '../language.tsx';
 import { type Chart, label } from './useChart.ts';
-
-const STEPS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 const Lock = () => (
   <svg className="lock" viewBox="0 0 12 14" aria-hidden="true"><path d="M2 6V4a4 4 0 0 1 8 0v2h1v8H1V6zm2 0h4V4a2 2 0 0 0-4 0z" /></svg>
@@ -23,15 +22,12 @@ export function Room({ chart }: { chart: Chart }) {
       chart.takeOff(id);
       return;
     }
-    const step = STEPS[e.key];
-    if (!step) return;
+    const next = neighbour(plan, i, e.key);
+    if (next === undefined) return;
     e.preventDefault();
-    const turn = frontAtTop ? 1 : -1;
-    const c = (i % cols) - step[0] * turn;
-    const r = Math.floor(i / cols) + step[1] * turn;
-    if (c < 0 || c >= cols || r < 0 || r >= rows) return;
-    chart.focusOn(r * cols + c);
-    document.querySelector<HTMLElement>(`[data-seat="${r * cols + c}"]`)?.focus();
+    if (next === null) return;
+    chart.focusOn(next);
+    document.querySelector<HTMLElement>(`[data-seat="${next}"]`)?.focus();
   }
 
   const seat = (i: number) => {

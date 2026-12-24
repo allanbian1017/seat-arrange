@@ -2,8 +2,8 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { test as base, type BrowserContext, type BrowserContextOptions, expect, type Page } from '@playwright/test';
-import type { ChartAnswer } from '../src/api.ts';
-import { newPlan } from '../src/core.ts';
+import { type ChartAnswer, contentOf } from '../src/api.ts';
+import { newPlan, type Plan } from '../src/core.ts';
 import { answers, freePort } from '../scripts/firestore.ts';
 
 export { expect };
@@ -198,4 +198,29 @@ export const comeBack = (page: Page) => page.evaluate(() => { window.dispatchEve
 /** Confirms a seat with a student's code, as the student page does. */
 export async function confirmSeat(site: Site, { link }: { link: string }, code: string, row: number, col: number) {
   return (await site.post(`/api/c/${link}/confirm`, { code, row, col })).body;
+}
+
+export interface Turns extends ChartAnswer { cookie: string; path: string }
+
+/** Starts turns without the teacher's page: a class of 6, where 5 and 6 are seated and the others choose in turn. */
+export async function startTurns(site: Site, teacher: string, choosing = ['s1', 's2', 's3', 's4'], change: Partial<Plan> = {}): Promise<Turns> {
+  const { cookie } = await site.post('/dev/sign-in', { email: teacher });
+  const students = ['1', '2', '3', '4', '5', '6'].map((n) => ({ id: `s${n}`, no: `10${n}`, name: `王小${n}` }));
+  const plan = { ...newPlan(), students, ...change };
+  plan.seats = Array.from({ length: plan.cols * plan.rows }, (_, i) => (i === 0 ? 's5' : i === 1 ? 's6' : null));
+  const { chart } = (await site.post('/api/charts', plan, cookie)).body as { chart: ChartAnswer['chart'] };
+  const path = `/api/charts/${chart.id}`;
+  const now = await site.later(0);
+  const answer = await site.post(`${path}/turns`, {
+    chart: { ...contentOf(chart), revision: chart.revision }, students: choosing, openAt: now + 60, closeAt: now + 60 + choosing.length * 2 * 600, limitSeconds: 600,
+  }, cookie);
+  await site.later(61);
+  return { ...answer.body as unknown as ChartAnswer, cookie, path };
+}
+
+/** Opens the page behind a class link and enters a code. */
+export async function enterCode(page: Page, link: string, code: string) {
+  await page.goto(`/c/${link}`);
+  await page.locator('#code').fill(code);
+  await page.locator('#enter').click();
 }

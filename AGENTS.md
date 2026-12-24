@@ -19,15 +19,16 @@ Use the `$architecture-decision-records` skill to record **all** architectural, 
 - `src/language.tsx` — The language in use. Components take wording from `useWords()`: `T.key`, or `{...t('key')}` for an element holding only that text.
 - `src/teacher/` — The teacher's screens in React. `useChart.ts` holds the chart being edited, with undo and selection; `useSaving.ts` keeps it together with the server; `turns/` is the teacher's side of student turns and the printed slips.
 - `src/signin/` — The sign-in page, the only one that contacts Google.
+- `src/student/` — The page behind a class link, built on its own with `--mode student`. Import nothing from `src/teacher/` or `src/signin/` here. `src/arrows.ts` is shared by both charts.
 - `src/code.ts`, `src/time.ts`, `src/poll.ts` — Student codes, times and asking for news. Times from the server are in seconds.
 - `src/api.ts` — Every request to the server, and the types it answers with.
-- `src/index.html`, `src/signin.html`, `src/style.css` — The page itself and its look.
+- `src/index.html`, `src/signin.html`, `src/student.html`, `src/style.css` — The page itself and its look.
 - `vite.config.ts` — Builds `src/` into `dist/` (or `.test-site/` for the browser tests). Never edit generated output in either.
 - `server/` — The Go server: sign-in, charts in Firestore, and student turns. `schema.go` defines what is stored. `turns/` holds the rules of turns, with no clock or database.
 - `scripts/firestore.ts` — Starts the local test database, then runs a command with it. `scripts/dev.ts` (`npm run dev`) runs the whole site.
 - `scripts/coverage.ts` — How much of `src/` and `server/` all tests together run. In a browser test, open extra browsers with `someoneElse()`, or what they run is not counted.
 - `docs/` — Approved product specifications (`docs/*-spec.md`), implementation plans (`docs/*-plan.md`), and ADRs (`docs/adr/`).
-- `tests/` — Unit (`tests/unit`), page (`tests/page`), and end-to-end (`tests/e2e`) suites. `tests/site.ts` gives each browser-test worker its own server and database.
+- `tests/` — Unit (`tests/unit`), page (`tests/page`), end-to-end (`tests/e2e`) and student page (`tests/student`, in Chromium and WebKit at three sizes) suites. `tests/site.ts` gives each browser-test worker its own server and database.
 
 ## Coding Conventions
 
@@ -49,6 +50,6 @@ Run relevant checks before finishing a change:
 - `npm run test:server` — Go tests on a local Firestore. Needs Java 21+; the first run downloads the emulator
 - `npm run test:smoke` — Playwright `@smoke` browser tests
 - `npm run test:coverage` — Runs all tests while recording what they use, then writes `coverage/summary.md`
-- `npm test` — Full unit + server + Playwright (`page` and `e2e`) test suite
+- `npm test` — Full unit + server + Playwright test suite
 
 Note: `.husky/pre-commit` runs `lint`, `lint:server`, `check`, `test:unit`, `test:server`, and `test:smoke` automatically for any commit touching non-doc files (commits touching only `docs/` or `*.md` skip it).

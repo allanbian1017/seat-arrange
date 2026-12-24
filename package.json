@@ -12,10 +12,11 @@
     "test:server": "node scripts/firestore.ts go -C server test ./...",
     "test:page": "playwright test --project=page",
     "test:e2e": "playwright test --project=e2e",
+    "test:student": "playwright test --project=\"student-*\"",
     "test:smoke": "playwright test --grep @smoke",
     "dev": "node scripts/dev.ts",
     "build": "tsc && npm run build:web",
-    "build:web": "vite build",
+    "build:web": "vite build --emptyOutDir && vite build --mode student",
     "prepare": "husky"
   },
   "devDependencies": {
