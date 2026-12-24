@@ -5,9 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -27,6 +24,9 @@ const (
 	lin   = "lin@school.example"
 	now   = int64(1799632800) // 2027-01-11 10:00 in Taiwan
 	id    = "mhvXdrZT4jP5T8vBxuvm75"
+	web   = "https://seat.example" // the website
+
+	cookieName = "__Host-seats" // keeps a teacher signed in
 )
 
 var errBroken = errors.New("the database is broken")
@@ -43,11 +43,6 @@ type site struct {
 
 func newSite(t *testing.T) *site {
 	t.Helper()
-	web := t.TempDir()
-	require.NoError(t, os.Mkdir(filepath.Join(web, "assets"), 0o755))
-	for _, name := range []string{"index.html", "signin.html", "assets/app-12345678.js"} {
-		require.NoError(t, os.WriteFile(filepath.Join(web, name), []byte(name), 0o600))
-	}
 	s := &site{
 		t:       t,
 		access:  mocks.NewMockAccessUsecase(t),
@@ -55,12 +50,12 @@ func newSite(t *testing.T) *site {
 		cookies: map[string]*http.Cookie{},
 	}
 	s.Handler = &handler.Handler{
-		Access:   s.access,
-		Charts:   s.charts,
-		Now:      func() time.Time { return time.Unix(now, 0) },
-		ClientID: "client",
-		WebDir:   web,
-		Version:  "v1",
+		Access:    s.access,
+		Charts:    s.charts,
+		Now:       func() time.Time { return time.Unix(now, 0) },
+		ClientID:  "client",
+		WebOrigin: web,
+		Version:   "v1",
 	}
 	return s
 }
@@ -69,7 +64,7 @@ func newSite(t *testing.T) *site {
 func signedIn(t *testing.T, email string) *site {
 	t.Helper()
 	s := newSite(t)
-	s.cookies["seats"] = &http.Cookie{Name: "seats", Value: "token"}
+	s.cookies[cookieName] = &http.Cookie{Name: cookieName, Value: "token"}
 	s.access.EXPECT().SignedIn(mock.Anything, "token", now).Return(email, nil)
 	return s
 }
@@ -86,11 +81,9 @@ func (s *site) request(r *http.Request) *httptest.ResponseRecorder {
 	return w
 }
 
-// send makes a request as the site's own pages do.
+// send makes a request as the website's pages do.
 func (s *site) send(method, path, body string) *httptest.ResponseRecorder {
-	r := httptest.NewRequest(method, path, strings.NewReader(body))
-	r.Header.Set("Sec-Fetch-Site", "same-origin")
-	return s.request(r)
+	return s.request(from(web, "same-site", method, path, body))
 }
 
 // requireAnswer checks the status and the whole JSON of an answer.

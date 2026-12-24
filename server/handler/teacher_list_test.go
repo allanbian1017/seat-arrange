@@ -29,13 +29,13 @@ func TestTeachersList(t *testing.T) {
 	s.access.EXPECT().Teachers(mock.Anything).Return(list, nil)
 	s.access.EXPECT().AddTeacher(mock.Anything, " LIN@school.example ", now).Return(nil).Once()
 	s.access.EXPECT().RemoveTeacher(mock.Anything, " LIN@school.example ", now).Return(nil).Once()
-	requireAnswer(t, s.send("GET", "/api/teachers", ""), http.StatusOK, want)
-	requireAnswer(t, s.send("POST", "/api/teachers", body), http.StatusOK, want)
-	requireAnswer(t, s.send("DELETE", "/api/teachers", body), http.StatusOK, want)
+	requireAnswer(t, s.send("GET", "/teachers", ""), http.StatusOK, want)
+	requireAnswer(t, s.send("POST", "/teachers", body), http.StatusOK, want)
+	requireAnswer(t, s.send("DELETE", "/teachers", body), http.StatusOK, want)
 
 	refusal := &domain.Error{Kind: domain.Conflict, Code: "is_admin"}
 	s.access.EXPECT().RemoveTeacher(mock.Anything, admin, now).Return(refusal)
-	w := s.send("DELETE", "/api/teachers", `{"email": "`+admin+`"}`)
+	w := s.send("DELETE", "/teachers", `{"email": "`+admin+`"}`)
 	requireAnswer(t, w, http.StatusConflict, `{"error":"is_admin"}`)
 }
 
@@ -44,7 +44,7 @@ func TestOnlyTheAdminMayUseTheList(t *testing.T) { // R28
 	s := signedIn(t, lin)
 	s.access.EXPECT().IsAdmin(lin).Return(false)
 	for _, method := range []string{"GET", "POST", "DELETE"} {
-		w := s.send(method, "/api/teachers", `{"email": "chen@school.example"}`)
+		w := s.send(method, "/teachers", `{"email": "chen@school.example"}`)
 		requireAnswer(t, w, http.StatusForbidden, `{"error":"not_admin"}`)
 	}
 }

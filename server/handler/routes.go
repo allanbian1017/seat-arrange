@@ -6,7 +6,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Routes lists every address of the site.
+// Routes lists every address of the server. The website has an address of its own, so there are no
+// pages here.
 //
 // Gin's logger is left out on purpose: it would write down every class link, once there are any. A
 // panic needs nothing from Gin either, because Go's own server stops just that request, and names
@@ -16,16 +17,13 @@ func (h *Handler) Routes() *gin.Engine {
 	r := gin.New()
 	r.RedirectTrailingSlash = false
 	r.HandleMethodNotAllowed = true
-	r.Use(h.headers, ownPagesOnly())
+	r.Use(h.headers, h.onlyWebsite())
 
 	// Gin does not answer HEAD by itself. Tools that watch a site ask that way.
 	get := func(to gin.IRoutes, path string, handlers ...gin.HandlerFunc) {
 		to.Match([]string{http.MethodGet, http.MethodHead}, path, handlers...)
 	}
 
-	get(r, "/", h.begin, h.teacherPage)
-	get(r, "/admin", h.begin, h.teacherPage)
-	get(r, "/assets/:file", h.asset)
 	get(r, "/healthz", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"version": h.Version}) })
 
 	auth := r.Group("/auth", h.begin)
@@ -33,7 +31,7 @@ func (h *Handler) Routes() *gin.Engine {
 	auth.POST("/google", h.googleSignIn)
 	auth.POST("/sign-out", h.signOut)
 
-	teacher := r.Group("/api", h.begin, h.teacherOnly)
+	teacher := r.Group("", h.begin, h.teacherOnly)
 	get(teacher, "/me", h.me)
 	get(teacher, "/charts", h.listCharts)
 	teacher.POST("/charts", h.createChart)

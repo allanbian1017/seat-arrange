@@ -29,20 +29,20 @@ func TestSettingsOfTheRealSite(t *testing.T) {
 	good := map[string]string{
 		"ADMIN_EMAIL":      "Admin@school.example",
 		"GOOGLE_CLIENT_ID": "client",
-		"SITE_ORIGIN":      "https://seats.example",
+		"WEB_ORIGIN":       "https://Seat.example/",
 		"JWT_KEY_FILE":     key,
 	}
 	set, err := read(good, nil)
 	require.NoError(t, err)
 	assert.Equal(t, admin, set.admin)
-	assert.True(t, set.secure)
+	assert.Equal(t, "https://seat.example", set.webOrigin)
 	assert.Nil(t, set.test, "nobody may sign in without Google here")
 
 	for name, changes := range map[string]map[string]string{
 		"no admin":                            {"ADMIN_EMAIL": ""},
 		"no Google client":                    {"GOOGLE_CLIENT_ID": ""},
-		"no address":                          {"SITE_ORIGIN": ""},
-		"no https":                            {"SITE_ORIGIN": "http://seats.example"},
+		"no address":                          {"WEB_ORIGIN": ""},
+		"no https":                            {"WEB_ORIGIN": "http://seat.example"},
 		"no key":                              {"JWT_KEY_FILE": "/none"},
 		"a short key":                         {"JWT_KEY_FILE": short},
 		"sign-in without Google on real data": {"DEV_SIGN_IN": "1"},
@@ -57,10 +57,11 @@ func TestSettingsForTests(t *testing.T) {
 	set, err := read(map[string]string{
 		"ADMIN_EMAIL":             admin,
 		"DEV_SIGN_IN":             "1",
+		"WEB_ORIGIN":              "http://localhost:5173",
 		"FIRESTORE_EMULATOR_HOST": "127.0.0.1:1",
 	}, nil)
 	require.NoError(t, err)
 	assert.NotNil(t, set.test)
 	assert.Len(t, set.key, 32)
-	assert.Equal(t, "dist", set.webDir)
+	assert.Equal(t, "http://localhost:5173", set.webOrigin)
 }

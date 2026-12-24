@@ -65,7 +65,7 @@ func TestRefusals(t *testing.T) {
 			t.Parallel()
 			s := signedIn(t, lin)
 			s.charts.EXPECT().Open(mock.Anything, mock.Anything, id).Return(nil, tt.err)
-			requireAnswer(t, s.send("GET", "/api/charts/"+id, ""), tt.status, tt.want)
+			requireAnswer(t, s.send("GET", "/charts/"+id, ""), tt.status, tt.want)
 		})
 	}
 }
@@ -77,7 +77,7 @@ func TestLogsNameNoDocument(t *testing.T) { // not parallel: it reads the log
 	defer log.SetOutput(before)
 	s := signedIn(t, lin)
 	s.charts.EXPECT().Open(mock.Anything, mock.Anything, id).Return(nil, errBroken)
-	s.send("GET", "/api/charts/"+id, "")
-	assert.Contains(t, out.String(), "GET /api/charts/:id: the database is broken")
+	s.send("GET", "/charts/"+id, "")
+	assert.Contains(t, out.String(), "GET /charts/:id: the database is broken")
 	assert.NotContains(t, out.String(), id)
 }

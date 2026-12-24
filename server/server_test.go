@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -27,6 +26,8 @@ const (
 	lin   = "lin@school.example"
 	chen  = "chen@school.example"
 	start = int64(1799632800) // 2027-01-11 10:00 in Taiwan
+
+	website = "https://seat.example"
 )
 
 // These tests send requests through all the layers, to a local Firestore. What one layer does by
@@ -59,18 +60,12 @@ func newWorld(t *testing.T) *world {
 	db, err := firestore.NewClient(t.Context(), "test-"+strings.ToLower(domain.NewID()))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, db.Close()) })
-	web := t.TempDir()
-	require.NoError(t, os.Mkdir(filepath.Join(web, "assets"), 0o755))
-	for _, name := range []string{
-		"index.html", "signin.html", "student.html", "assets/app-12345678.js",
-	} {
-		require.NoError(t, os.WriteFile(filepath.Join(web, name), []byte(name), 0o600))
-	}
 	s := &world{t: t, db: db}
 	s.seconds.Store(start)
 	s.site = newSite(&settings{
-		admin: admin, key: []byte(strings.Repeat("k", 32)), webDir: web, clientID: "client",
-		now: func() time.Time { return time.Unix(s.seconds.Load(), 0) },
+		admin: admin, key: []byte(strings.Repeat("k", 32)), clientID: "client",
+		webOrigin: website,
+		now:       func() time.Time { return time.Unix(s.seconds.Load(), 0) },
 	}, db, google{})
 	s.handler = s.Routes()
 	return s
@@ -89,7 +84,6 @@ func (s *world) browser() *browser { return &browser{s, map[string]string{}} }
 
 type answer struct {
 	status int
-	header http.Header
 	text   string
 	body   object
 }
@@ -112,14 +106,14 @@ func (b *browser) request(r *http.Request) answer {
 			b.cookies[c.Name] = c.Value
 		}
 	}
-	a := answer{status: w.Code, header: w.Header(), text: w.Body.String()}
-	if strings.HasPrefix(a.header.Get("Content-Type"), "application/json") {
+	a := answer{status: w.Code, text: w.Body.String()}
+	if strings.HasPrefix(w.Header().Get("Content-Type"), "application/json") {
 		assert.NoError(b.t, json.Unmarshal(w.Body.Bytes(), &a.body))
 	}
 	return a
 }
 
-// send makes a request as the site's own pages do. body is sent as JSON, or as it is if it is a
+// send makes a request as the website's pages do. body is sent as JSON, or as it is if it is a
 // string.
 func (b *browser) send(method, path string, body any) answer {
 	var data []byte
@@ -133,7 +127,8 @@ func (b *browser) send(method, path string, body any) answer {
 		require.NoError(b.t, err)
 	}
 	r := httptest.NewRequest(method, path, bytes.NewReader(data))
-	r.Header.Set("Sec-Fetch-Site", "same-origin")
+	r.Header.Set("Origin", website)
+	r.Header.Set("Sec-Fetch-Site", "same-site")
 	return b.request(r)
 }
 
@@ -157,24 +152,18 @@ func (b *browser) refused(method, path string, body any, status int, code string
 }
 
 func (b *browser) google(token string) answer {
-	b.cookies["g_csrf_token"] = "csrf"
-	form := "credential=" + token + "&g_csrf_token=csrf"
-	r := httptest.NewRequest(http.MethodPost, "/auth/google", strings.NewReader(form))
-	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	r.Header.Set("Sec-Fetch-Site", "cross-site") // Google's button posts from Google
-	r.Header.Set("Origin", "https://accounts.google.com")
-	return b.request(r)
+	return b.send("POST", "/auth/google", object{"credential": token})
 }
 
 // teacher signs in someone, after adding them to the allowed list if needed.
 func (s *world) teacher(email string) *browser {
 	s.t.Helper()
 	if email != admin {
-		s.teacher(admin).ok("POST", "/api/teachers", object{"email": email})
+		s.teacher(admin).ok("POST", "/teachers", object{"email": email})
 	}
 	b := s.browser()
-	if a := b.google("google:" + email); a.header.Get("Location") != "/" {
-		s.t.Fatalf("%s could not sign in: %s", email, a.header.Get("Location"))
+	if a := b.google("google:" + email); a.status != http.StatusOK {
+		s.t.Fatalf("%s could not sign in: %s", email, a.text)
 	}
 	return b
 }
@@ -212,8 +201,8 @@ func part[T any](t *testing.T, from object, name string) T {
 
 func (b *browser) create(content object) (path string, chart object) {
 	b.t.Helper()
-	chart = part[object](b.t, b.ok("POST", "/api/charts", content), "chart")
-	return "/api/charts/" + part[string](b.t, chart, "id"), chart
+	chart = part[object](b.t, b.ok("POST", "/charts", content), "chart")
+	return "/charts/" + part[string](b.t, chart, "id"), chart
 }
 
 // edit returns a chart from the server as a page sends it back, with some fields changed.
@@ -236,8 +225,8 @@ func (b *browser) copy() *browser {
 func TestATeacherFromStartToEnd(t *testing.T) {
 	t.Parallel()
 	s := newWorld(t)
-	if a := s.browser().google("google:" + lin); a.header.Get("Location") != "/?signin=denied" {
-		t.Error("a stranger was not refused:", a.header.Get("Location"))
+	if a := s.browser().google("google:" + lin); a.errorCode() != "not_allowed" {
+		t.Error("a stranger was not refused:", a.text)
 	}
 	home := s.teacher(strings.ToUpper(lin)) // capital letters make no difference
 	school := home.copy()
@@ -265,8 +254,8 @@ func TestATeacherFromStartToEnd(t *testing.T) {
 
 	boss, other := s.teacher(admin), s.teacher(chen)
 	other.refused("GET", path, nil, http.StatusNotFound, "not_found") // R49
-	other.refused("GET", "/api/teachers", nil, http.StatusForbidden, "not_admin")
-	boss.ok("DELETE", "/api/teachers", object{"email": lin}) // R52
+	other.refused("GET", "/teachers", nil, http.StatusForbidden, "not_admin")
+	boss.ok("DELETE", "/teachers", object{"email": lin}) // R52
 	home.refused("GET", path, nil, http.StatusUnauthorized, "signed_out")
 	s.later(domain.KeepDeleted - 1)
 	require.NoError(t, s.cleaning.Clean(t.Context(), s.Now().Unix()))
@@ -284,7 +273,7 @@ func TestWhatWasDeletedIsErasedAfter30Days(t *testing.T) {
 	require.NoError(t, s.cleaning.Clean(t.Context(), s.Now().Unix()))
 	assert.Equal(t, 1, s.count("charts"), "only the other teacher's chart stays")
 
-	s.teacher(admin).ok("DELETE", "/api/teachers", object{"email": chen})
+	s.teacher(admin).ok("DELETE", "/teachers", object{"email": chen})
 	s.later(domain.KeepDeleted)
 	require.NoError(t, s.cleaning.Clean(t.Context(), s.Now().Unix()))
 	assert.Zero(t, s.count("charts"))

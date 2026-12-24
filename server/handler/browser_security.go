@@ -6,40 +6,38 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// ownPagesOnly accepts changes only from the site's own pages. Google's button posts from Google's
-// address, and brings its own proof instead; see googleSignIn.
-func ownPagesOnly() gin.HandlerFunc {
-	own := http.NewCrossOriginProtection()
-	own.AddInsecureBypassPattern("POST /auth/google")
-	return func(c *gin.Context) {
-		if err := own.Check(c.Request); err != nil {
-			c.String(http.StatusForbidden, err.Error())
-			c.Abort()
-		}
+// headers go with every answer. Answers are only data, so a browser may never show one as a page.
+func (h *Handler) headers(c *gin.Context) {
+	c.Header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+	c.Header("X-Content-Type-Options", "nosniff")
+	if h.secure() {
+		c.Header("Strict-Transport-Security", "max-age=31536000")
 	}
 }
 
-const (
-	policy = "default-src 'none'; script-src 'self'; style-src 'self'; " +
-		"img-src 'self' data: blob:; connect-src 'self'; " +
-		"form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
-	// Only the sign-in page may contact Google.
-	// https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid
-	signInPolicy = "default-src 'none'; " +
-		"script-src 'self' https://accounts.google.com/gsi/client; " +
-		"style-src 'self' https://accounts.google.com/gsi/style; " +
-		"img-src 'self' data:; " +
-		"connect-src 'self' https://accounts.google.com/gsi/; " +
-		"frame-src https://accounts.google.com/gsi/; " +
-		"form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
-)
-
-func (h *Handler) headers(c *gin.Context) {
-	c.Header("Content-Security-Policy", policy)
-	c.Header("X-Content-Type-Options", "nosniff")
-	c.Header("Referrer-Policy", "same-origin")
-	c.Header("Cross-Origin-Opener-Policy", "same-origin")
-	if h.Secure {
-		c.Header("Strict-Transport-Security", "max-age=31536000")
+// onlyWebsite lets the pages of our website read answers and make changes. The website has an
+// address of its own, so a browser refuses that unless we allow it. No other site can do either.
+// https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS
+func (h *Handler) onlyWebsite() gin.HandlerFunc {
+	others := http.NewCrossOriginProtection()
+	return func(c *gin.Context) {
+		c.Header("Vary", "Origin")
+		origin := c.GetHeader("Origin")
+		if origin == "" || origin != h.WebOrigin {
+			if err := others.Check(c.Request); err != nil {
+				c.String(http.StatusForbidden, err.Error())
+				c.Abort()
+			}
+			return
+		}
+		c.Header("Access-Control-Allow-Origin", origin)
+		c.Header("Access-Control-Allow-Credentials", "true") // with our cookies
+		// Browsers ask before a change whether it is allowed, and may remember the answer.
+		if c.Request.Method == http.MethodOptions {
+			c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE")
+			c.Header("Access-Control-Allow-Headers", "Content-Type")
+			c.Header("Access-Control-Max-Age", "7200")
+			c.AbortWithStatus(http.StatusNoContent)
+		}
 	}
 }

@@ -1,9 +1,6 @@
 package handler
 
 import (
-	"crypto/subtle"
-	"errors"
-	"log"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -12,22 +9,22 @@ import (
 
 // secureName makes the browser accept a cookie only from this exact address, over https.
 func (h *Handler) secureName(name string) string {
-	if h.Secure {
+	if h.secure() {
 		return "__Host-" + name
 	}
 	return name
 }
 
-func (h *Handler) setCookie(c *gin.Context, name, value string, maxAge int, from http.SameSite) {
+func (h *Handler) setCookie(c *gin.Context, name, value string, maxAge int) {
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name: h.secureName(name), Value: value, Path: "/", MaxAge: maxAge,
-		HttpOnly: true, Secure: h.Secure, SameSite: from,
+		// The website is on the same domain, so its requests still bring a Strict cookie.
+		HttpOnly: true, Secure: h.secure(), SameSite: http.SameSiteStrictMode,
 	})
 }
 
 func (h *Handler) setSignIn(c *gin.Context, token string, maxAge int) {
-	// Not Strict: coming back from Google counts as arriving from another site.
-	h.setCookie(c, "seats", token, maxAge, http.SameSiteLaxMode)
+	h.setCookie(c, "seats", token, maxAge)
 }
 
 // signedIn returns the email address of the teacher who sent this request.
@@ -55,28 +52,22 @@ func (h *Handler) adminOnly(c *gin.Context) {
 	}
 }
 
-// googleSignIn receives the form that Google's button sends from Google's own address.
-// https://developers.google.com/identity/gsi/web/guides/verify-google-id-token
+// googleSignIn takes the token that Google's button gave the sign-in page. The answer brings a
+// cookie that holds a token of our own.
 func (h *Handler) googleSignIn(c *gin.Context) {
-	back := func(result string) { c.Redirect(http.StatusSeeOther, "/"+result) }
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<16)
-	cookie, err := c.Request.Cookie("g_csrf_token")
-	if err != nil || cookie.Value == "" ||
-		subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(c.PostForm("g_csrf_token"))) != 1 {
-		back("?signin=failed")
+	var in struct {
+		Credential string `json:"credential"`
+	}
+	if !read(c, &in) {
 		return
 	}
-	token, err := h.Access.SignInWithGoogle(c.Request.Context(), c.PostForm("credential"), now(c))
-	switch {
-	case errors.Is(err, domain.ErrNotAllowed):
-		back("?signin=denied")
-	case err != nil:
-		log.Printf("sign-in: %v", err)
-		back("?signin=failed")
-	default:
-		h.setSignIn(c, token, domain.SignedInFor)
-		back("")
+	token, err := h.Access.SignInWithGoogle(c.Request.Context(), in.Credential, now(c))
+	if err != nil {
+		refuse(c, err)
+		return
 	}
+	h.setSignIn(c, token, domain.SignedInFor)
+	c.JSON(http.StatusOK, gin.H{})
 }
 
 func (h *Handler) signOut(c *gin.Context) {

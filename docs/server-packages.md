@@ -1,6 +1,8 @@
 # How the Go server is divided into packages
 
-The server in `server/` has four layers, and one package, `domain`, that defines what they do. Each is a Go package with one job. Why it is built this way is in decision records [0020](adr/0020-gin-and-layered-packages.md), [0021](adr/0021-domain-package-first.md) and [0024](adr/0024-one-file-for-each-topic.md).
+The server in `server/` keeps the charts and answers with JSON. The website is separate, at an address of its own; see [0025](adr/0025-website-and-api-apart.md).
+
+The server has four layers, and one package, `domain`, that defines what they do. Each is a Go package with one job. Why it is built this way is in decision records [0020](adr/0020-gin-and-layered-packages.md), [0021](adr/0021-domain-package-first.md) and [0024](adr/0024-one-file-for-each-topic.md).
 
 | Layer | Package | Job | Knows about |
 |---|---|---|---|
@@ -54,7 +56,7 @@ A test (`TestPackagesKeepToTheirLayer` in [`packages_test.go`](../server/package
 
 ## One request, from start to end
 
-A teacher saves a chart with `PUT /api/charts/{id}`:
+A teacher saves a chart with `PUT /charts/{id}`:
 
 1. **`handler`**: `routes.go` finds the address. `begin` notes the time the request arrived and allows 15 seconds. `teacherOnly` checks who is signed in. `saveChart` reads the chart from the JSON.
 2. **`usecase`**: `Charts.Save` opens one step (a transaction). In it, `adopt` checks that the chart is valid and that nobody saved a newer one in the meantime.
@@ -65,6 +67,7 @@ A teacher saves a chart with `PUT /api/charts/{id}`:
 
 | You want to | Change |
 |---|---|
+| Allow a page something else, such as a new method | `handler/browser_security.go` |
 | Add an address | `handler/routes.go`, and a function in the file for its topic |
 | Change the JSON a page gets | The `…View` type in `handler/` |
 | Change what a use case takes or returns | `domain/`, then the package that implements it, then `npm run mocks` |

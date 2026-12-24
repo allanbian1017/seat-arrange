@@ -19,7 +19,7 @@ func TestUnreadableRequests(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w := signedIn(t, lin).send("POST", "/api/charts", body)
+			w := signedIn(t, lin).send("POST", "/charts", body)
 			requireAnswer(t, w, http.StatusBadRequest, `{"error":"bad_request"}`)
 		})
 	}

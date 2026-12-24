@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -15,12 +16,11 @@ import (
 
 // settings come from the environment.
 type settings struct {
-	admin    string // email address
-	clientID string // of Google sign-in
-	key      []byte // signs our own tokens
-	secure   bool   // the site is reached over https
-	webDir   string // the built website
-	project  string // of Firestore
+	admin     string // email address
+	clientID  string // of Google sign-in
+	key       []byte // signs our own tokens
+	webOrigin string // the address of the website: https://…
+	project   string // of Firestore
 
 	now func() time.Time
 	// Only with DEV_SIGN_IN. An interface, so that "none" is still nil when the handler has it.
@@ -31,12 +31,8 @@ func readSettings(env func(string) string) (*settings, error) {
 	set := &settings{
 		admin:    domain.EmailKey(env("ADMIN_EMAIL")),
 		clientID: env("GOOGLE_CLIENT_ID"),
-		webDir:   env("WEB_DIR"),
 		project:  env("GOOGLE_CLOUD_PROJECT"),
 		now:      time.Now,
-	}
-	if set.webDir == "" {
-		set.webDir = "dist"
 	}
 	if set.project == "" {
 		set.project = firestore.DetectProjectID
@@ -44,6 +40,11 @@ func readSettings(env func(string) string) (*settings, error) {
 	if set.admin == "" {
 		return nil, errors.New("ADMIN_EMAIL must be the admin's Google email address")
 	}
+	web, err := url.Parse(env("WEB_ORIGIN"))
+	if err != nil || web.Scheme == "" || web.Host == "" {
+		return nil, errors.New("WEB_ORIGIN must be the address of the website")
+	}
+	set.webOrigin = strings.ToLower(web.Scheme + "://" + web.Host) // as browsers send it
 	if env("DEV_SIGN_IN") == "1" {
 		// Anyone could sign in as anyone, so this must never run on real data.
 		if env("FIRESTORE_EMULATOR_HOST") == "" {
@@ -53,17 +54,15 @@ func readSettings(env func(string) string) (*settings, error) {
 		clock := &usecase.TestClock{}
 		set.now, set.test = clock.Now, clock
 		set.key = make([]byte, 32)
-		_, err := rand.Read(set.key)
+		_, err = rand.Read(set.key)
 		return set, err
 	}
 	if set.clientID == "" {
 		return nil, errors.New("GOOGLE_CLIENT_ID is missing")
 	}
-	origin, err := url.Parse(env("SITE_ORIGIN"))
-	if err != nil || origin.Scheme != "https" || origin.Host == "" {
-		return nil, errors.New("SITE_ORIGIN must be the site's https address")
+	if web.Scheme != "https" {
+		return nil, errors.New("WEB_ORIGIN must begin with https://")
 	}
-	set.secure = true
 	if set.key, err = os.ReadFile(env("JWT_KEY_FILE")); err != nil {
 		return nil, fmt.Errorf("JWT_KEY_FILE: %w", err)
 	}

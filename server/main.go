@@ -1,5 +1,6 @@
-// The server for the seating chart site. It hands out the website, signs teachers in and keeps
-// their charts in Firestore. Its settings come from the environment; see docs/google-cloud.md.
+// The server for the seating chart site. It signs teachers in and keeps their charts in Firestore.
+// The website is only files, and is served elsewhere. The server's settings come from the
+// environment; see docs/google-cloud.md.
 package main
 
 import (
@@ -37,14 +38,13 @@ func newSite(set *settings, db *firestore.Client, google service.GoogleService) 
 	access := &usecase.Access{Repo: store, Google: google, Admin: set.admin, Key: set.key}
 	return &site{
 		Handler: &handler.Handler{
-			Access:   access,
-			Charts:   &usecase.Charts{Repo: store},
-			Now:      set.now,
-			ClientID: set.clientID,
-			Secure:   set.secure,
-			WebDir:   set.webDir,
-			Version:  version,
-			Test:     set.test,
+			Access:    access,
+			Charts:    &usecase.Charts{Repo: store},
+			Now:       set.now,
+			ClientID:  set.clientID,
+			WebOrigin: set.webOrigin,
+			Version:   version,
+			Test:      set.test,
 		},
 		cleaning: &usecase.Cleaning{Repo: store},
 	}

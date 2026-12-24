@@ -2,9 +2,9 @@
 
 Plan for [Spec v9 · 482f88f1](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Nothing here is built yet.
 
-**In short:** a Go server on one small, always-on Google machine serves a React website and keeps its data in Firestore, a NoSQL database. The machine and database fit Google's free tier, but the machine's internet address does not, so expect **about US$3.65 a month**. The work is seven pull requests. The first six can be built and tested on this computer without a Google Cloud account, but an early trial at the school after step 3 is worth doing.
+**In short:** a Go server on one small, always-on Google machine keeps its data in Firestore, a NoSQL database. The React website is separate: only files, which Cloudflare serves for free. The machine and database fit Google's free tier, but the machine's internet address does not, so expect **about US$3.65 a month**. The work is seven pull requests. The first six can be built and tested on this computer without a Google Cloud account, but an early trial at the school after step 3 is worth doing.
 
-**Contents:** [Decided](#decided) · [How it works](#how-it-works) · [How the data is stored](#how-the-data-is-stored) · [Database schema](#database-schema) · [Server addresses](#server-addresses) · [Monthly cost](#monthly-cost) · [Steps](#steps) · [Where each requirement is built](#where-each-requirement-is-built)
+**Contents:** [Decided](#decided) · [How it works](#how-it-works) · [How the data is stored](#how-the-data-is-stored) · [Database schema](#database-schema) · [Pages](#pages) · [Server addresses](#server-addresses) · [Monthly cost](#monthly-cost) · [Steps](#steps) · [Where each requirement is built](#where-each-requirement-is-built)
 
 ## Decided
 
@@ -14,7 +14,7 @@ Answers from chat on 2026-12-24. **Record** links to the decision record with th
 |---|---|---|---|
 | Where is the data? | It does not have to be in Taiwan | Oregon, USA (`us-west1`). Google's free machine exists only in three US regions, and Oregon is the closest to Taiwan. The database cannot be moved later without copying the data | [0002](adr/0002-firestore-with-whole-documents.md), [0003](adr/0003-one-free-tier-machine.md) |
 | Can short server stops be ignored? | Yes | An always-on server notices stops better than first planned: any stop longer than **1 minute** counts, instead of 2½ | [0003](adr/0003-one-free-tier-machine.md), [0006](adr/0006-turns-worked-out-from-the-clock.md) |
-| Web address | `seats.` on your own Cloudflare domain | Set up **before the school trial after step 3**, because Google sign-in needs a proper `https` address. Steps 1 and 2 do not need it | [0004](adr/0004-cloudflare-tunnel.md) |
+| Web address | `seat.` for the website and `api-seat.` for the server, both on your own Cloudflare domain | Set up **before the school trial after step 3**, because Google sign-in needs a proper `https` address. Steps 1 and 2 do not need it | [0004](adr/0004-cloudflare-tunnel.md), [0025](adr/0025-website-and-api-apart.md) |
 | Where does the server run? | One dedicated machine in the free tier | A Compute Engine `e2-micro` instead of Cloud Run. Cloud Run's free tier covers only the time spent answering requests, and keeping one instance always on there costs about $10 a month | [0003](adr/0003-one-free-tier-machine.md) |
 | May names and numbers be stored in the USA and pass through Cloudflare? | Yes | Settles C12. I understand this as the school having agreed | [0003](adr/0003-one-free-tier-machine.md), [0004](adr/0004-cloudflare-tunnel.md) |
 | Teacher sessions | Signed tokens (JWT) | No session collection. The allowed list is still checked on every request | [0005](adr/0005-google-email-and-jwt.md) |
@@ -27,15 +27,17 @@ Answers from chat on 2026-12-24. **Record** links to the decision record with th
 ## How it works
 
 ```
-Teacher / admin browser ──┐                                 one e2-micro machine, Oregon
-  (React)                 ├─ https ─> Cloudflare ─ tunnel ─> Go server ─> Firestore
-Student browser (React) ──┘                                              (Google, Oregon)
+                              ┌─ seat.      ─> Cloudflare: the built React website
+Teacher, admin and   ─ https ─┤
+student browsers              └─ api-seat.  ─> Cloudflare ─ tunnel ─> Go server ─> Firestore
+                                                       (one e2-micro machine, both in Oregon)
 ```
 
 | Part | Choice | Why | Record |
 |---|---|---|---|
 | Server | Go 1.27, in `server/`. Addresses are handled by Gin, and the code is [divided into layers](server-packages.md) | One small program that starts quickly. Five packages are needed: Gin, two from Google for Firestore and sign-in checks, `golang-jwt` and `shortuuid` | [0001](adr/0001-go-server-and-react-website.md), [0020](adr/0020-gin-and-layered-packages.md) |
 | Website | React 19 with TypeScript, built with Vite, in `src/` | The class list, seating, wording and PDF code (`core.ts`, `i18n.ts`, `sheet.ts`) stays. Only the screen code in `app.ts` is rewritten | [0001](adr/0001-go-server-and-react-website.md) |
+| Where the website is | Cloudflare serves the built files | Free, close to the visitor, and the server knows nothing about pages | [0025](adr/0025-website-and-api-apart.md) |
 | Machine | Compute Engine `e2-micro` with Debian. The server restarts by itself after a crash or reboot | Always on and in the free tier. It holds no data, so a broken machine can be replaced without losing charts | [0003](adr/0003-one-free-tier-machine.md) |
 | Way in | Cloudflare Tunnel, free on every Cloudflare plan | The machine calls out to Cloudflare, so it has no open web port to attack. Cloudflare provides `https`. It can see the traffic it passes on | [0004](adr/0004-cloudflare-tunnel.md) |
 | Database | Firestore, Standard edition, Native mode | Several changes can be saved as one all-or-nothing step, which confirming a seat needs. Google runs it, and it is separate from the machine | [0002](adr/0002-firestore-with-whole-documents.md) |
@@ -80,9 +82,9 @@ One transaction reads the round and the chart, settles the clock, checks everyth
 
 Why: decision record [0005](adr/0005-google-email-and-jwt.md).
 
-1. Google's button gives the browser a token signed by Google. The server checks its signature, that it was made for this site, and that the email address is verified.
+1. Google's button gives the sign-in page a token signed by Google, and the page sends it to the server once. The server checks its signature, that it was made for this site, and that the email address is verified.
 2. The server looks up that email address in `teachers`. If it is missing or removed, sign-in is refused.
-3. The server makes its own JWT with the email address, issue time and expiry, and puts it in a cookie that page code cannot read.
+3. The server makes its own JWT with the email address, issue time and expiry, and puts it in a cookie that page code cannot read. The browser sends that cookie only to the server.
 4. Every later request checks the JWT, then reads the teacher's document.
 
 Step 4 is why no session collection is needed. A JWT alone would keep a removed teacher signed in for up to 12 hours, but R52 wants them out at once. A JWT issued before the teacher's `addedAt` is refused too, so removing and adding someone again does not bring an old sign-in back.
@@ -300,17 +302,30 @@ Wrong codes in a row are counted in the server's memory, not the database. A res
 - **Codes** are stored readable, because the teacher may need to print slips again from another computer (R39, R45). Only the server can read them.
 - **Deleting for good:** the hourly clean-up removes anything past `deleteAt`. Database backups stay off, because they would keep deleted student data for longer.
 
+## Pages
+
+Only files, at `https://seat.…`. The page asks the server for everything else.
+
+| Address | Page |
+|---|---|
+| `/` | The teacher's charts, or one of them: `/#{id}` |
+| `/admin` | The allowed list |
+| `/sign-in` | Sign-in. The other teacher pages go here if nobody is signed in |
+| `/c/{link}` | Student page |
+
 ## Server addresses
+
+All at `https://api-seat.…`. Only the website above may use them from a browser.
 
 | Who | Address | Does |
 |---|---|---|
-| Anyone | `GET /`, `POST /auth/google`, `POST /auth/sign-out` | Sign-in page, or the teacher's charts once signed in |
-| Teacher | `GET, POST /api/charts` · `GET, PUT, DELETE /api/charts/{id}` · `POST …/restore` | List, create, open, save, delete, restore |
-| Teacher | `POST /api/charts/{id}/lock` · `…/unlock` | Save and lock or unlock all seats |
-| Teacher | `POST /api/charts/{id}/turns/check` | Every student's period and whatever is missing, without starting (R30) |
-| Teacher | `POST /api/charts/{id}/turns` · `…/turns/cancel` · `…/turns/closing` · `…/turns/end` | Save and start, cancel a pick, set a later closing time, end |
-| Admin | `GET /admin` · `GET, POST, DELETE /api/teachers` | The allowed list only |
-| Student | `GET /c/{link}` · `POST /api/c/{link}/status` · `…/confirm` | Student page, own period and seats, choose |
+| Anyone | `GET /auth/config`, `POST /auth/google`, `POST /auth/sign-out` | What Google's button needs, signing in and out |
+| Teacher | `GET, POST /charts` · `GET, PUT, DELETE /charts/{id}` · `POST …/restore` | List, create, open, save, delete, restore |
+| Teacher | `POST /charts/{id}/lock` · `…/unlock` | Save and lock or unlock all seats |
+| Teacher | `POST /charts/{id}/turns/check` | Every student's period and whatever is missing, without starting (R30) |
+| Teacher | `POST /charts/{id}/turns` · `…/turns/cancel` · `…/turns/closing` · `…/turns/end` | Save and start, cancel a pick, set a later closing time, end |
+| Admin | `GET, POST, DELETE /teachers` | The allowed list only |
+| Student | `POST /c/{link}/status` · `…/confirm` | Own period and seats, choose |
 
 - Student addresses ignore teacher sessions, and teacher addresses ignore codes (R27).
 - Teacher addresses check on every request that the JWT is valid, the email address is still allowed, and the chart is theirs. Someone else's chart answers "not found".
@@ -333,7 +348,7 @@ In US dollars, before tax, from Google's price pages on 2026-12-24. The amount o
 | **Internet address (IPv4)** | **$3.65** | **$3.65** | **$3.65** |
 | Firestore | $0 | $0 | up to $1.15 |
 | Internet traffic | $0 | $0 | $0 |
-| Cloudflare Tunnel | $0 | $0 | $0 |
+| Cloudflare: the tunnel, and serving the website | $0 | $0 | $0 |
 | **Total a month** | **about $3.65** | **about $3.65** | **about $5** |
 
 The yearly fee for your domain is not included, because you already have it.
@@ -371,9 +386,9 @@ Nothing changes for teachers, except that this is where the folder version ends 
 
 ### 2. Go server, sign-in and database
 
-- `server/`: `main.go` and the packages `handler`, `usecase`, `repo`, `service` and `domain`; see [the guide](server-packages.md). It includes the 30-day deletion. The server also hands out the built website.
-- Sign-in checks the token, Google's `g_csrf_token`, that the email address is verified, and the allowed list. The admin comes from the `ADMIN_EMAIL` setting and cannot be removed.
-- Every change from a page must come from the site's own address. Pages get a strict content security policy, and only the sign-in page may contact Google.
+- `server/`: `main.go` and the packages `handler`, `usecase`, `repo`, `service` and `domain`; see [the guide](server-packages.md). It includes the 30-day deletion.
+- Sign-in checks the token, that the email address is verified, and the allowed list. The admin comes from the `ADMIN_EMAIL` setting and cannot be removed.
+- Only the website, named in `WEB_ORIGIN`, may read answers and make changes from a browser. The server has no pages.
 - For development and tests, `DEV_SIGN_IN=1` allows sign-in without Google. The server refuses to start with it unless it uses the local test database.
 - Go tests run against a local Firestore, which needs Java 25 (already on this computer). Tests pass the time in, so none of them wait. GitHub's checks gain Go, golangci-lint and Java. The Go on this computer is 1.22 and fetches 1.27 by itself.
 
@@ -382,6 +397,7 @@ Nothing changes for teachers, except that this is where the folder version ends 
 ### 3. Accounts, saving and locks on the website
 
 - New screens: sign-in, my charts with new, open, delete and restore (R19, R50), and the admin's allowed list (R51).
+- Teacher pages go to `/sign-in` if nobody is signed in. Every page gets a strict content security policy, and only the sign-in page may contact Google. `npm run dev` runs the website and the server next to each other.
 - Load from and save to the server. Add a save button, an "unsaved changes" note and a warning before closing (R25, R31).
 - Refresh by itself when a newer copy exists and nothing is unsaved. Otherwise say so and offer the newest chart (R33).
 - If the sign-in runs out while there are unsaved changes, keep the page as it is and offer sign-in in a new tab, so saving can be tried again.
@@ -442,7 +458,7 @@ For phones, tablets and computers.
 
 - `deploy/setup.sh`, which you run once. It creates the database, the `e2-micro` machine with a standard disk and Standard network tier, and a service account that may only use the database. No web port is open, and maintenance goes through Google's sign-in.
 - The Go server and Cloudflare's `cloudflared` run as system services. Security updates install by themselves and restart the machine at 04:00 Taiwan time when needed.
-- `npm run deploy` builds on this computer, copies the new version over, restarts the server and checks that it answers. If it does not, the previous version comes back. The last three versions are kept. An update stops the site for a few seconds.
+- `npm run deploy` builds on this computer, copies the new server over, restarts it and checks that it answers. Then it puts the website on Cloudflare. If it does not, the previous version comes back. The last three versions are kept. An update stops the site for a few seconds.
 - `docs/google-cloud.md`: the parts done by hand, which are billing, the Google sign-in client, the admin email address, the budget alert, how to go back a version, and how to switch the site off.
 - The same guide covers Cloudflare: create the tunnel, point your subdomain at it, and turn off features that add scripts to pages or keep copies of them. The tunnel's token and the JWT signing key are the only secrets. Both stay on the machine and never go into Git.
 - `README.md`: rewritten for the hosted site, Go and React.

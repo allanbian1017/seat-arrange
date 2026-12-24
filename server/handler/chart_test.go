@@ -45,14 +45,14 @@ func TestCreateChart(t *testing.T) {
 	t.Parallel()
 	s := signedIn(t, lin)
 	s.charts.EXPECT().Create(mock.Anything, byLin(), content()).Return(state(), nil)
-	requireAnswer(t, s.send("POST", "/api/charts", chartJSON), http.StatusOK, stateJSON)
+	requireAnswer(t, s.send("POST", "/charts", chartJSON), http.StatusOK, stateJSON)
 }
 
 func TestOpenChart(t *testing.T) {
 	t.Parallel()
 	s := signedIn(t, lin)
 	s.charts.EXPECT().Open(mock.Anything, byLin(), id).Return(state(), nil)
-	requireAnswer(t, s.send("GET", "/api/charts/"+id, ""), http.StatusOK, stateJSON)
+	requireAnswer(t, s.send("GET", "/charts/"+id, ""), http.StatusOK, stateJSON)
 }
 
 func TestEmptyListsAreNotNull(t *testing.T) {
@@ -60,7 +60,7 @@ func TestEmptyListsAreNotNull(t *testing.T) {
 	s := signedIn(t, lin)
 	empty := &domain.ChartState{Chart: &domain.Chart{ID: id}}
 	s.charts.EXPECT().Open(mock.Anything, byLin(), id).Return(empty, nil)
-	body := s.send("GET", "/api/charts/"+id, "").Body.String()
+	body := s.send("GET", "/charts/"+id, "").Body.String()
 	assert.Contains(t, body, `"students":[]`)
 	assert.Contains(t, body, `"seats":[]`)
 	assert.Contains(t, body, `"locked":[]`)
@@ -93,12 +93,12 @@ func TestChangesThatSendTheWholeChart(t *testing.T) {
 			tt.expect(s).Return(state(), nil).Once()
 			requireAnswer(
 				t,
-				s.send(tt.method, "/api/charts/"+id+tt.path, body),
+				s.send(tt.method, "/charts/"+id+tt.path, body),
 				http.StatusOK,
 				stateJSON,
 			)
 			tt.expect(s).Return(nil, stale).Once()
-			w := s.send(tt.method, "/api/charts/"+id+tt.path, body)
+			w := s.send(tt.method, "/charts/"+id+tt.path, body)
 			requireAnswer(t, w, http.StatusConflict, staleJSON)
 		})
 	}
@@ -119,21 +119,21 @@ func TestListDeleteAndRestore(t *testing.T) {
 	s.charts.EXPECT().List(mock.Anything, byLin()).Return(list, nil).Times(3)
 	s.charts.EXPECT().Delete(mock.Anything, byLin(), id).Return(nil).Once()
 	s.charts.EXPECT().Restore(mock.Anything, byLin(), id).Return(nil).Once()
-	requireAnswer(t, s.send("GET", "/api/charts", ""), http.StatusOK, want)
-	requireAnswer(t, s.send("DELETE", "/api/charts/"+id, ""), http.StatusOK, want)
-	requireAnswer(t, s.send("POST", "/api/charts/"+id+"/restore", ""), http.StatusOK, want)
+	requireAnswer(t, s.send("GET", "/charts", ""), http.StatusOK, want)
+	requireAnswer(t, s.send("DELETE", "/charts/"+id, ""), http.StatusOK, want)
+	requireAnswer(t, s.send("POST", "/charts/"+id+"/restore", ""), http.StatusOK, want)
 
 	const notFound = `{"error":"not_found"}`
 	s.charts.EXPECT().Delete(mock.Anything, byLin(), id).Return(domain.ErrNotFound).Once()
 	s.charts.EXPECT().Restore(mock.Anything, byLin(), id).Return(domain.ErrNotFound).Once()
-	requireAnswer(t, s.send("DELETE", "/api/charts/"+id, ""), http.StatusNotFound, notFound)
+	requireAnswer(t, s.send("DELETE", "/charts/"+id, ""), http.StatusNotFound, notFound)
 	requireAnswer(
 		t,
-		s.send("POST", "/api/charts/"+id+"/restore", ""),
+		s.send("POST", "/charts/"+id+"/restore", ""),
 		http.StatusNotFound,
 		notFound,
 	)
 
 	s.charts.EXPECT().List(mock.Anything, byLin()).Return(nil, nil).Once()
-	requireAnswer(t, s.send("GET", "/api/charts", ""), http.StatusOK, `{"charts": []}`)
+	requireAnswer(t, s.send("GET", "/charts", ""), http.StatusOK, `{"charts": []}`)
 }
