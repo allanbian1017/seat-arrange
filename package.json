@@ -19,6 +19,7 @@
     "dev": "node scripts/dev.ts",
     "build": "tsc && npm run build:web",
     "build:web": "vite build --emptyOutDir && vite build --mode student",
+    "lint:deploy": "shellcheck -x -S warning deploy/*.sh && terraform -chdir=deploy/terraform fmt -check -recursive && terraform -chdir=deploy/terraform init -backend=false -input=false && terraform -chdir=deploy/terraform validate && terraform -chdir=deploy/terraform test",
     "deploy": "bash deploy/deploy.sh",
     "deploy:back": "bash deploy/deploy.sh back",
     "deploy:list": "bash deploy/deploy.sh list",

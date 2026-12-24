@@ -1,6 +1,6 @@
 # 0015: Two shell scripts, copying over Google's gateway
 
-- **Status:** Accepted, 2026-12-24
+- **Status:** Accepted, 2026-12-24. Superseded by [0016](0016-google-cloud-in-terraform.md) for how `setup.sh` makes things in Google Cloud; the rest still holds
 - **Decided by:** The plan, for what the scripts do. How, by Claude while building it
 
 ## Context

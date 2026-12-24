@@ -28,7 +28,7 @@ Use the `$architecture-decision-records` skill to record **all** architectural, 
 - `server/` — The Go server. It answers with JSON and has no pages; the website has an address of its own (ADR 0025). In layers: `domain/` has one file for each topic, with its data and its use case interface. `usecase/` (business logic) implements them, and `handler/` (HTTP, with Gin) uses them. `repo/` (Firestore) and `service/` (other companies' services) each define an interface and implement it, for `usecase/`. `domain/turns/` holds the rules of turns, with no clock or database. `main.go` connects them. `mocks/` is generated from the interfaces by `npm run mocks`; never edit it. Read `docs/server-packages.md` before adding server code; `packages_test.go` checks the imports.
 - `scripts/firestore.ts` — Starts the local test database, then runs a command with it. `scripts/dev.ts` (`npm run dev`) runs the website and the server next to each other.
 - `scripts/coverage.ts` — How much of `src/` and `server/` all tests together run. In a browser test, open extra browsers with `someoneElse()`, or what they run is not counted.
-- `deploy/` — Scripts for Google Cloud: `setup.sh` once, `deploy.sh` for each version, `release.sh` on the machine itself. Never run them without being asked; they change the real site. The guide is `docs/google-cloud.md`.
+- `deploy/` — Scripts for Google Cloud: `terraform/` describes everything there, `setup.sh` applies it and prepares the machine, `deploy.sh` for each version, `release.sh` on the machine itself. Never run them without being asked; they change the real site. The guide is `docs/google-cloud.md`.
 - `docs/` — Approved product specifications (`docs/*-spec.md`), implementation plans (`docs/*-plan.md`), and ADRs (`docs/adr/`).
 - `tests/` — Unit (`tests/unit`), page (`tests/page`), end-to-end (`tests/e2e`) and student page (`tests/student`, in Chromium and WebKit at three sizes) suites. `tests/site.ts` gives each browser-test worker its own website, server and database.
 
@@ -49,6 +49,7 @@ Run relevant checks before finishing a change:
 - `npm run build` — Type check + build `dist/`
 - `npm run test:unit` — Fast Node unit tests (`tests/unit/*.test.ts`)
 - `npm run lint:server` — golangci-lint, set up in `server/.golangci.yml`. `npm run format:server` fixes the layout
+- `npm run lint:deploy` — Checks `deploy/`: shellcheck, and Terraform's format, validation and tests. Needs both programs, but no Google account
 - `npm run test:server` — Go tests on a local Firestore. Needs Java 21+; the first run downloads the emulator
 - `npm run test:smoke` — Playwright `@smoke` browser tests
 - `npm run test:coverage` — Runs all tests while recording what they use, then writes `coverage/summary.md`
