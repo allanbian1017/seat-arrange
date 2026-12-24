@@ -8,8 +8,14 @@ import (
 	"seats/domain"
 )
 
-// chartView is a chart as its teacher's page gets it.
-type chartView struct {
+// createChartReq is a chart that no one has saved yet.
+type createChartReq struct{ domain.Content }
+
+// saveChartReq is for every change that sends the whole chart along.
+type saveChartReq struct{ domain.SavedChart }
+
+// chartResp is a chart as its teacher's page gets it.
+type chartResp struct {
 	domain.Content
 
 	ID        string `json:"id"`
@@ -18,10 +24,14 @@ type chartView struct {
 	UpdatedAt int64  `json:"updatedAt"`
 }
 
-func stateView(s *domain.ChartState) gin.H {
+type chartStateResp struct {
+	Chart chartResp `json:"chart"`
+}
+
+func newChartStateResp(s *domain.ChartState) *chartStateResp {
 	s.Chart.Normalize()
-	return gin.H{
-		"chart": chartView{
+	return &chartStateResp{
+		Chart: chartResp{
 			Content:   s.Chart.Content,
 			ID:        s.Chart.ID,
 			AllLocked: s.Chart.AllLocked,
@@ -36,10 +46,10 @@ func answerState(c *gin.Context, s *domain.ChartState, err error) {
 		refuse(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, stateView(s))
+	c.JSON(http.StatusOK, newChartStateResp(s))
 }
 
-type chartSummary struct {
+type chartSummaryResp struct {
 	ID        string `json:"id"`
 	Title     string `json:"title"`
 	UpdatedAt int64  `json:"updatedAt"`
@@ -47,15 +57,19 @@ type chartSummary struct {
 	DeleteAt  *int64 `json:"deleteAt"`
 }
 
+type chartListResp struct {
+	Charts []chartSummaryResp `json:"charts"`
+}
+
 func (h *Handler) listCharts(c *gin.Context) {
-	charts, err := h.Charts.List(c.Request.Context(), caller(c))
+	charts, err := h.use.Charts.List(c.Request.Context(), caller(c))
 	if err != nil {
 		refuse(c, err)
 		return
 	}
-	list := make([]chartSummary, 0, len(charts))
+	list := make([]chartSummaryResp, 0, len(charts))
 	for _, chart := range charts {
-		list = append(list, chartSummary{
+		list = append(list, chartSummaryResp{
 			ID:        chart.ID,
 			Title:     chart.Title,
 			UpdatedAt: chart.UpdatedAt,
@@ -63,26 +77,26 @@ func (h *Handler) listCharts(c *gin.Context) {
 			DeleteAt:  chart.DeleteAt,
 		})
 	}
-	c.JSON(http.StatusOK, gin.H{"charts": list})
+	c.JSON(http.StatusOK, chartListResp{list})
 }
 
 func (h *Handler) createChart(c *gin.Context) {
-	var in domain.Content
+	var in createChartReq
 	if !read(c, &in) {
 		return
 	}
-	s, err := h.Charts.Create(c.Request.Context(), caller(c), in)
+	s, err := h.use.Charts.Create(c.Request.Context(), caller(c), in.Content)
 	answerState(c, s, err)
 }
 
 func (h *Handler) openChart(c *gin.Context) {
-	s, err := h.Charts.Open(c.Request.Context(), caller(c), c.Param("id"))
+	s, err := h.use.Charts.Open(c.Request.Context(), caller(c), c.Param("id"))
 	answerState(c, s, err)
 }
 
-func (h *Handler) saveChart(c *gin.Context)   { h.withChart(c, h.Charts.Save) }
-func (h *Handler) lockChart(c *gin.Context)   { h.withChart(c, h.Charts.Lock) }
-func (h *Handler) unlockChart(c *gin.Context) { h.withChart(c, h.Charts.Unlock) }
+func (h *Handler) saveChart(c *gin.Context)   { h.withChart(c, h.use.Charts.Save) }
+func (h *Handler) lockChart(c *gin.Context)   { h.withChart(c, h.use.Charts.Lock) }
+func (h *Handler) unlockChart(c *gin.Context) { h.withChart(c, h.use.Charts.Unlock) }
 
 type changeFunc func(
 	ctx context.Context, by domain.Caller, id string, in *domain.SavedChart,
@@ -90,11 +104,11 @@ type changeFunc func(
 
 // withChart is for changes that send the whole chart along.
 func (h *Handler) withChart(c *gin.Context, change changeFunc) {
-	var in domain.SavedChart
+	var in saveChartReq
 	if !read(c, &in) {
 		return
 	}
-	s, err := change(c.Request.Context(), caller(c), c.Param("id"), &in)
+	s, err := change(c.Request.Context(), caller(c), c.Param("id"), &in.SavedChart)
 	answerState(c, s, err)
 }
 
@@ -102,7 +116,7 @@ func (h *Handler) withChart(c *gin.Context, change changeFunc) {
 // on.
 
 func (h *Handler) deleteChart(c *gin.Context) {
-	if err := h.Charts.Delete(c.Request.Context(), caller(c), c.Param("id")); err != nil {
+	if err := h.use.Charts.Delete(c.Request.Context(), caller(c), c.Param("id")); err != nil {
 		refuse(c, err)
 		return
 	}
@@ -110,7 +124,7 @@ func (h *Handler) deleteChart(c *gin.Context) {
 }
 
 func (h *Handler) restoreChart(c *gin.Context) {
-	if err := h.Charts.Restore(c.Request.Context(), caller(c), c.Param("id")); err != nil {
+	if err := h.use.Charts.Restore(c.Request.Context(), caller(c), c.Param("id")); err != nil {
 		refuse(c, err)
 		return
 	}

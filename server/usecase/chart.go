@@ -9,9 +9,12 @@ import (
 )
 
 // Charts is what teachers do with their charts.
-type Charts struct{ Repo repo.Repo }
+type Charts struct{ repo repo.Repo }
 
 var _ domain.ChartUsecase = (*Charts)(nil)
+
+// NewCharts returns the Charts in store.
+func NewCharts(store repo.Repo) *Charts { return &Charts{store} }
 
 func invalid(problem string) error {
 	return &domain.Error{Kind: domain.Invalid, Code: "invalid", Detail: domain.Problem(problem)}
@@ -37,7 +40,7 @@ func (c *Charts) change(
 	ctx context.Context, by domain.Caller, id string, change func(s *domain.ChartState) error,
 ) (*domain.ChartState, error) {
 	var done *domain.ChartState
-	err := c.Repo.InOneStep(ctx, func(tx repo.Tx) error {
+	err := c.repo.InOneStep(ctx, func(tx repo.Tx) error {
 		chart, err := ownChart(tx, id, by.Email)
 		if err != nil {
 			return err
@@ -80,7 +83,7 @@ func adopt(s *domain.ChartState, in *domain.SavedChart) error {
 // List returns the teacher's charts, the latest first, with the deleted ones that can still be
 // restored.
 func (c *Charts) List(ctx context.Context, by domain.Caller) ([]domain.Chart, error) {
-	list, err := c.Repo.ChartsOf(ctx, by.Email)
+	list, err := c.repo.ChartsOf(ctx, by.Email)
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +108,7 @@ func (c *Charts) Create(
 		UpdatedAt: by.Now,
 	}
 	chart.Normalize()
-	if err := c.Repo.CreateChart(ctx, chart); err != nil {
+	if err := c.repo.CreateChart(ctx, chart); err != nil {
 		return nil, err
 	}
 	return &domain.ChartState{Chart: chart}, nil
@@ -114,7 +117,7 @@ func (c *Charts) Create(
 func (c *Charts) Open(
 	ctx context.Context, by domain.Caller, id string,
 ) (*domain.ChartState, error) {
-	chart, err := ownChart(c.Repo.Read(ctx), id, by.Email)
+	chart, err := ownChart(c.repo.Read(ctx), id, by.Email)
 	if err != nil {
 		return nil, err
 	}

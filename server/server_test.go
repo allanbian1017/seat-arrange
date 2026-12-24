@@ -40,7 +40,6 @@ type world struct {
 	db      *firestore.Client
 	t       *testing.T
 	seconds atomic.Int64
-	handler http.Handler
 }
 
 // google accepts "google:" and an address in place of a real token.
@@ -67,7 +66,6 @@ func newWorld(t *testing.T) *world {
 		webOrigin: website,
 		now:       func() time.Time { return time.Unix(s.seconds.Load(), 0) },
 	}, db, google{})
-	s.handler = s.Routes()
 	return s
 }
 
@@ -258,7 +256,7 @@ func TestATeacherFromStartToEnd(t *testing.T) {
 	boss.ok("DELETE", "/teachers", object{"email": lin}) // R52
 	home.refused("GET", path, nil, http.StatusUnauthorized, "signed_out")
 	s.later(domain.KeepDeleted - 1)
-	require.NoError(t, s.cleaning.Clean(t.Context(), s.Now().Unix()))
+	require.NoError(t, s.cleaning.Clean(t.Context(), s.now().Unix()))
 	s.teacher(lin).ok("GET", path, nil) // added again, with the same chart
 	home.refused("GET", path, nil, http.StatusUnauthorized, "signed_out")
 }
@@ -270,12 +268,12 @@ func TestWhatWasDeletedIsErasedAfter30Days(t *testing.T) {
 	s.teacher(chen).create(class(3, 2, 5, 1))
 	s.teacher(lin).ok("DELETE", path, nil)
 	s.later(domain.KeepDeleted)
-	require.NoError(t, s.cleaning.Clean(t.Context(), s.Now().Unix()))
+	require.NoError(t, s.cleaning.Clean(t.Context(), s.now().Unix()))
 	assert.Equal(t, 1, s.count("charts"), "only the other teacher's chart stays")
 
 	s.teacher(admin).ok("DELETE", "/teachers", object{"email": chen})
 	s.later(domain.KeepDeleted)
-	require.NoError(t, s.cleaning.Clean(t.Context(), s.Now().Unix()))
+	require.NoError(t, s.cleaning.Clean(t.Context(), s.now().Unix()))
 	assert.Zero(t, s.count("charts"))
 	assert.Equal(t, 1, s.count("teachers"), "only the other teacher stays")
 }

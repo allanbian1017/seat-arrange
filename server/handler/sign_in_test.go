@@ -73,9 +73,10 @@ func TestGoogleSignInOnlyFromTheWebsite(t *testing.T) {
 func TestCookiesOnADevelopersComputer(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)
-	s.WebOrigin = "http://localhost:5173"
+	s.settings.WebOrigin = "http://localhost:5173"
 	s.access.EXPECT().SignInWithGoogle(mock.Anything, "proof", now).Return("token", nil)
-	w := s.request(from(s.WebOrigin, "same-site", http.MethodPost, "/auth/google", fromGoogle))
+	r := from(s.settings.WebOrigin, "same-site", http.MethodPost, "/auth/google", fromGoogle)
+	w := s.request(r)
 	require.Contains(t, s.cookies, "seats")
 	assert.False(t, s.cookies["seats"].Secure)
 	assert.Empty(t, w.Header().Get("Strict-Transport-Security"))
@@ -109,7 +110,7 @@ func TestTestSignInAndClock(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)
 	clock := mocks.NewMockTestClock(t)
-	s.Test = clock
+	s.settings.Test = clock
 	clock.EXPECT().Skip(int64(60)).Return(now + 60)
 	s.access.EXPECT().SignIn(mock.Anything, lin, now).Return("token", nil).Once()
 	s.access.EXPECT().SignIn(mock.Anything, lin, now).Return("", domain.ErrNotAllowed).Once()

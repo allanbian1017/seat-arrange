@@ -30,7 +30,7 @@ func newRepo(t *testing.T) *repo.Firestore {
 	db, err := firestore.NewClient(t.Context(), "repo-"+strings.ToLower(domain.NewID()))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, db.Close()) })
-	return repo.NewFirestore(db)
+	return repo.New(db)
 }
 
 func chartOf(owner string) *domain.Chart {

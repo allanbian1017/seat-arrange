@@ -6,6 +6,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+type healthResp struct {
+	Version string `json:"version"`
+}
+
 // Routes lists every address of the server. The website has an address of its own, so there are no
 // pages here.
 //
@@ -24,7 +28,7 @@ func (h *Handler) Routes() *gin.Engine {
 		to.Match([]string{http.MethodGet, http.MethodHead}, path, handlers...)
 	}
 
-	get(r, "/healthz", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"version": h.Version}) })
+	get(r, "/healthz", func(c *gin.Context) { c.JSON(http.StatusOK, healthResp{h.set.Version}) })
 
 	auth := r.Group("/auth", h.begin)
 	get(auth, "/config", h.signInConfig)
@@ -47,7 +51,7 @@ func (h *Handler) Routes() *gin.Engine {
 	admin.POST("", h.addTeacher)
 	admin.DELETE("", h.removeTeacher)
 
-	if h.Test != nil {
+	if h.set.Test != nil {
 		dev := r.Group("/dev", h.begin)
 		dev.POST("/sign-in", h.testSignIn)
 		dev.POST("/clock", h.testClock)

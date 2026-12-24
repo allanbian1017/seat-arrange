@@ -28,26 +28,30 @@ var version = "dev"
 
 // site is the whole server, put together. See docs/server-packages.md.
 type site struct {
-	*handler.Handler
-
+	handler  http.Handler
+	now      func() time.Time
 	cleaning domain.CleaningUsecase
 }
 
 func newSite(set *settings, db *firestore.Client, google service.GoogleService) *site {
-	store := repo.NewFirestore(db)
-	access := &usecase.Access{Repo: store, Google: google, Admin: set.admin, Key: set.key}
-	return &site{
-		Handler: &handler.Handler{
-			Access:    access,
-			Charts:    &usecase.Charts{Repo: store},
-			Now:       set.now,
-			ClientID:  set.clientID,
-			WebOrigin: set.webOrigin,
-			Version:   version,
-			Test:      set.test,
-		},
-		cleaning: &usecase.Cleaning{Repo: store},
+	store := repo.New(db)
+	now := set.now
+	var test domain.TestClock
+	if set.dev {
+		clock := usecase.NewTestClock()
+		now, test = clock.Now, clock
 	}
+	h := handler.New(handler.UseCases{
+		Access: usecase.NewAccess(store, google, set.admin, set.key),
+		Charts: usecase.NewCharts(store),
+	}, handler.Settings{
+		Now:       now,
+		ClientID:  set.clientID,
+		WebOrigin: set.webOrigin,
+		Version:   version,
+		Test:      test,
+	})
+	return &site{handler: h.Routes(), now: now, cleaning: usecase.NewCleaning(store)}
 }
 
 func run() (err error) {
@@ -62,7 +66,7 @@ func run() (err error) {
 		return fmt.Errorf("connect to Firestore: %w", err)
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	s := newSite(set, db, service.Google{ClientID: set.clientID})
+	s := newSite(set, db, service.New(set.clientID))
 
 	address := os.Getenv("ADDRESS")
 	if address == "" {
@@ -70,7 +74,7 @@ func run() (err error) {
 	}
 	web := &http.Server{
 		Addr:              address,
-		Handler:           s.Routes(),
+		Handler:           s.handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -113,7 +117,7 @@ func (s *site) work(ctx context.Context) {
 func (s *site) try(ctx context.Context, name string, job func(context.Context, int64) error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
-	if err := job(ctx, s.Now().Unix()); err != nil && ctx.Err() == nil {
+	if err := job(ctx, s.now().Unix()); err != nil && ctx.Err() == nil {
 		log.Printf("%s: %v", name, err)
 	}
 }

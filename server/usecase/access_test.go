@@ -14,10 +14,13 @@ import (
 	"seats/usecase"
 )
 
+// key signs the tokens in these tests.
+func key() []byte { return []byte(strings.Repeat("k", 32)) }
+
 func newAccess(t *testing.T) (*usecase.Access, *mocks.MockRepo) {
 	t.Helper()
 	repo := mocks.NewMockRepo(t)
-	return &usecase.Access{Repo: repo, Admin: admin, Key: []byte(strings.Repeat("k", 32))}, repo
+	return usecase.NewAccess(repo, nil, admin, key()), repo
 }
 
 func TestSignIn(t *testing.T) {
@@ -69,9 +72,8 @@ func TestSignInWithoutAskingTheDatabase(t *testing.T) {
 
 func TestSignInWithGoogle(t *testing.T) {
 	t.Parallel()
-	access, _ := newAccess(t)
 	google := mocks.NewMockGoogleService(t)
-	access.Google = google
+	access := usecase.NewAccess(mocks.NewMockRepo(t), google, admin, key())
 	google.EXPECT().Email(mock.Anything, "good").Return(admin, nil)
 	google.EXPECT().Email(mock.Anything, "forged").Return("", errBroken)
 
@@ -148,14 +150,14 @@ func TestFalseTokens(t *testing.T) {
 		require.NoError(t, err)
 		return token
 	}
-	token := sign(good, jwt.SigningMethodHS256, access.Key)
+	token := sign(good, jwt.SigningMethodHS256, key())
 	_, err := access.SignedIn(t.Context(), token, now)
 	require.NoError(t, err, "the token that the others are made from")
 
 	other := good
 	other.Subject = chen
 	mixed := strings.Split(token, ".")
-	mixed[1] = strings.Split(sign(other, jwt.SigningMethodHS256, access.Key), ".")[1]
+	mixed[1] = strings.Split(sign(other, jwt.SigningMethodHS256, key()), ".")[1]
 
 	forever, undated, foreign := good, good, good
 	forever.ExpiresAt, undated.IssuedAt, foreign.Issuer = nil, nil, "someone"
@@ -164,10 +166,10 @@ func TestFalseTokens(t *testing.T) {
 		"changed":         strings.Join(mixed, "."),
 		"not signed":      sign(good, jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType),
 		"another key":     sign(good, jwt.SigningMethodHS256, []byte(strings.Repeat("x", 32))),
-		"another method":  sign(good, jwt.SigningMethodHS512, access.Key),
-		"no expiry":       sign(forever, jwt.SigningMethodHS256, access.Key),
-		"no signing time": sign(undated, jwt.SigningMethodHS256, access.Key),
-		"another issuer":  sign(foreign, jwt.SigningMethodHS256, access.Key),
+		"another method":  sign(good, jwt.SigningMethodHS512, key()),
+		"no expiry":       sign(forever, jwt.SigningMethodHS256, key()),
+		"no signing time": sign(undated, jwt.SigningMethodHS256, key()),
+		"another issuer":  sign(foreign, jwt.SigningMethodHS256, key()),
 	} {
 		_, err := access.SignedIn(t.Context(), bad, now)
 		require.ErrorIs(t, err, domain.ErrSignedOut, name)

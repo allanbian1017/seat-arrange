@@ -23,7 +23,7 @@ func (h *Handler) onlyWebsite() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Header("Vary", "Origin")
 		origin := c.GetHeader("Origin")
-		if origin == "" || origin != h.WebOrigin {
+		if origin == "" || origin != h.set.WebOrigin {
 			if err := others.Check(c.Request); err != nil {
 				c.String(http.StatusForbidden, err.Error())
 				c.Abort()

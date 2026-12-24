@@ -11,7 +11,6 @@ import (
 
 	"cloud.google.com/go/firestore"
 	"seats/domain"
-	"seats/usecase"
 )
 
 // settings come from the environment.
@@ -23,8 +22,7 @@ type settings struct {
 	project   string // of Firestore
 
 	now func() time.Time
-	// Only with DEV_SIGN_IN. An interface, so that "none" is still nil when the handler has it.
-	test domain.TestClock
+	dev bool // DEV_SIGN_IN: with a sign-in and a clock for tests
 }
 
 func readSettings(env func(string) string) (*settings, error) {
@@ -51,8 +49,7 @@ func readSettings(env func(string) string) (*settings, error) {
 			return nil, errors.New(
 				"DEV_SIGN_IN only works with the local test database (FIRESTORE_EMULATOR_HOST)")
 		}
-		clock := &usecase.TestClock{}
-		set.now, set.test = clock.Now, clock
+		set.dev = true
 		set.key = make([]byte, 32)
 		_, err = rand.Read(set.key)
 		return set, err

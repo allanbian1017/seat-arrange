@@ -10,6 +10,14 @@ import (
 	"seats/domain"
 )
 
+// errorResp is the answer to everything that is refused.
+type errorResp struct {
+	*chartStateResp // the stored chart, when it is not the one the page knows
+
+	Error   string         `json:"error"`             // a code that the page explains
+	Problem domain.Problem `json:"problem,omitempty"` // with the chart that was sent
+}
+
 func status(kind domain.Kind) int {
 	switch kind {
 	case domain.Invalid:
@@ -39,16 +47,15 @@ func refuse(c *gin.Context, err error) {
 		// Never the address asked for: later it can hold a class link. FullPath has ":link" in its
 		// place.
 		log.Printf("%s %s: %v", c.Request.Method, c.FullPath(), err)
-		c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"error": "unavailable"})
+		c.AbortWithStatusJSON(http.StatusServiceUnavailable, errorResp{Error: "unavailable"})
 		return
 	}
-	answer := gin.H{}
+	answer := errorResp{Error: e.Code}
 	switch detail := e.Detail.(type) {
 	case domain.Problem:
-		answer["problem"] = detail
+		answer.Problem = detail
 	case *domain.ChartState:
-		answer = stateView(detail)
+		answer.chartStateResp = newChartStateResp(detail)
 	}
-	answer["error"] = e.Code
 	c.AbortWithStatusJSON(status(e.Kind), answer)
 }

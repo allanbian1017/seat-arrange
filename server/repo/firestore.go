@@ -14,8 +14,8 @@ type Firestore struct{ db *firestore.Client }
 
 var _ Repo = (*Firestore)(nil)
 
-// NewFirestore returns a Repo that keeps everything in db.
-func NewFirestore(db *firestore.Client) *Firestore { return &Firestore{db} }
+// New returns a Repo that keeps everything in db.
+func New(db *firestore.Client) *Firestore { return &Firestore{db} }
 
 func (r *Firestore) teacher(email string) *firestore.DocumentRef {
 	return r.db.Collection("teachers").Doc(email)

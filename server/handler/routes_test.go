@@ -33,7 +33,7 @@ func teacherAddresses() []string {
 func TestTeacherAddressesAreAllListed(t *testing.T) {
 	t.Parallel()
 	found := []string{}
-	for _, route := range (&handler.Handler{}).Routes().Routes() {
+	for _, route := range handler.New(handler.UseCases{}, handler.Settings{}).Routes().Routes() {
 		forAll := route.Path == "/healthz" || strings.HasPrefix(route.Path, "/auth/")
 		if route.Method != http.MethodHead && !forAll {
 			found = append(found, route.Method+" "+route.Path)

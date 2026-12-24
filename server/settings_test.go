@@ -36,7 +36,7 @@ func TestSettingsOfTheRealSite(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, admin, set.admin)
 	assert.Equal(t, "https://seat.example", set.webOrigin)
-	assert.Nil(t, set.test, "nobody may sign in without Google here")
+	assert.False(t, set.dev, "nobody may sign in without Google here")
 
 	for name, changes := range map[string]map[string]string{
 		"no admin":                            {"ADMIN_EMAIL": ""},
@@ -61,7 +61,7 @@ func TestSettingsForTests(t *testing.T) {
 		"FIRESTORE_EMULATOR_HOST": "127.0.0.1:1",
 	}, nil)
 	require.NoError(t, err)
-	assert.NotNil(t, set.test)
+	assert.True(t, set.dev)
 	assert.Len(t, set.key, 32)
 	assert.Equal(t, "http://localhost:5173", set.webOrigin)
 }

@@ -9,21 +9,24 @@ import (
 )
 
 // Cleaning deletes for good whatever has waited its 30 days. It runs once an hour.
-type Cleaning struct{ Repo repo.Repo }
+type Cleaning struct{ repo repo.Repo }
 
 var _ domain.CleaningUsecase = (*Cleaning)(nil)
+
+// NewCleaning returns a clean-up of store.
+func NewCleaning(store repo.Repo) *Cleaning { return &Cleaning{store} }
 
 func (c *Cleaning) Clean(ctx context.Context, now int64) error {
 	due := func(at *int64) bool { return at != nil && *at <= now }
 	return errors.Join(
-		c.each(ctx, now, c.Repo.TeachersToDelete, func(tx repo.Tx, email string) error {
+		c.each(ctx, now, c.repo.TeachersToDelete, func(tx repo.Tx, email string) error {
 			teacher, err := tx.Teacher(email)
 			if err != nil || !due(teacher.DeleteAt) {
 				return err
 			}
 			return tx.DeleteTeacher(email)
 		}),
-		c.each(ctx, now, c.Repo.ChartsToDelete, func(tx repo.Tx, id string) error {
+		c.each(ctx, now, c.repo.ChartsToDelete, func(tx repo.Tx, id string) error {
 			chart, err := tx.Chart(id)
 			if err != nil || !due(chart.DeleteAt) {
 				return err
@@ -46,7 +49,7 @@ func (c *Cleaning) each(
 		return err
 	}
 	for _, name := range names {
-		err := c.Repo.InOneStep(ctx, func(tx repo.Tx) error { return erase(tx, name) })
+		err := c.repo.InOneStep(ctx, func(tx repo.Tx) error { return erase(tx, name) })
 		if err != nil && !errors.Is(err, domain.ErrNotFound) {
 			return err
 		}

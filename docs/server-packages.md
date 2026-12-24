@@ -61,7 +61,7 @@ A teacher saves a chart with `PUT /charts/{id}`:
 1. **`handler`**: `routes.go` finds the address. `begin` notes the time the request arrived and allows 15 seconds. `teacherOnly` checks who is signed in. `saveChart` reads the chart from the JSON.
 2. **`usecase`**: `Charts.Save` opens one step (a transaction). In it, `adopt` checks that the chart is valid and that nobody saved a newer one in the meantime.
 3. **`repo`**: reads the stored chart, and stores the new one.
-4. **`handler`**: `stateView` turns the result into JSON. If something was refused, `refuse` turns the reason into an HTTP status.
+4. **`handler`**: `newChartStateResp` turns the result into JSON. If something was refused, `refuse` turns the reason into an HTTP status.
 
 ## What goes where
 
@@ -69,13 +69,17 @@ A teacher saves a chart with `PUT /charts/{id}`:
 |---|---|
 | Allow a page something else, such as a new method | `handler/browser_security.go` |
 | Add an address | `handler/routes.go`, and a function in the file for its topic |
-| Change the JSON a page gets | The `…View` type in `handler/` |
+| Change the JSON a page sends or gets | The type in `handler/` that ends in `Req` or `Resp` |
 | Change what a use case takes or returns | `domain/`, then the package that implements it, then `npm run mocks` |
 | Change a rule, such as who may save | `usecase/` |
 | Store a new field | The type in `domain/` |
 | Add a database query | A method on `Repo` or `Tx` in `repo/repo.go`, then in `repo/firestore.go` or `repo/firestore_step.go` |
 | Call another company's service | A new file in `service/`, with the interface first, and one line in `main.go` |
 | Add a setting | `settings.go` |
+
+**Names for JSON.** In `handler/`, the type of a request ends in `Req` and the type of an answer in `Resp`, as in `saveChartReq` and `chartListResp`.
+
+**Constructors.** Each part is made by a function that begins with `New`: `handler.New`, `repo.New`, `service.New`, and in `usecase`, which has several parts, `NewCharts`, `NewAccess` and so on. Fields are private. More in [0027](adr/0027-names-for-requests-answers-and-constructors.md).
 
 **File names.** A file is named after its topic, and has the same name in every layer: `chart.go` is in `domain/`, `usecase/` and `handler/`. If no name says what a file is for, it probably holds two things.
 

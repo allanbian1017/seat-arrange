@@ -31,33 +31,29 @@ const (
 
 var errBroken = errors.New("the database is broken")
 
-// site is the handler with mocks behind it, and one browser that keeps cookies as a real one does.
+// site is a handler with mocks behind it, and one browser that keeps cookies as a real one does.
 type site struct {
-	*handler.Handler
-
-	t       *testing.T
-	access  *mocks.MockAccessUsecase
-	charts  *mocks.MockChartUsecase
-	cookies map[string]*http.Cookie
+	t        *testing.T
+	access   *mocks.MockAccessUsecase
+	charts   *mocks.MockChartUsecase
+	settings handler.Settings
+	cookies  map[string]*http.Cookie
 }
 
 func newSite(t *testing.T) *site {
 	t.Helper()
-	s := &site{
-		t:       t,
-		access:  mocks.NewMockAccessUsecase(t),
-		charts:  mocks.NewMockChartUsecase(t),
+	return &site{
+		t:      t,
+		access: mocks.NewMockAccessUsecase(t),
+		charts: mocks.NewMockChartUsecase(t),
+		settings: handler.Settings{
+			Now:       func() time.Time { return time.Unix(now, 0) },
+			ClientID:  "client",
+			WebOrigin: web,
+			Version:   "v1",
+		},
 		cookies: map[string]*http.Cookie{},
 	}
-	s.Handler = &handler.Handler{
-		Access:    s.access,
-		Charts:    s.charts,
-		Now:       func() time.Time { return time.Unix(now, 0) },
-		ClientID:  "client",
-		WebOrigin: web,
-		Version:   "v1",
-	}
-	return s
 }
 
 // signedIn is a site whose browser belongs to a teacher.
@@ -73,8 +69,12 @@ func (s *site) request(r *http.Request) *httptest.ResponseRecorder {
 	for _, cookie := range s.cookies {
 		r.AddCookie(cookie)
 	}
+	h := handler.New(handler.UseCases{
+		Access: s.access,
+		Charts: s.charts,
+	}, s.settings)
 	w := httptest.NewRecorder()
-	s.Routes().ServeHTTP(w, r)
+	h.Routes().ServeHTTP(w, r)
 	for _, cookie := range w.Result().Cookies() {
 		s.cookies[cookie.Name] = cookie
 	}

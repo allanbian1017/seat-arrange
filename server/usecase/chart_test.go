@@ -15,7 +15,7 @@ import (
 func newCharts(t *testing.T) (*usecase.Charts, *mocks.MockRepo) {
 	t.Helper()
 	repo := mocks.NewMockRepo(t)
-	return &usecase.Charts{Repo: repo}, repo
+	return usecase.NewCharts(repo), repo
 }
 
 func byLin() domain.Caller { return domain.Caller{Email: lin, Now: now} }

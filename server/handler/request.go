@@ -23,7 +23,7 @@ func (h *Handler) begin(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
 	defer cancel()
 	c.Request = c.Request.WithContext(ctx)
-	c.Set(nowKey, h.Now().Unix())
+	c.Set(nowKey, h.set.Now().Unix())
 	c.Header("Cache-Control", "no-store")
 	c.Next()
 }
@@ -35,6 +35,9 @@ func caller(c *gin.Context) domain.Caller {
 }
 
 var errBadRequest = &domain.Error{Kind: domain.Invalid, Code: "bad_request"}
+
+// emptyResp says only that it worked.
+type emptyResp struct{}
 
 // read decodes the request, or answers that it cannot. Gin's own binding would let two things pass
 // that are refused here: fields nobody expects, and anything after the end.
