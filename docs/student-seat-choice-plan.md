@@ -8,19 +8,19 @@ Plan for [Spec v9 · 482f88f1](student-seat-choice-spec.md). R, C and Q numbers 
 
 ## Decided
 
-Answers from chat on 2026-12-24.
+Answers from chat on 2026-12-24. **Record** links to the decision record with the reasons and the options turned down. All of them are in the [index](adr/README.md).
 
-| Question | Decision | What follows |
-|---|---|---|
-| Where is the data? | It does not have to be in Taiwan | Oregon, USA (`us-west1`). Google's free machine exists only in three US regions, and Oregon is the closest to Taiwan. The database cannot be moved later without copying the data |
-| Can short server stops be ignored? | Yes | An always-on server notices stops better than first planned: any stop longer than **1 minute** counts, instead of 2½ |
-| Web address | `seats.` on your own Cloudflare domain | Set up **before the school trial after step 3**, because Google sign-in needs a proper `https` address. Steps 1 and 2 do not need it |
-| Where does the server run? | One dedicated machine in the free tier | A Compute Engine `e2-micro` instead of Cloud Run. Cloud Run's free tier covers only the time spent answering requests, and keeping one instance always on there costs about $10 a month |
-| May names and numbers be stored in the USA and pass through Cloudflare? | Yes | Settles C12. I understand this as the school having agreed |
-| Teacher sessions | Signed tokens (JWT) | No session collection. The allowed list is still checked on every request |
-| Times | UNIX timestamps | Whole seconds in UTC, in the database and between server and pages |
-| Codes, links and chart names | The [`shortuuid`](https://github.com/lithammer/shortuuid) package | Codes are full 22-character ones, so nobody can guess them. See [Codes and links](#codes-and-links) |
-| Google account ID | Not stored | The email address in Google's token is compared with the allowed list |
+| Question | Decision | What follows | Record |
+|---|---|---|---|
+| Where is the data? | It does not have to be in Taiwan | Oregon, USA (`us-west1`). Google's free machine exists only in three US regions, and Oregon is the closest to Taiwan. The database cannot be moved later without copying the data | [0002](adr/0002-firestore-with-whole-documents.md), [0003](adr/0003-one-free-tier-machine.md) |
+| Can short server stops be ignored? | Yes | An always-on server notices stops better than first planned: any stop longer than **1 minute** counts, instead of 2½ | [0003](adr/0003-one-free-tier-machine.md), [0006](adr/0006-turns-worked-out-from-the-clock.md) |
+| Web address | `seats.` on your own Cloudflare domain | Set up **before the school trial after step 3**, because Google sign-in needs a proper `https` address. Steps 1 and 2 do not need it | [0004](adr/0004-cloudflare-tunnel.md) |
+| Where does the server run? | One dedicated machine in the free tier | A Compute Engine `e2-micro` instead of Cloud Run. Cloud Run's free tier covers only the time spent answering requests, and keeping one instance always on there costs about $10 a month | [0003](adr/0003-one-free-tier-machine.md) |
+| May names and numbers be stored in the USA and pass through Cloudflare? | Yes | Settles C12. I understand this as the school having agreed | [0003](adr/0003-one-free-tier-machine.md), [0004](adr/0004-cloudflare-tunnel.md) |
+| Teacher sessions | Signed tokens (JWT) | No session collection. The allowed list is still checked on every request | [0005](adr/0005-google-email-and-jwt.md) |
+| Times | UNIX timestamps | Whole seconds in UTC, in the database and between server and pages | [0008](adr/0008-unix-timestamps.md) |
+| Codes, links and chart names | The [`shortuuid`](https://github.com/lithammer/shortuuid) package | Codes are full 22-character ones, so nobody can guess them. See [Codes and links](#codes-and-links) | [0007](adr/0007-long-student-codes.md) |
+| Google account ID | Not stored | The email address in Google's token is compared with the allowed list | [0005](adr/0005-google-email-and-jwt.md) |
 
 **Still needed from you:** the domain name itself, and whether school-managed Google accounts may sign in (C14). Both before the trial.
 
@@ -32,22 +32,24 @@ Teacher / admin browser ──┐                                 one e2-micro m
 Student browser (React) ──┘                                              (Google, Oregon)
 ```
 
-| Part | Choice | Why |
-|---|---|---|
-| Server | Go 1.27, in `server/`. Addresses use Go's own `net/http`, with no web framework | One small program that starts quickly. Four packages are needed: two from Google for Firestore and sign-in checks, `golang-jwt` and `shortuuid` |
-| Website | React 19 with TypeScript, built with Vite, in `src/` | The class list, seating, wording and PDF code (`core.ts`, `i18n.ts`, `sheet.ts`) stays. Only the screen code in `app.ts` is rewritten |
-| Machine | Compute Engine `e2-micro` with Debian. The server restarts by itself after a crash or reboot | Always on and in the free tier. It holds no data, so a broken machine can be replaced without losing charts |
-| Way in | Cloudflare Tunnel, free on every Cloudflare plan | The machine calls out to Cloudflare, so it has no open web port to attack. Cloudflare provides `https`. It can see the traffic it passes on |
-| Database | Firestore, Standard edition, Native mode | Several changes can be saved as one all-or-nothing step, which confirming a seat needs. Google runs it, and it is separate from the machine |
-| Google sign-in | Google's own button. The Go server checks the signed token, then compares its email address with the allowed list | Needs only a public client ID |
-| Staying signed in | A JWT in an `HttpOnly` cookie for 12 hours, signed by our server with `golang-jwt` | Nothing to store. See [Signing in](#signing-in) |
-| News from the server | Pages ask. Students: every 5 seconds during a period and just before it, otherwise every 60. Teacher: every 5 seconds while turns run, otherwise every 30 | Simple, and it recovers by itself after a lost connection |
+| Part | Choice | Why | Record |
+|---|---|---|---|
+| Server | Go 1.27, in `server/`. Addresses use Go's own `net/http`, with no web framework | One small program that starts quickly. Four packages are needed: two from Google for Firestore and sign-in checks, `golang-jwt` and `shortuuid` | [0001](adr/0001-go-server-and-react-website.md) |
+| Website | React 19 with TypeScript, built with Vite, in `src/` | The class list, seating, wording and PDF code (`core.ts`, `i18n.ts`, `sheet.ts`) stays. Only the screen code in `app.ts` is rewritten | [0001](adr/0001-go-server-and-react-website.md) |
+| Machine | Compute Engine `e2-micro` with Debian. The server restarts by itself after a crash or reboot | Always on and in the free tier. It holds no data, so a broken machine can be replaced without losing charts | [0003](adr/0003-one-free-tier-machine.md) |
+| Way in | Cloudflare Tunnel, free on every Cloudflare plan | The machine calls out to Cloudflare, so it has no open web port to attack. Cloudflare provides `https`. It can see the traffic it passes on | [0004](adr/0004-cloudflare-tunnel.md) |
+| Database | Firestore, Standard edition, Native mode | Several changes can be saved as one all-or-nothing step, which confirming a seat needs. Google runs it, and it is separate from the machine | [0002](adr/0002-firestore-with-whole-documents.md) |
+| Google sign-in | Google's own button. The Go server checks the signed token, then compares its email address with the allowed list | Needs only a public client ID | [0005](adr/0005-google-email-and-jwt.md) |
+| Staying signed in | A JWT in an `HttpOnly` cookie for 12 hours, signed by our server with `golang-jwt` | Nothing to store. See [Signing in](#signing-in) | [0005](adr/0005-google-email-and-jwt.md) |
+| News from the server | Pages ask. Students: every 5 seconds during a period and just before it, otherwise every 60. Teacher: every 5 seconds while turns run, otherwise every 30 | Simple, and it recovers by itself after a lost connection | [0006](adr/0006-turns-worked-out-from-the-clock.md) |
 
 **Each rule lives in one place.** The website does class lists, seating and the PDF. The server alone decides turns, times, codes and locks at the start of turns. When the teacher sets times, the page asks the server for the periods instead of working them out itself.
 
 I checked the riskiest fit: a small Go program with these packages built, and saved and changed a chart in one transaction on a local Firestore.
 
 ### Turns need no timer
+
+Why: decision record [0006](adr/0006-turns-worked-out-from-the-clock.md).
 
 The server stores the queue. Whenever anyone asks, and once a minute, it works out from the clock what has happened since. A turn therefore moves on even if every page is closed, and a restarted server carries on where it was.
 
@@ -76,6 +78,8 @@ One transaction reads the round and the chart, settles the clock, checks everyth
 
 ### Signing in
 
+Why: decision record [0005](adr/0005-google-email-and-jwt.md).
+
 1. Google's button gives the browser a token signed by Google. The server checks its signature, that it was made for this site, and that the email address is verified.
 2. The server looks up that email address in `teachers`. If it is missing or removed, sign-in is refused.
 3. The server makes its own JWT with the email address, issue time and expiry, and puts it in a cookie that page code cannot read.
@@ -90,6 +94,8 @@ Two effects of having no session collection:
 **Without the Google account ID**, an email address is the account. If the school gives a former teacher's address to someone new, that person sees the former teacher's charts. The admin should therefore remove teachers who leave, and wait 30 days before allowing the address again. Google also notes that it cannot vouch for the current owner of an address that is neither Gmail nor Google Workspace, so use one of those two for teachers.
 
 ### Codes and links
+
+Why: decision record [0007](adr/0007-long-student-codes.md).
 
 All three come from the `shortuuid` package:
 
@@ -109,6 +115,8 @@ All three come from the `shortuuid` package:
 The class link stays short because students at a computer may have to type it from a slip. It uses the last characters because the first ones of a `shortuuid` are not evenly random: in a test of a million, the first character used only 18 of 31 letters.
 
 ## How the data is stored
+
+Why: decision record [0002](adr/0002-firestore-with-whole-documents.md).
 
 ### What NoSQL means here
 
