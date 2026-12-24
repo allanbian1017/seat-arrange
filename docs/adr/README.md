@@ -1,0 +1,18 @@
+# Architecture decision records
+
+Why the site is built the way it is. Each record covers one decision, the choices that were turned down, and what follows from it. What the site should do is in the [spec](../student-seat-choice-spec.md), and how to build it is in the [plan](../student-seat-choice-plan.md).
+
+| Record | Decision | Status | Date |
+|---|---|---|---|
+| [0001](0001-go-server-and-react-website.md) | Go server and React website | Accepted | 2026-12-24 |
+| [0002](0002-firestore-with-whole-documents.md) | Firestore, with whole charts and rounds as documents | Accepted | 2026-12-24 |
+| [0003](0003-one-free-tier-machine.md) | One free-tier machine in Oregon | Accepted | 2026-12-24 |
+| [0004](0004-cloudflare-tunnel.md) | Own domain through a Cloudflare Tunnel | Accepted | 2026-12-24 |
+| [0005](0005-google-email-and-jwt.md) | Google email address and JWT for teachers | Accepted | 2026-12-24 |
+| [0006](0006-turns-worked-out-from-the-clock.md) | Turns worked out from a stored queue and the clock | Accepted | 2026-12-24 |
+| [0007](0007-long-student-codes.md) | Full `shortuuid` student codes | Accepted | 2026-12-24 |
+| [0008](0008-unix-timestamps.md) | Times as UNIX timestamps | Accepted | 2026-12-24 |
+
+**Decided by** in each record says who made the choice: the user in chat, or the plan where Spec v8 leaves the choice to it (its `[Delegated]` line).
+
+**Adding one:** use the next number and the same headings, and add it to this table. Do not rewrite an accepted record when a decision changes. Write a new one, and mark the old one "Superseded by" it.

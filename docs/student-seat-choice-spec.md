@@ -1,19 +1,19 @@
-# Student seat choice in priority order — Spec v7 · 277818dd
+# Student seat choice in priority order — Spec v9 · 482f88f1
 
 ## Spec
 
-**Goal:** Selected students choose their own seats on their phones, one at a time in priority order, before the teacher seats everyone else, and nobody can easily take another student's turn. Only signed-in teachers can manage classes.
+**Goal:** Selected students choose their own seats on a phone, tablet or computer, one at a time in priority order, before the teacher seats everyone else, and nobody can easily take another student's turn. Only signed-in teachers can manage classes.
 
 | | Before | After |
 |---|---|---|
-| Behavior | Anyone who opens the site can use every tool, on the chart saved in that browser (file "src/app.ts") | Only signed-in teachers can use the tools, and their charts are saved in their account. Selected students choose first on their own phones, then the teacher seats the rest |
+| Behavior | Anyone who opens the site can use every tool, on the chart saved in that browser (file "src/app.ts") | Only signed-in teachers can use the tools, and their charts are saved in their account. Selected students choose first on their own devices, then the teacher seats the rest |
 | Interaction | One screen with every tool (file "src/app.ts") | The teacher signs in with Google, then uses that screen and chooses the students there; students open a class link, enter a private code and choose only their own seat |
 | Business logic | No order between students and no locked seats (file "src/core.ts") | One turn at a time in fixed periods of equal length, between an opening and a closing time the teacher sets; arranged and chosen seats are locked; turns can start only while the teacher has not locked all seats |
 
 **Requirements**
 1. When a selected student has not chosen a seat yet → the students after them cannot choose, unless that student's time runs out (source: request, Q2)
 2. When a selected student confirms a seat or their period ends → the next student can choose once their own period starts, even if the student before them finished early (source: request, Q2, Q16)
-3. When the teacher shares the permissions → each selected student gets a private code, and enters it on their own phone after opening the class link (source: request, Q1)
+3. When the teacher shares the permissions → each selected student gets a private code, and enters it on their own device after opening the class link (source: request, Q1, Q21)
 4. When someone tries to choose without the code of the student whose turn it is → the server refuses them (source: request, Q1)
 5. When a student's turn opens → they have the same time limit as every other selected student. If it runs out, they move to the end of the order and the next turn opens automatically (source: Q2, Q11)
 6. When someone else used a student's code → the teacher cancels that pick, the seat becomes free, and the real student gets a new code and the next turn; seats confirmed by others stay (source: Q3)
@@ -23,7 +23,7 @@
 10. When seats were arranged before the turns start → they are locked, so selected students choose only from empty seats (source: Q6)
 11. When the teacher has locked all seats → students cannot be selected and turns cannot start until the teacher unlocks, which is possible at any time after a warning (source: Q6, Q10, Q11)
 12. When a student runs out of time for the second time → they lose the chance to choose, and the teacher seats them. When nobody is left to choose, the turns end by themselves (source: Q9)
-13. When a student looks at the room on their phone → taken seats only say "taken", with no names or student numbers (source: Q8)
+13. When a student looks at the room → taken seats only say "taken", with no names or student numbers (source: Q8, Q18)
 14. When the PDF is exported or printed → nothing changes for student turns (source: Q11)
 15. When the selected students are finished → the teacher assigns everyone else (source: request)
 16. When the teacher wants to start student turns → they choose the selected students on the seating chart screen (source: Q13)
@@ -32,7 +32,7 @@
 19. When a teacher has several classes → they have a chart for each, with its own class list, seats and student turns (source: Q14)
 20. When a teacher signs in on another computer → the same charts are there (source: Q15)
 21. When the teacher sets up student turns → they set the time the class link opens and the time it closes, and students can choose only between them (source: Q14)
-22. When the teacher starts the turns → each selected student's fixed period is on their slip, and their phone shows it after they enter their code (source: Q14, Q16)
+22. When the teacher starts the turns → each selected student's fixed period is on their slip, and the student page shows it after they enter their code (source: Q14, Q16)
 23. When a student uses their code → it can place only that student. The code belongs to one student in the list and cannot seat, move or remove anyone else (source: answer "User, chat 2026-12-24")
 24. When a student keeps the page open after their period or the closing time → they may still see the page, but the server refuses any seat they try to choose (source: answer "User, chat 2026-12-24")
 25. When the teacher clicks "save" → the chart is saved to their account (source: Q17)
@@ -49,16 +49,16 @@
 36. [Proposed] When a cancelled pick or a server stop leaves too little time → the teacher is told and can set a later closing time
 37. [Proposed] When the teacher chooses a student who already has a seat → the site asks before taking them off it, because arranged seats are locked. If the teacher says no, the student is not selected
 38. [Proposed] When there are fewer empty seats than selected students → the turns cannot start, and a message says how many seats are missing
-39. [Proposed] When the teacher starts → the site shows one class link and a random 8-character code per student, to print as slips or copy one by one. Student numbers are not used as codes because classmates may know them
-40. [Proposed] When a code is entered before its period → the phone says "not your turn yet" with the period, and opens for choosing when it starts. After a seat is confirmed, it only shows that seat until the closing time
-41. [Proposed] When the same phone enters five wrong codes in a row → it waits 30 seconds. Nobody's wrong guesses can block another student's phone
+39. [Proposed] When the teacher starts → the site shows one class link and each student's code, to print as slips or copy one by one. Student numbers are not used as codes because classmates may know them
+40. [Proposed] When a code is entered before its period → the student page says "not your turn yet" with the period, and opens for choosing when it starts. After a seat is confirmed, it only shows that seat until the closing time
+41. [Proposed] When five wrong codes in a row are entered in the same browser → it waits 30 seconds. Wrong guesses never block anyone on another device
 42. [Proposed] When the turns are running → seating and class list tools are off on the teacher's screen. The teacher can still export the PDF, cancel a pick, end the turns early or lock all seats, which also ends the turns
-43. [Proposed] When the teacher cancels a pick while someone else is choosing → the real student's turn opens at once, and the interrupted student then starts again with a full time limit. Later periods move back, and phones show the new times
+43. [Proposed] When the teacher cancels a pick while someone else is choosing → the real student's turn opens at once, and the interrupted student then starts again with a full time limit. Later periods move back, and student pages show the new times
 44. [Proposed] When the turns end early → confirmed seats stay, and the teacher seats the selected students who have not chosen
 45. [Proposed] When the teacher closes the page during the turns → the turns continue, and the chosen seats appear when the teacher reopens the chart on any computer
-46. [Proposed] When a phone loses its connection while confirming → a seat counts only once the server has saved it. Confirming again never takes a second seat, and entering the code again shows the result
-47. [Proposed] When the server stops → nobody can choose, the teacher cannot save, and the page says so. When it returns, saved charts and seats are intact, and the student whose turn was interrupted gets a full time limit; later periods move back
-48. [Proposed] When a teacher has started turns → only the same Google account can cancel a pick or end those turns
+46. [Proposed] When a student's device loses its connection while confirming → a seat counts only once the server has saved it. Confirming again never takes a second seat, and entering the code again shows the result
+47. [Proposed] When the server stops → nobody can choose, the teacher cannot save, and the page says so. When it returns, saved charts and seats are intact
+48. [Proposed] When a teacher has started turns → only someone signed in with the same email address can cancel a pick or end those turns
 49. [Proposed] When a teacher signs in → they see only their own charts, never another teacher's
 50. [Proposed] When a teacher deletes a chart → they can restore it for 30 days, and then it is gone for good
 51. [Proposed] When the admin opens the admin page → they see the list of teacher email addresses and can add or remove them, but not the teachers' charts
@@ -66,6 +66,19 @@
 53. [Proposed] When the site is set up → there is one admin, whose Google email address you set on GCP. The admin can also use the teacher tools
 54. [Proposed] When the teacher clicks "lock all seats" → nobody can be moved by any tool until the teacher unlocks
 55. [Proposed] When the turns are over → arranged seats stay locked like chosen ones, after unlocking too, and undo does not go back to before the turns. Charts that never use student turns work as they do today
+56. When the teacher changes the class list → they can add one student, delete one or several, or clear the whole list, besides importing a list (source: Q20)
+57. [Proposed] When a deleted student has a seat → the seat becomes free, with the same warning as R9 if it was locked. Clearing the list asks first. Undo brings the students back until the page is closed, and the saved chart changes only when the teacher clicks "save"
+58. [Proposed] When the teacher adds a student whose number is already in the list → the site warns but accepts it. The same number and name together are refused
+59. [Proposed] When the teacher has locked all seats → the class list cannot be changed until they unlock
+60. When a student's code has been accepted → the page shows their own student number, and no student's name (source: Q18)
+61. When a student opens the class link on a phone, a tablet or a computer → they can choose a seat in the same way (source: Q21)
+62. When codes are made → each one is a full 22-character random code, too long to guess (source: Q19)
+63. [Proposed] When a student types a code → capital and small letters count as different, spaces are ignored, and pasting works
+64. [Proposed] When a student scans the QR code on their own slip → the student page opens with their code already filled in, so nobody has to type 22 characters on a phone
+65. [Proposed] When a student closes or reloads the page → the code has to be entered again, because the browser does not keep it. On a shared computer, a button clears the page for the next student
+66. When the server was stopped for longer than 1 minute → the student whose turn was interrupted gets a full time limit, and later periods move back. A shorter stop changes no periods (source: Q22)
+67. [Proposed] When a teacher has been signed in for 12 hours → they have to sign in again. Unsaved changes stay on the open page meanwhile
+68. When a student changes the time on their own device → it makes no difference. Only the server's clock decides whose period it is, and a seat chosen outside the student's period is refused (source: answer "User, PR #5 review 2026-12-24")
 
 **Constraints**
 1. The site has no server today. Each chart is saved only in the browser that made it (source: file "README.md", file "src/app.ts")
@@ -73,18 +86,22 @@
 3. Student turns need a server program that checks codes, order and time. You set it up on Google Cloud (GCP), outside the school, and student turns cannot go live before that (source: Q1, Q7)
 4. A code proves who holds it, not who they are. A lent or stolen code works until the teacher cancels the pick (source: Q3)
 5. Student numbers can repeat within a class, so a code must belong to one student in the list, not to a number (source: file "src/core.ts")
-6. Class lists, names, student numbers and charts are stored on GCP. This replaces the rule in the approved seating chart spec that names never leave the browser. Names are still not shown on students' phones (source: Q8, Q15)
+6. Class lists, names, student numbers and charts are stored on GCP. This replaces the rule in the approved seating chart spec that names never leave the browser. Names are still not shown to students (source: Q8, Q15, Q18)
 7. [Proposed] The version opened from a folder is no longer made, because it cannot check who is signed in. Copies already handed out keep working on those computers and cannot be switched off
 8. [Proposed] Each round of student turns has its own link that cannot be guessed. Starting again later makes a new link and new codes
 9. [Proposed] The admin cannot see charts in the site, but anyone you give access to the GCP project's data could read them, so keep that access to as few people as possible
 10. The approved seating chart spec left accounts out and holds one class at a time. Google sign-in now adds accounts for teachers and the admin (source: Q12, file "docs/seating-chart-spec.md")
 11. [Proposed] Students never sign in. The server stores the email addresses of teachers and the admin
-12. [Proposed] Critical assumption: the school allows student names and numbers to be stored on your GCP server. Ask before any real class list is imported
-13. [Proposed] Critical assumption: every selected student has a phone with internet access, and the school's network does not block the server. Test this at the school before launch
+12. The school allows student names and numbers to be stored on GCP in the United States and to pass through Cloudflare (source: Q23)
+13. [Proposed] Critical assumption: every selected student can use a phone, tablet or computer with internet access, and the school's network does not block the server. Test this at the school before launch
 14. [Proposed] Critical assumption: teachers have Google accounts that may sign in to this site. A school-managed account may need the school's approval, so test one before launch
+15. The site runs on one dedicated Google machine, at a "seats" address on your own Cloudflare domain (source: Q25)
+16. [Proposed] The domain must be connected before anyone can sign in with Google on the live site. While the one machine is down, the whole site is down
+17. An email address is the teacher's account. The Google account ID is not stored (source: Q24)
+18. [Proposed] If the school gives a former teacher's email address to someone else while it is still on the allowed list, that person sees the former teacher's charts. The admin should remove teachers who leave, and wait 30 days before allowing the address again
 
 **Decisive edge examples**
-- Student 2 enters their code while student 1 is choosing → "not your turn yet"; the phone opens for choosing when student 2's own period starts
+- Student 2 enters their code while student 1 is choosing → "not your turn yet"; their page opens for choosing when student 2's own period starts
 - Student 1 confirms column 3, row 1 → student 2 sees that seat as taken and cannot swap into it
 - 42 seats, 40 already arranged, 3 students selected → the turns cannot start until one more seat is free
 - The limit is 10 minutes and student 1 confirms after 10 minutes and 1 second by the server's clock → too late; student 1 is at the end of the order, with one more chance
@@ -98,13 +115,17 @@
 - A student opens the teacher's address instead of the class link → they see only the sign-in page
 - A teacher leaves a signed-in computer unattended → whoever uses it can use the teacher tools, so teachers should sign out
 - Student 1's code was stolen, and student 3 is choosing when the teacher cancels the pick → student 1 chooses now, then student 3 starts again
+- Student A1016 enters their code on a school computer → the page shows A1016 and their period, no names, and no other student's number
+- The teacher clears the list by mistake → undo brings everyone back. If they saved and closed the page, the list has to be imported again
+- The server restarts for 10 seconds during student 2's period → nothing moves. After a stop of 5 minutes, student 2 gets a full new period and later periods move back
+- Student 2 sets their device's clock from 10:02 to 10:10 → the page still says "not your turn yet". If they send a seat to the server anyway, it is refused and the seat stays empty
 
-**External contracts** — changed: a new server interface for student turns; Google sign-in for teachers and the admin; an admin page; the whole site is hosted on GCP; the folder version ends; charts move from the browser to the teacher's account, are saved with a button instead of automatically, and also record locks and turns · protected: charts in folder copies already handed out; Excel and CSV import; the PDF
+**External contracts** — changed: a new server interface for student turns; your Cloudflare domain; Google sign-in for teachers and the admin; an admin page; the whole site is hosted on GCP; the folder version ends; charts move from the browser to the teacher's account, are saved with a button instead of automatically, and also record locks and turns · protected: charts in folder copies already handed out; Excel and CSV import; the PDF
 
 Flow:
 
 - Before: teacher imports the list → teacher seats everyone → PDF
-- After: admin adds the teacher's email address → teacher signs in with Google and opens or makes a chart → imports the list → seats anyone who must have a fixed seat → chooses and orders students on the chart screen → sets the opening time, closing time and time limit, and starts → shares the class link and private codes → students see their time period and choose in turn on their phones → teacher seats the rest → saves → locks all seats → PDF
+- After: admin adds the teacher's email address → teacher signs in with Google and opens or makes a chart → imports the list → seats anyone who must have a fixed seat → chooses and orders students on the chart screen → sets the opening time, closing time and time limit, and starts → shares the class link and private codes → students see their time period and choose in turn on their devices → teacher seats the rest → saves → locks all seats → PDF
 
 **Risk review**
 
@@ -128,11 +149,19 @@ Flow:
 | Existing records at launch | A PDF was already handed out from an older chart; it stays as it was, and turns can still start | Q11 |
 | Existing records at launch | The teacher already arranged some or all seats | Q6 |
 | Existing records at launch | Charts saved at the school's address do not appear at a new address | Q13 |
-| Other people or systems | The school may have to approve students using a server outside the school; nobody has asked yet | Q7 |
+| Other people or systems | Student names and numbers are stored in the United States and pass through Cloudflare | Q23 |
 | Other people or systems | Every teacher now depends on Google sign-in and on the admin keeping the list | Q12 |
+| Unclear request | "Display the student number only" could mean the student's own number or everyone's | Q18 |
+| Money, data or irreversible actions | Showing classmates' names or numbers would reveal who sits where | Q18 |
+| Money, data or irreversible actions | Someone tries to guess another student's code | Q19, R41 |
+| Money, data or irreversible actions | A teacher deletes or clears students by mistake | Q17, Q20, R57 |
+| Failures, timing and repeats | A short server stop cannot be told apart from a normal restart | Q22 |
+| Other people or systems | An allowed email address is later given to another person | Q24, C18 |
+| Other people or systems | The site depends on one machine and on Cloudflare | Q25 |
+| Failures, timing and repeats | A student changes the clock on their device to choose early or late | R24, R68 |
 
 **Open questions / undefined cases**
-- Q1 [Decided] Students choose on their own phones, by opening a class link and entering a private code. A server checks codes and turns (source: answer "User, chat 2026-12-24")
+- Q1 [Decided] Students choose on their own phones, by opening a class link and entering a private code. A server checks codes and turns. Q21 later added tablets and computers (source: answer "User, chat 2026-12-24")
 - Q2 [Decided] Each turn has a time limit set by the teacher. When it runs out, the student moves to the end automatically and the next turn opens (source: answer "User, chat 2026-12-24")
 - Q3 [Decided] The code is enough to choose. If someone else used it, the teacher cancels the pick and the real student gets a new code and the next turn. Later picks stay. After the turns, the teacher moves students by hand instead (source: answer "User, chat 2026-12-24")
 - Q4 [Decided] A chosen seat is locked. The one-click tools leave it alone, and the teacher can still change it by hand, by room size or by a new class list, after a warning (source: answer "User, chat 2026-12-24")
@@ -149,4 +178,13 @@ Flow:
 - Q15 [Decided] Charts are saved in the teacher's account on GCP, including names and student numbers, and open on any computer. If the admin removes a teacher, their charts are kept for 30 days and then deleted (source: answer "User, chat 2026-12-24")
 - Q16 [Decided] Each student has a fixed period, known in advance and printed on their slip. It starts at the planned time even if earlier students finish early. A student who misses it gets a second period after the last student. If the teacher cancels a pick, later periods move back (source: answer "User, chat 2026-12-24")
 - Q17 [Decided] The teacher saves with a "save" button. An old copy cannot overwrite a newer one and is refreshed to the newest chart (source: answer "User, chat 2026-12-24")
-- [Delegated] Server technology, how codes are stored and checked, how phones learn that a turn has opened, and the exact look of the student screen and slips, within the rules above
+- Q18 [Decided] The student page never shows a name. It shows the student's own number, and taken seats show neither a name nor a number (source: answer "User, chat 2026-12-24")
+- Q19 [Decided] Codes stay long, as the "shortuuid" package makes them, so that students cannot guess them and do not try (source: answer "User, chat 2026-12-24")
+- Q20 [Decided] The teacher can change the class list: add, delete and clear students (source: answer "User, chat 2026-12-24")
+- Q21 [Decided] Students may use a phone, a tablet or a computer (source: answer "User, chat 2026-12-24")
+- Q22 [Decided] Only a server stop longer than 1 minute gives a student a new full period (source: answer "User, chat 2026-12-24")
+- Q23 [Decided] Data does not have to stay in Taiwan. Names and numbers may be stored in the United States and pass through Cloudflare (source: answer "User, chat 2026-12-24")
+- Q24 [Decided] A teacher is recognized by the verified email address in Google's sign-in, compared with the allowed list. The Google account ID is not stored (source: answer "User, chat 2026-12-24")
+- Q25 [Decided] The site runs on one dedicated Google machine in the free tier, at a "seats" address on your own Cloudflare domain (source: answer "User, chat 2026-12-24")
+- Q26 [Decided] The server is written in Go and the website in React. Teachers stay signed in with a signed token (JWT), and times are stored as UNIX timestamps (source: answer "User, chat 2026-12-24")
+- [Delegated] Other server technology, how codes are stored and checked, how student pages learn that a turn has opened, and the exact look of the student screen and slips, within the rules above
