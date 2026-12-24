@@ -10,7 +10,7 @@ export function Banner({ chart, trouble }: { chart: Chart; trouble: Trouble | nu
     return (
       <div className="banner" id="banner" role="alert">
         <span>{T.newerCopy}</span>
-        <button type="button" id="show-newest" onClick={() => chart.newest(newer, true)} {...t('showNewest')} />
+        <button type="button" id="show-newest" onClick={() => chart.news(newer, true)} {...t('showNewest')} />
       </div>
     );
   }

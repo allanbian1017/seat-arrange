@@ -1,6 +1,6 @@
 /* The seating chart screen: one class, its room and every tool. */
 import { useEffect, useEffectEvent, useState } from 'react';
-import { ask as request, codeOf, type SavedChart } from '../api.ts';
+import { ask as request, type ChartAnswer, codeOf } from '../api.ts';
 import { LanguageButton, useWords } from '../language.tsx';
 import { useAsk } from './Ask.tsx';
 import { Banner } from './Banner.tsx';
@@ -11,19 +11,21 @@ import { Room } from './Room.tsx';
 import { Roster } from './Roster.tsx';
 import { AddDialog, DeleteDialog } from './StudentDialogs.tsx';
 import { Foot, Tools } from './Tools.tsx';
-import { useChart } from './useChart.ts';
+import { Running } from './turns/Running.tsx';
+import { Setup } from './turns/Setup.tsx';
+import { type Chart, label, useChart } from './useChart.ts';
 import { useDrag } from './useDrag.ts';
 import { useSaving } from './useSaving.ts';
 
 /** Loads the chart before showing it. */
 export function ChartPage({ id }: { id: string }) {
   const { T, t } = useWords();
-  const [start, setStart] = useState<SavedChart | null>(null);
+  const [start, setStart] = useState<ChartAnswer | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
   async function load() {
     setTrouble(null);
     try {
-      setStart((await request<{ chart: SavedChart }>('GET', `/charts/${encodeURIComponent(id)}`)).chart);
+      setStart(await request<ChartAnswer>('GET', `/charts/${encodeURIComponent(id)}`));
     } catch (err) {
       if (codeOf(err) === 'signed_out') location.replace('/sign-in');
       setTrouble(codeOf(err));
@@ -43,11 +45,33 @@ export function ChartPage({ id }: { id: string }) {
 
 type Window = { list: File | null } | 'add' | 'delete';
 
-function ChartScreen({ start }: { start: SavedChart }) {
+function ChartScreen({ start }: { start: ChartAnswer }) {
   const { T, t } = useWords();
   const ask = useAsk();
-  const chart = useChart(start);
-  const { plan, frozen, dirty } = chart;
+  const real = useChart(start);
+  const { plan, dirty } = real;
+  // Students being chosen for student turns, in order. Meanwhile a click chooses, and nothing else works.
+  const [chosen, setChosen] = useState<string[] | null>(null);
+  const order = real.frozen ? [] : chosen?.filter((id) => real.person(id)) ?? [];
+  async function choose(id: string) {
+    if (order.includes(id)) return setChosen(order.filter((x) => x !== id));
+    const who = real.person(id);
+    const seat = plan.seats.indexOf(id);
+    if (!who) return;
+    if (seat !== -1) { // R37
+      if (!await ask({ text: T.freeSeatAsk(label(who), real.seatName(T, seat)), yes: T.freeSeat })) return;
+      real.freeSeat(id);
+    }
+    setChosen([...order, id]);
+  }
+  const choosing = chosen !== null && !real.frozen;
+  const chart: Chart = !choosing ? real : {
+    ...real, frozen: true, why: 'choosing', canUndo: false, canRedo: false, undo: () => {}, redo: () => {},
+    clickPerson: choose,
+    clickSeat: (i) => { real.focusOn(i); const id = plan.seats[i]; if (id) choose(id); },
+    takeOff: () => {},
+  };
+  const { frozen, running } = chart;
   const [open, setOpen] = useState<Window | null>(null);
   const [busy, setBusy] = useState(false);
   const saving = useSaving(chart, open !== null);
@@ -96,6 +120,9 @@ function ChartScreen({ start }: { start: SavedChart }) {
     }
     setBusy(false);
   }
+  async function lock() {
+    if (!running || await ask({ text: T.lockEndsTurns, yes: T.lockAll })) saving.lock();
+  }
   async function unlock() {
     if (await ask({ text: T.unlockAsk, yes: T.unlockAll })) saving.unlock();
   }
@@ -109,7 +136,7 @@ function ChartScreen({ start }: { start: SavedChart }) {
         <h1 className="title">
           <input
             id="title" aria-label={T.className} placeholder={T.className} maxLength={80} autoComplete="off" spellCheck={false}
-            value={plan.title} onChange={(e) => chart.tweak({ title: e.target.value })}
+            readOnly={running !== null} value={plan.title} onChange={(e) => chart.tweak({ title: e.target.value })}
             onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
           />
         </h1>
@@ -124,16 +151,22 @@ function ChartScreen({ start }: { start: SavedChart }) {
         </div>
       </header>
       <Banner chart={chart} trouble={saving.trouble} />
-      <main>
-        <Roster chart={chart} onEdit={() => setOpen({ list: null })} onAdd={() => setOpen('add')} onDelete={() => setOpen('delete')} />
+      <main className={choosing || running ? 'with-turns' : undefined}>
+        <Roster chart={chart} order={order} onEdit={() => setOpen({ list: null })} onAdd={() => setOpen('add')} onDelete={() => setOpen('delete')} />
         <section className="room" aria-label={T.classroom}>
           <Tools chart={chart}>
-            {frozen ? <button type="button" id="unlock-all" disabled={saving.busy} onClick={unlock} {...t('unlockAll')} />
-              : <button type="button" id="lock-all" disabled={saving.busy || !!chart.newer} onClick={saving.lock} {...t('lockAll')} />}
+            {chart.allLocked ? <button type="button" id="unlock-all" disabled={saving.busy} onClick={unlock} {...t('unlockAll')} />
+              : <button type="button" id="lock-all" disabled={saving.busy || choosing || !!chart.newer} onClick={lock} {...t('lockAll')} />}
+            <button
+              type="button" id="choose-students" disabled={frozen || !plan.students.length}
+              onClick={() => { real.pick(null); setChosen([]); }} {...t('chooseStudents')}
+            />
           </Tools>
           <Room chart={chart} />
           <Foot chart={chart} />
         </section>
+        {choosing && <Setup chart={chart} saving={saving} order={order} setOrder={setChosen} onClose={() => setChosen(null)} />}
+        {running && <Running chart={chart} saving={saving} round={running} />}
       </main>
       {open === 'add' && <AddDialog chart={chart} onClose={close} />}
       {open === 'delete' && <DeleteDialog chart={chart} onClose={close} />}

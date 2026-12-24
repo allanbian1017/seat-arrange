@@ -66,12 +66,12 @@ export function Foot({ chart }: { chart: Chart }) {
   if (s) text = T.studentPicked(label(s));
   else if (picked?.seat !== undefined) text = T.seatPicked(chart.seatName(T, picked.seat));
   else if (message) text = message(T);
-  else if (chart.frozen) text = T.allLockedNow;
+  else if (chart.why) text = { locked: T.allLockedNow, turns: T.turnsRunning, choosing: T.chooseHelp }[chart.why];
   else if (plan.students.length) text = T.filled(plan.seats.filter(Boolean).length, plan.seats.length);
   else text = T.seatCount(plan.seats.length);
 
   const front = (top: boolean, name: ReactNode) => (
-    <button type="button" data-front={top ? 'top' : 'bottom'} aria-pressed={plan.frontAtTop === top} onClick={() => chart.tweak({ frontAtTop: top })}>
+    <button type="button" data-front={top ? 'top' : 'bottom'} aria-pressed={plan.frontAtTop === top} disabled={chart.why === 'turns'} onClick={() => chart.tweak({ frontAtTop: top })}>
       {name}
     </button>
   );

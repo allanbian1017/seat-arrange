@@ -1,9 +1,5 @@
 /* Signing in, saving to the account, locks and the class list. R numbers are in docs/student-seat-choice-spec.md. */
-import type { Page } from '@playwright/test';
-import { ADMIN, api, expect, listOf, openChart, openSeated, pasteList, room, save, seatAt, signIn, test } from '../site.ts';
-
-/** The page asks the server again when it comes back into view. */
-const comeBack = (page: Page) => page.evaluate(() => { window.dispatchEvent(new Event('focus')); });
+import { ADMIN, api, comeBack, expect, listOf, openChart, openSeated, pasteList, room, save, seatAt, signIn, test } from '../site.ts';
 
 test('signing in, and being refused', { tag: '@smoke' }, async ({ page, teacher }) => {
   await page.goto('/');

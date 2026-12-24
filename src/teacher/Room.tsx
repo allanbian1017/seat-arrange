@@ -36,7 +36,7 @@ export function Room({ chart }: { chart: Chart }) {
 
   const seat = (i: number) => {
     const s = chart.person(plan.seats[i]);
-    const isLocked = s !== undefined && (chart.frozen || plan.locked.includes(s.id));
+    const isLocked = s !== undefined && (chart.allLocked || plan.locked.includes(s.id));
     const isPicked = picked !== null && (picked.seat === i || (s !== undefined && picked.student === s.id));
     return (
       <button
