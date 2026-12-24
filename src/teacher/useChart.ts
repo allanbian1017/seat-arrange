@@ -1,6 +1,6 @@
 /* The chart being edited: the plan itself, undo and redo, what is selected, and what the server has. */
 import { useLayoutEffect, useReducer, useRef } from 'react';
-import { contentOf, type SavedChart } from '../api.ts';
+import { type ChartAnswer, contentOf, type Round, type SavedChart } from '../api.ts';
 import * as Core from '../core.ts';
 import type { Plan, Student } from '../core.ts';
 import type { Words } from '../i18n.ts';
@@ -21,8 +21,12 @@ interface State {
   focusSeat: number;
   /** The chart as the server last answered it. */
   saved: SavedChart;
+  /** The latest round of student turns, or null if there never was one. */
+  round: Round | null;
+  /** How far the server's clock is ahead of this computer's, in seconds. */
+  ahead: number;
   /** A newer chart from the server that waits, because this page has unsaved changes. */
-  newer: SavedChart | null;
+  newer: ChartAnswer | null;
 }
 
 type Action =
@@ -32,12 +36,26 @@ type Action =
   | { do: 'pick'; next: Picked | null }
   | { do: 'say'; note: Message | null }
   | { do: 'focus'; seat: number }
-  | { do: 'saved'; chart: SavedChart }
-  | { do: 'newest'; chart: SavedChart; anyway: boolean };
+  /** This page's own chart was saved. Undo still works. */
+  | { do: 'saved'; answer: ChartAnswer }
+  /** News from the server. `anyway` gives up unsaved changes. */
+  | { do: 'news'; answer: ChartAnswer; anyway: boolean };
 
-const open = (chart: SavedChart, note: Message | null): State => ({
-  plan: contentOf(chart), saved: chart, newer: null, past: [], future: [], picked: null, message: note, focusSeat: 0,
+const clockOf = (answer: ChartAnswer) => Math.round(answer.now - Date.now() / 1000);
+const isRunning = (round: Round | null) => round?.status === 'running';
+
+const open = (answer: ChartAnswer, note: Message | null): State => ({
+  plan: contentOf(answer.chart), saved: answer.chart, round: answer.round, ahead: clockOf(answer),
+  newer: null, past: [], future: [], picked: null, message: note, focusSeat: 0,
 });
+
+/** Says that student turns are over, on the page that saw them run. */
+function endNote(round: Round | null): Message | null {
+  const reason = round?.endReason;
+  if (!round || !reason) return null;
+  const without = round.students.filter((s) => !s.pick).length;
+  return (words) => words.turnsEnded[reason] + (without ? words.stillWithout(without) : '');
+}
 
 const isDirty = ({ plan, saved }: Pick<State, 'plan' | 'saved'>) =>
   JSON.stringify(contentOf(plan)) !== JSON.stringify(contentOf(saved));
@@ -67,22 +85,32 @@ function update(state: State, action: Action): State {
     case 'pick': return { ...state, picked: action.next, message: null };
     case 'say': return { ...state, picked: null, message: action.note };
     case 'focus': return { ...state, focusSeat: action.seat };
-    case 'saved': return { ...state, saved: action.chart, newer: null };
-    case 'newest':
-      if (isDirty(state) && !action.anyway) return { ...state, newer: action.chart };
-      return { ...open(action.chart, (words) => words.refreshed), focusSeat: state.focusSeat };
+    case 'saved':
+      return { ...state, saved: action.answer.chart, round: action.answer.round, ahead: clockOf(action.answer), newer: null };
+    case 'news': {
+      const { answer, anyway } = action;
+      const { revision } = answer.chart;
+      if (revision < state.saved.revision) return state; // an older answer that took longer
+      const ended = isRunning(state.round) && !isRunning(answer.round);
+      const now = { round: answer.round, ahead: clockOf(answer), ...(ended && { message: endNote(answer.round) }) };
+      if (revision === state.saved.revision && !anyway) return { ...state, ...now };
+      if (isDirty(state) && !anyway) return { ...state, newer: answer };
+      const quiet = isRunning(state.round) || isRunning(answer.round);
+      return { ...open(answer, ended ? endNote(answer.round) : quiet ? null : (words) => words.refreshed), focusSeat: state.focusSeat };
+    }
   }
 }
 
 export const label = (s: Student) => `${s.no} ${s.name}`.trim();
 
-export function useChart(start: SavedChart) {
+export function useChart(start: ChartAnswer) {
   const { T } = useWords();
   const ask = useAsk();
-  const [state, dispatch] = useReducer(update, start, (chart) => open(chart, null));
+  const [state, dispatch] = useReducer(update, start, (answer) => open(answer, null));
   const { plan, picked } = state;
   /** Nobody can be moved, and the class list cannot change. */
-  const frozen = state.saved.allLocked;
+  const why: 'turns' | 'locked' | null = isRunning(state.round) ? 'turns' : state.saved.allLocked ? 'locked' : null;
+  const frozen = why !== null;
   const latest = useRef(plan);
   useLayoutEffect(() => { latest.current = plan; });
 
@@ -106,6 +134,9 @@ export function useChart(start: SavedChart) {
   return {
     ...state,
     frozen,
+    why: why as 'turns' | 'locked' | 'choosing' | null, // 'choosing' comes from ChartScreen.tsx
+    allLocked: state.saved.allLocked,
+    running: why === 'turns' ? state.round : null,
     dirty: isDirty(state),
     focusSeat: Math.min(state.focusSeat, plan.seats.length - 1),
     canUndo: !frozen && state.past.length > 0,
@@ -116,12 +147,14 @@ export function useChart(start: SavedChart) {
     pick,
     takeOff,
     seatStudent,
-    tweak: (next: Partial<Pick<Plan, 'title' | 'frontAtTop'>>) => dispatch({ do: 'tweak', next }),
+    tweak: (next: Partial<Pick<Plan, 'title' | 'frontAtTop'>>) => { if (why !== 'turns') dispatch({ do: 'tweak', next }); },
     undo: () => { if (!frozen) dispatch({ do: 'undo' }); },
     redo: () => { if (!frozen) dispatch({ do: 'redo' }); },
     say: (note: Message | null) => dispatch({ do: 'say', note }),
-    wasSaved: (chart: SavedChart) => dispatch({ do: 'saved', chart }),
-    newest: (chart: SavedChart, anyway = false) => dispatch({ do: 'newest', chart, anyway }),
+    wasSaved: (answer: ChartAnswer) => dispatch({ do: 'saved', answer }),
+    news: (answer: ChartAnswer, anyway = false) => dispatch({ do: 'news', answer, anyway }),
+    /** Frees the seat of a student who is going to choose one. The teacher has already agreed. */
+    freeSeat: (id: string) => dispatch({ do: 'change', next: Core.unseat(plan, id), note: null }),
     focusOn: (seat: number) => dispatch({ do: 'focus', seat }),
 
     clickSeat(i: number) {

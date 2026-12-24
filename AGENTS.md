@@ -17,8 +17,9 @@ Use the `$architecture-decision-records` skill to record **all** architectural, 
 - `src/i18n.ts` — All user-facing strings in Traditional Chinese (default) and English. Keep Chinese terminology consistent (`學號` for student number, `直排` for columns, `橫排` for rows).
 - `src/sheet.ts` — A4 landscape canvas rendering and PDF generation.
 - `src/language.tsx` — The language in use. Components take wording from `useWords()`: `T.key`, or `{...t('key')}` for an element holding only that text.
-- `src/teacher/` — The teacher's screens in React. `useChart.ts` holds the chart being edited, with undo and selection; `useSaving.ts` keeps it together with the server.
+- `src/teacher/` — The teacher's screens in React. `useChart.ts` holds the chart being edited, with undo and selection; `useSaving.ts` keeps it together with the server; `turns/` is the teacher's side of student turns and the printed slips.
 - `src/signin/` — The sign-in page, the only one that contacts Google.
+- `src/code.ts`, `src/time.ts`, `src/poll.ts` — Student codes, times and asking for news. Times from the server are in seconds.
 - `src/api.ts` — Every request to the server, and the types it answers with. The server has an address of its own, which the build writes into each page (`VITE_API_ORIGIN`).
 - `src/index.html`, `src/sign-in.html`, `src/style.css` — The page itself and its look.
 - `src/_headers`, `src/_redirects` — Which page belongs to which address, and what browsers may do there, in Cloudflare's format. `scripts/hosting.ts` follows the same rules on this computer.
