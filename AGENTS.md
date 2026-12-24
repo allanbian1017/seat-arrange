@@ -40,7 +40,7 @@ Do your best to turn every comment on a pull request into a deterministic check,
 - `server/` — The Go server. It answers with JSON and has no pages; the website has an address of its own (ADR 0025). In layers: `domain/` has one file for each topic, with its data and its use case interface. `usecase/` (business logic) implements them, and `handler/` (HTTP, with Gin) uses them. `repo/` (Firestore) and `service/` (other companies' services) each define an interface and implement it, for `usecase/`. `domain/turns/` holds the rules of turns, with no clock or database. `main.go` connects them. `mocks/` is generated from the interfaces by `make mocks`; never edit it. The `Makefile` has every command for the server. `handler/dev_sign_in.go` is only in a program built with `-tags dev`, never in the one on the real site (ADR 0029). Read `docs/server-packages.md` before adding server code; `packages_test.go` checks the imports. `conventions/` is a linter of our own for what earlier reviews found, run by `make lint`; when a review finds something a program could have found, add a rule there (ADR 0035).
 - `scripts/firestore.ts` — Starts the local test database for the browser tests and `npm run dev`. `server/firestore.sh` holds its version, and starts it for the Go tests. `scripts/dev.ts` (`npm run dev`) runs the website and the server next to each other.
 - `scripts/coverage.ts` — How much of `src/` and `server/` all tests together run. It fails if they run nothing of a file. In a browser test, open extra browsers with `someoneElse()`, or what they run is not counted.
-- `deploy/` — Scripts for Google Cloud: `setup.sh` once, `deploy.sh` for each version, `release.sh` on the machine itself. Never run them without being asked; they change the real site. The guide is `docs/google-cloud.md`.
+- `deploy/` — Scripts for Google Cloud: `terraform/` describes everything there, `setup.sh` applies it and prepares the machine, `deploy.sh` for each version, `release.sh` on the machine itself. Never run them without being asked; they change the real site. The guide is `docs/google-cloud.md`.
 - `docs/` — Approved product specifications (`docs/*-spec.md`), implementation plans (`docs/*-plan.md`), and ADRs (`docs/adr/`).
 - `tests/` — Unit (`tests/unit`), page (`tests/page`), end-to-end (`tests/e2e`) and student page (`tests/student`, in Chromium and WebKit at three sizes) suites. `tests/site.ts` gives each browser-test worker its own website, server and database.
 
@@ -61,6 +61,7 @@ Run relevant checks before finishing a change:
 - `npm run build` — Type check + build `dist/`
 - `npm run test:unit` — Fast Node unit tests (`tests/unit/*.test.ts`)
 - `make -C server lint` — golangci-lint with our own rules, set up in `server/.golangci.yml`. `make -C server format` fixes the layout
+- `npm run lint:deploy` — Checks `deploy/`: shellcheck, and Terraform's format, validation and tests. Needs both programs, but no Google account
 - `make -C server test` — Go tests on a local Firestore. Needs Java 21+; the first run downloads the emulator
 - `npm run test:smoke` — Playwright `@smoke` browser tests
 - `npm run test:coverage` — Runs all tests while recording what they use, then writes `coverage/summary.md`

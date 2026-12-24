@@ -2,7 +2,7 @@
 
 One small Google machine runs the site. Cloudflare passes visitors on to it. Expect **about US$3.65 a month**; the [plan](student-seat-choice-plan.md#monthly-cost) shows why.
 
-You need: a Google account with a payment card, your domain on Cloudflare, and this folder on a computer with Node 24, Go and [`gcloud`](https://cloud.google.com/sdk/docs/install). The commands are for macOS or Linux. Allow about an hour. `seats.example.com` stands for your own address below.
+You need: a Google account with a payment card, your domain on Cloudflare, and this folder on a computer with Node 24, Go, [`gcloud`](https://cloud.google.com/sdk/docs/install) and [Terraform](https://developer.hashicorp.com/terraform/install) 1.9 or later. The commands are for macOS or Linux. Allow about an hour. `seats.example.com` stands for your own address below.
 
 ## Setting up, once
 
@@ -42,7 +42,9 @@ bash deploy/setup.sh                         # asks for the tunnel's token near 
 npm run deploy
 ```
 
-`setup.sh` makes the database and the machine in Oregon. The database cannot be moved later without copying the data. If the script stops halfway, run it again; it carries on with what is missing.
+`setup.sh` first lets Terraform list what it will make: the database, network, server account and machine in Oregon. Type `yes` to go on. Then it prepares the machine. The database cannot be moved later without copying the data. If the script stops halfway, run it again; it carries on with what is missing. Google can take a few minutes to switch on its services the first time.
+
+Everything it makes is described in [main.tf](../deploy/terraform/main.tf). Terraform notes what it made in `deploy/terraform/terraform.tfstate`, a file that Git ignores and that holds no secrets. **Keep it**, and run `setup.sh` from the same folder each time. Without the file, Terraform stops with "already exists" errors; see below.
 
 ### 5. First visit
 Open your address and sign in with the admin's Google account. At `/admin`, add the teachers' email addresses.
@@ -70,6 +72,8 @@ gcloud compute instances start seats --zone=us-west1-b --project=my-seats-projec
 | Go back a version | `npm run deploy:back`. Saved charts stay |
 | See the versions | `npm run deploy:list`. The last three are kept |
 | Change the admin, the address or the client ID | Change `deploy/settings`, then `bash deploy/setup.sh`. The current admin loses that right |
+| See what differs from the description | `bash deploy/setup.sh plan`. It changes nothing |
+| Change something in Google Cloud | Change `deploy/terraform/main.tf`, then `bash deploy/setup.sh`. Read the list before typing `yes`, above all anything marked "destroyed" or "replaced" |
 | Replace the tunnel's token | Refresh it in Cloudflare, then `bash deploy/setup.sh` and paste the new one |
 | Read the server's log | `gcloud compute ssh seats --zone=us-west1-b --tunnel-through-iap --project=my-seats-project --command='sudo journalctl -u seats -n 100'` |
 
@@ -83,6 +87,8 @@ Security updates install by themselves. If one needs a restart, that happens at 
   ```sh
   gcloud compute instances delete seats --zone=us-west1-b --project=my-seats-project
   ```
+
+- **`terraform.tfstate` is lost.** Nothing online is affected. Before the next `setup.sh`, tell Terraform what already exists, with `terraform import` for each part. The [provider's pages](https://registry.terraform.io/providers/hashicorp/google/latest/docs) show the command at the end of each kind of resource.
 
 ## Switching the site off
 
