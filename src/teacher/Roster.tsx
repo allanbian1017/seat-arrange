@@ -5,9 +5,9 @@ import type { Student } from '../core.ts';
 import { useWords } from '../language.tsx';
 import type { Chart } from './useChart.ts';
 
-interface Props { chart: Chart; onEdit: () => void }
+interface Props { chart: Chart; onEdit: () => void; onAdd: () => void; onDelete: () => void }
 
-export function Roster({ chart, onEdit }: Props) {
+export function Roster({ chart, onEdit, onAdd, onDelete }: Props) {
   const { T, t } = useWords();
   const { plan, picked } = chart;
   const seatOf = new Map<string, number>();
@@ -53,7 +53,9 @@ export function Roster({ chart, onEdit }: Props) {
     <aside className="roster" id="roster" aria-label={T.classList}>
       <div className="roster-head">
         <h2 {...t('classList')} />
-        <button type="button" id="edit-list" onClick={onEdit} {...t('editList')} />
+        <button type="button" id="edit-list" disabled={chart.frozen} onClick={onEdit} {...t('editList')} />
+        <button type="button" id="add-student" disabled={chart.frozen} onClick={onAdd} {...t('addStudent')} />
+        <button type="button" id="delete-students" disabled={chart.frozen || !plan.students.length} onClick={onDelete} {...t('deleteStudents')} />
       </div>
       <div id="lists">
         {plan.students.length ? (
@@ -64,8 +66,8 @@ export function Roster({ chart, onEdit }: Props) {
         ) : (
           <div className="empty">
             <p>{T.emptyList}</p>
-            <button type="button" className="primary" onClick={onEdit}>{T.importList}</button>
-            <button type="button" onClick={() => chart.adopt(T.sample.map((name, i) => ({ no: `A${1001 + i}`, name })))}>{T.trySample}</button>
+            <button type="button" className="primary" disabled={chart.frozen} onClick={onEdit}>{T.importList}</button>
+            <button type="button" disabled={chart.frozen} onClick={() => chart.adopt(T.sample.map((name, i) => ({ no: `A${1001 + i}`, name })))}>{T.trySample}</button>
           </div>
         )}
       </div>

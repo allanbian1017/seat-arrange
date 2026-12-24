@@ -13,6 +13,9 @@ export interface Plan {
   /** Student ids, row by row from the front of the room. Within a row they run left
    *  to right as the teacher sees it, standing at the front and facing the class. */
   seats: (string | null)[];
+  /** Students the one-click tools leave alone: seated before student turns started, or
+   *  in a seat they chose. Each one has a seat. Losing the seat ends the lock. */
+  locked: string[];
 }
 
 export type Issue =
@@ -26,7 +29,8 @@ interface Block { no: number; name: number[]; last?: number }
 
 export const MIN_SIDE = 1;
 export const MAX_SIDE = 12;
-const VERSION = 3; // of the saved chart; see restore
+export const MAX_STUDENTS = 500; // the server refuses more
+export const MAX_TEXT = 200; // for a name or a number
 
 /* ---------- Reading a class list ---------- */
 
@@ -211,8 +215,17 @@ export const studentsToText = (students: Entry[]) => students.map((s) => `${s.no
 
 const emptySeats = (cols: number, rows: number): Plan['seats'] => new Array(cols * rows).fill(null);
 
+/** The same plan with other seats. Whoever has no seat any more is no longer locked. */
+function withSeats(plan: Plan, seats: Plan['seats']): Plan {
+  const seated = new Set(seats);
+  return { ...plan, seats, locked: plan.locked.filter((id) => seated.has(id)) };
+}
+
+/** The seats with only the locked students in them. */
+const lockedSeats = (plan: Plan): Plan['seats'] => plan.seats.map((id) => (id !== null && plan.locked.includes(id) ? id : null));
+
 export function newPlan(): Plan {
-  return { title: '', cols: 7, rows: 6, frontAtTop: false, students: [], seats: emptySeats(7, 6) };
+  return { title: '', cols: 7, rows: 6, frontAtTop: false, students: [], seats: emptySeats(7, 6), locked: [] };
 }
 
 export const byNumber = (a: Entry, b: Entry) =>
@@ -232,19 +245,18 @@ export function place(plan: Plan, studentId: string, seat: number): Plan {
   const previous = seats[seat];
   seats[seat] = studentId;
   if (from !== -1 && from !== seat) seats[from] = previous;
-  return { ...plan, seats };
+  return withSeats(plan, seats);
 }
 
-export const unseat = (plan: Plan, studentId: string): Plan => ({
-  ...plan, seats: plan.seats.map((id) => (id === studentId ? null : id)),
-});
+export const unseat = (plan: Plan, studentId: string): Plan =>
+  withSeats(plan, plan.seats.map((id) => (id === studentId ? null : id)));
 
-export const clearSeats = (plan: Plan): Plan => ({ ...plan, seats: emptySeats(plan.cols, plan.rows) });
+export const clearSeats = (plan: Plan): Plan => withSeats(plan, lockedSeats(plan));
 
 export function seatByNumber(plan: Plan): Plan {
-  const seats = emptySeats(plan.cols, plan.rows);
-  plan.students.slice().sort(byNumber).slice(0, seats.length).forEach((s, i) => { seats[i] = s.id; });
-  return { ...plan, seats };
+  const free = plan.students.filter((s) => !plan.locked.includes(s.id)).sort(byNumber);
+  let next = 0;
+  return withSeats(plan, lockedSeats(plan).map((id) => id ?? free[next++]?.id ?? null));
 }
 
 function shuffled<T>(list: T[], random: () => number) {
@@ -259,11 +271,11 @@ function shuffled<T>(list: T[], random: () => number) {
 /** Mixes everyone up. Seats left empty stay empty unless someone still needs one. */
 export function shuffle(plan: Plan, random = Math.random): Plan {
   let waiting = unseated(plan).length;
-  const used = plan.seats.flatMap((id, i) => (id !== null || waiting-- > 0 ? [i] : []));
-  const order = shuffled(plan.students.map((s) => s.id), random);
-  const seats = emptySeats(plan.cols, plan.rows);
+  const seats = lockedSeats(plan);
+  const used = plan.seats.flatMap((id, i) => (seats[i] === null && (id !== null || waiting-- > 0) ? [i] : []));
+  const order = shuffled(plan.students.map((s) => s.id).filter((id) => !plan.locked.includes(id)), random);
   used.forEach((seat, i) => { seats[seat] = order[i] ?? null; });
-  return { ...plan, seats };
+  return withSeats(plan, seats);
 }
 
 /** Students whose seat no longer exists go back to the list. */
@@ -277,7 +289,17 @@ export function resize(plan: Plan, cols: number, rows: number): Plan {
       seats[r * cols + c] = plan.seats[r * plan.cols + c];
     }
   }
-  return { ...plan, cols, rows, seats };
+  return withSeats({ ...plan, cols, rows }, seats);
+}
+
+/** Locked students a change would move or leave without a seat. The teacher is asked before that happens.
+ *  It compares row and column, because a seat's place in the list changes with the room's width. */
+export function lockedMoved(before: Plan, after: Plan): Student[] {
+  const place = (plan: Plan, id: string) => {
+    const i = plan.seats.indexOf(id);
+    return i === -1 ? '' : `${Math.floor(i / plan.cols)},${i % plan.cols}`;
+  };
+  return before.students.filter((s) => before.locked.includes(s.id) && place(before, s.id) !== place(after, s.id));
 }
 
 /** Swaps in a new class list. Students found in both lists keep their seats. */
@@ -297,47 +319,33 @@ export function replaceStudents(plan: Plan, list: Entry[], newId: () => string):
     for (const s of matched) if (!s.id && s.no) s.id = take((o) => o.no === s.no);
   }
   const students = matched.map((s) => ({ ...s, id: s.id ?? newId() }));
+  return keepOnly(plan, students);
+}
+
+function keepOnly(plan: Plan, students: Student[]): Plan {
   const ids = new Set(students.map((s) => s.id));
-  return { ...plan, students, seats: plan.seats.map((id) => (id !== null && ids.has(id) ? id : null)) };
+  return withSeats({ ...plan, students }, plan.seats.map((id) => (id !== null && ids.has(id) ? id : null)));
 }
 
-export const toSave = (plan: Plan) => ({ ...plan, version: VERSION });
+export const addStudent = (plan: Plan, { no, name }: Entry, id: string): Plan =>
+  ({ ...plan, students: [...plan.students, { id, no, name }] });
 
-/** Returns a usable plan from saved JSON, or null if it can't be trusted. */
-export function restore(data: unknown): Plan | null {
-  if (typeof data !== 'object' || data === null) return null;
-  const saved = data as { [K in keyof Plan | 'version']?: unknown };
-  const side = (n: unknown): n is number => Number.isInteger(n) && Number(n) >= MIN_SIDE && Number(n) <= MAX_SIDE;
-  const { cols, rows } = saved;
-  const version = Number(saved.version ?? 1);
-  if (!side(cols) || !side(rows)) return null;
-  if (!Array.isArray(saved.students) || !Array.isArray(saved.seats)) return null;
-  if (saved.seats.length !== cols * rows) return null;
-  const students = saved.students.map((s: Partial<Student> | null) => ({
-    id: String(s?.id ?? ''), no: String(s?.no ?? ''), name: String(s?.name ?? ''),
-  }));
-  const free = new Set(students.map((s) => s.id));
-  if (free.size !== students.length || free.has('')) return null;
-  let seats: Plan['seats'] = saved.seats.map((id) => (free.delete(id) ? id : null));
-  // Before version 3, rows ran from the students' left. Mirror them so nobody moves.
-  if (!(version >= 3)) {
-    seats = seats.map((_, i) => seats[i - (i % cols) + cols - 1 - (i % cols)]);
-  }
-  return {
-    title: String(saved.title ?? ''),
-    cols,
-    rows,
-    // Version 1 saved front-at-top as its default, so it doesn't count as a choice.
-    frontAtTop: version >= 2 && saved.frontAtTop === true,
-    students,
-    seats,
-  };
+/** Their seats become free. */
+export const removeStudents = (plan: Plan, ids: Set<string>): Plan =>
+  keepOnly(plan, plan.students.filter((s) => !ids.has(s.id)));
+
+/** Whether adding this student needs a warning ('number') or is refused ('student'). */
+export function alreadyThere(plan: Plan, { no, name }: Entry): 'student' | 'number' | null {
+  if (plan.students.some((s) => s.no === no && s.name === name)) return 'student';
+  return no && plan.students.some((s) => s.no === no) ? 'number' : null;
 }
+
+/** One line of text without stray spaces, as imported lists are read. */
+export const cleanText = clean;
 
 /** Seat indexes in reading order on screen. Front at top is the same room turned 180°. */
-export function displayOrder(plan: Plan): number[] {
-  const { cols, rows, frontAtTop } = plan;
-  return plan.seats.map((_, k) => {
+export function displayOrder({ cols, rows, frontAtTop }: Pick<Plan, 'cols' | 'rows' | 'frontAtTop'>): number[] {
+  return Array.from({ length: cols * rows }, (_, k) => {
     const r = Math.floor(k / cols);
     const c = k % cols;
     return frontAtTop ? r * cols + (cols - 1 - c) : (rows - 1 - r) * cols + c;

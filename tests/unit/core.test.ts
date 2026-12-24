@@ -46,7 +46,6 @@ test('student numbers can be text such as A1015', () => {
   const list = ['A1015', 'B1001', 'A1002', 'A999'].map((no) => ({ no, name: 'S' + no }));
   const p = C.seatByNumber(C.replaceStudents(C.newPlan(), list, () => 'id' + n++));
   assert.deepEqual(p.seats.slice(0, 4).map((id) => p.students.find((s) => s.id === id)?.no), ['A999', 'A1002', 'A1015', 'B1001']);
-  assert.deepEqual(C.restore(JSON.parse(JSON.stringify(C.toSave(p)))), p);
 });
 
 test('joins separate family and given name columns', () => {
@@ -116,15 +115,6 @@ test('editing a list keeps seats; a different class does not inherit them', () =
   assert.equal(other.seats.filter(Boolean).length, 0);
 });
 
-test('restore rejects damaged data', () => {
-  const p = C.seatByNumber(planWith(4));
-  assert.deepEqual(C.restore(JSON.parse(JSON.stringify(C.toSave(p)))), p);
-  assert.equal(C.restore({ ...p, frontAtTop: true, version: 2 })?.frontAtTop, true);
-  assert.equal(C.restore({ ...p, frontAtTop: true })?.frontAtTop, false);
-  assert.equal(C.restore({ ...p, cols: 3 }), null);
-  assert.equal(C.restore(null), null);
-});
-
 test('seat by number starts at the bottom left with the front at the bottom', () => {
   const p = C.seatByNumber(planWith(42));
   const nos = (plan: Plan) => C.displayOrder(plan).map((i) => plan.students.find((s) => s.id === plan.seats[i])?.no);
@@ -132,21 +122,72 @@ test('seat by number starts at the bottom left with the front at the bottom', ()
   assert.deepEqual(nos({ ...p, frontAtTop: true }).slice(0, 7), ['7', '6', '5', '4', '3', '2', '1']);
 });
 
-test('nobody moves when an older saved chart is opened', () => {
-  const p = C.resize(C.seatByNumber(planWith(5)), 4, 3);
-  for (const frontAtTop of [false, true]) {
-    const old = { ...p, frontAtTop, version: 2 };
-    const order = p.seats.map((_, i) => i); // how version 2 drew the room
-    const before = (frontAtTop ? order : order.reverse()).map((i) => p.seats[i]);
-    const now = C.restore(old);
-    assert.ok(now);
-    assert.deepEqual(C.displayOrder(now).map((i) => now.seats[i]), before);
-  }
-});
-
 test('PDF cross-reference offsets point at objects', () => {
   const s = Buffer.from(pdfFromJpeg(new Uint8Array([255, 216, 255, 217]), 1, 1, '三班')).toString('latin1');
   const offsets = [...s.matchAll(/^(\d{10}) 00000 n/gm)].map((m) => +m[1]!);
   offsets.forEach((o, i) => { assert.ok(s.startsWith(`${i + 1} 0 obj`, o)); });
   assert.ok(s.startsWith('xref', +s.match(/startxref\n(\d+)/)![1]!));
+});
+
+/** 1 to `count` seated by number in a 4 × 3 room, with some of them locked. */
+const lockedPlan = (count: number, ...numbers: number[]) => {
+  const p = C.seatByNumber(planWith(count, 4, 3));
+  return { ...p, locked: numbers.map((no) => p.students[no - 1]!.id) };
+};
+const seatsOf = (p: Plan) => p.seats.map((id) => p.students.find((s) => s.id === id)?.no ?? '');
+
+test('the one-click tools leave locked students where they are', () => { // R8
+  const p = lockedPlan(6, 2, 5);
+  const moved = C.place(p, p.students[1]!.id, 11); // 2 stays locked in its new seat
+  assert.deepEqual(moved.locked, p.locked);
+  assert.deepEqual(seatsOf(C.clearSeats(moved)), ['', '', '', '', '5', '', '', '', '', '', '', '2']);
+  assert.deepEqual(seatsOf(C.seatByNumber(moved)), ['1', '3', '4', '6', '5', '', '', '', '', '', '', '2']);
+  for (let i = 0; i < 50; i++) {
+    const mixed = C.shuffle(moved);
+    assert.equal(seatsOf(mixed)[4], '5');
+    assert.equal(seatsOf(mixed)[11], '2');
+    assert.deepEqual(seatsOf(mixed).filter(Boolean).sort(), ['1', '2', '3', '4', '5', '6']);
+    assert.deepEqual(C.lockedMoved(moved, mixed), []);
+  }
+});
+
+test('with a full room, tools still seat around the locked students', () => {
+  const p = lockedPlan(14, 12); // 12 seats: 13 and 14 have none
+  assert.deepEqual(C.unseated(p).map((s) => s.no), ['13', '14']);
+  assert.equal(seatsOf(C.seatByNumber(C.clearSeats(p)))[11], '12');
+  const mixed = C.shuffle(p);
+  assert.equal(mixed.seats.filter(Boolean).length, 12);
+  assert.equal(seatsOf(mixed)[11], '12');
+});
+
+test('lockedMoved finds every locked student a change would move', () => { // R9
+  const p = lockedPlan(8, 1, 4, 8);
+  const names = (after: Plan) => C.lockedMoved(p, after).map((s) => s.no);
+  const id = (no: number) => p.students[no - 1]!.id;
+  assert.deepEqual(names(C.place(p, id(2), 10)), []);
+  assert.deepEqual(names(C.place(p, id(2), 0)), ['1']); // swapped away
+  assert.deepEqual(names(C.unseat(p, id(4))), ['4']);
+  // Seats 5 to 8 get other places in the list when the room is wider, but nobody moves.
+  assert.deepEqual(names(C.resize(p, 5, 3)), []);
+  assert.deepEqual(names(C.resize(p, 3, 3)), ['4', '8']);
+  assert.deepEqual(names(C.replaceStudents(p, [{ no: '9', name: 'Other' }], () => 'new')), ['1', '4', '8']);
+  assert.deepEqual(names(C.removeStudents(p, new Set([id(1), id(2)]))), ['1']);
+});
+
+test('losing a seat ends the lock', () => {
+  const p = lockedPlan(4, 1, 2);
+  const [one, two] = p.locked;
+  assert.deepEqual(C.unseat(p, one!).locked, [two]);
+  assert.deepEqual(C.removeStudents(p, new Set([two!])).locked, [one]);
+  assert.deepEqual(C.resize(p, 1, 3).locked, [one]);
+});
+
+test('adding a student: a repeated number is allowed, the same student is not', () => { // R58
+  const p = lockedPlan(3);
+  assert.equal(C.alreadyThere(p, { no: '3', name: 'S3' }), 'student');
+  assert.equal(C.alreadyThere(p, { no: '3', name: 'Other' }), 'number');
+  assert.equal(C.alreadyThere(p, { no: '', name: 'Other' }), null);
+  const more = C.addStudent(p, { no: '3', name: 'Other' }, 'new');
+  assert.equal(more.students.length, 4);
+  assert.deepEqual(more.seats, p.seats);
 });

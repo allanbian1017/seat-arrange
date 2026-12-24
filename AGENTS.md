@@ -17,14 +17,17 @@ Use the `$architecture-decision-records` skill to record **all** architectural, 
 - `src/i18n.ts` — All user-facing strings in Traditional Chinese (default) and English. Keep Chinese terminology consistent (`學號` for student number, `直排` for columns, `橫排` for rows).
 - `src/sheet.ts` — A4 landscape canvas rendering and PDF generation.
 - `src/language.tsx` — The language in use. Components take wording from `useWords()`: `T.key`, or `{...t('key')}` for an element holding only that text.
-- `src/teacher/` — The teacher's screens in React. `useChart.ts` holds the chart being edited, with undo and selection.
-- `src/index.html`, `src/style.css` — The page itself and its look.
+- `src/teacher/` — The teacher's screens in React. `useChart.ts` holds the chart being edited, with undo and selection; `useSaving.ts` keeps it together with the server.
+- `src/signin/` — The sign-in page, the only one that contacts Google.
+- `src/api.ts` — Every request to the server, and the types it answers with. The server has an address of its own, which the build writes into each page (`VITE_API_ORIGIN`).
+- `src/index.html`, `src/sign-in.html`, `src/style.css` — The page itself and its look.
+- `src/_headers`, `src/_redirects` — Which page belongs to which address, and what browsers may do there, in Cloudflare's format. `scripts/hosting.ts` follows the same rules on this computer.
 - `vite.config.ts` — Builds `src/` into `dist/` (or `.test-site/` for the browser tests). Never edit generated output in either.
 - `server/` — The Go server. It answers with JSON and has no pages; the website has an address of its own (ADR 0025). In layers: `domain/` has one file for each topic, with its data and its use case interface. `usecase/` (business logic) implements them, and `handler/` (HTTP, with Gin) uses them. `repo/` (Firestore) and `service/` (other companies' services) each define an interface and implement it, for `usecase/`. `main.go` connects them. `mocks/` is generated from the interfaces by `npm run mocks`; never edit it. Read `docs/server-packages.md` before adding server code; `packages_test.go` checks the imports.
-- `scripts/firestore.ts` — Starts the local test database, then runs a command with it.
-- `scripts/coverage.ts` — How much of `src/` and `server/` all tests together run.
+- `scripts/firestore.ts` — Starts the local test database, then runs a command with it. `scripts/dev.ts` (`npm run dev`) runs the website and the server next to each other.
+- `scripts/coverage.ts` — How much of `src/` and `server/` all tests together run. In a browser test, open extra browsers with `someoneElse()`, or what they run is not counted.
 - `docs/` — Approved product specifications (`docs/*-spec.md`), implementation plans (`docs/*-plan.md`), and ADRs (`docs/adr/`).
-- `tests/` — Unit (`tests/unit`), page (`tests/page`), and end-to-end (`tests/e2e`) suites.
+- `tests/` — Unit (`tests/unit`), page (`tests/page`), and end-to-end (`tests/e2e`) suites. `tests/site.ts` gives each browser-test worker its own website, server and database.
 
 ## Coding Conventions
 

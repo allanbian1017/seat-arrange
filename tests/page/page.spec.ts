@@ -4,14 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { languages } from '../../src/i18n.ts';
-import { expect, openSeated, test } from '../site.ts';
+import { ADMIN, expect, openChart, openSeated, signIn, test } from '../site.ts';
 
-const site = fileURLToPath(new URL('../../.test-site/', import.meta.url));
+const site = fileURLToPath(new URL('../../.test-site/web/', import.meta.url));
 
-test('first visit is in Chinese, 7 × 6, front at the bottom', { tag: '@smoke' }, async ({ page }) => {
+test('first visit is in Chinese, 7 × 6, front at the bottom', { tag: '@smoke' }, async ({ page, teacher }) => {
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto('/');
+  await openChart(page, teacher);
   await expect(page).toHaveTitle('座位表');
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant');
   await expect(page.locator('#cols')).toHaveValue('7');
@@ -23,8 +23,8 @@ test('first visit is in Chinese, 7 × 6, front at the bottom', { tag: '@smoke' }
   expect(errors).toEqual([]);
 });
 
-test('switching to English changes all wording and is remembered', async ({ page }) => {
-  await page.goto('/');
+test('switching to English changes all wording and is remembered', async ({ page, teacher }) => {
+  await openChart(page, teacher);
   await page.locator('#language').click();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
@@ -35,10 +35,10 @@ test('switching to English changes all wording and is remembered', async ({ page
   for (const [key, text] of shown) expect(text).toBe((languages.en as Record<string, unknown>)[key]);
 });
 
-test('the Excel reader is downloaded only when an Excel file is opened', async ({ page }) => {
+test('the Excel reader is downloaded only when an Excel file is opened', async ({ page, teacher }) => {
   const scripts: string[] = [];
   page.on('request', (r) => { if (r.resourceType() === 'script') scripts.push(r.url()); });
-  await page.goto('/');
+  await openChart(page, teacher);
   await page.getByRole('button', { name: '試用範例班級' }).click();
   await page.locator('#by-number').click();
   await expect(page.locator('.seat.taken')).toHaveCount(38);
@@ -48,7 +48,8 @@ test('the Excel reader is downloaded only when an Excel file is opened', async (
 test('the build holds only the site', () => {
   const files = readdirSync(site, { recursive: true }).map((f) => String(f).replaceAll('\\', '/').replace(/-[\w-]{8}\./, '.')).sort();
   expect(files).toEqual([
-    'assets', 'assets/cpexcel.full.js', 'assets/index.css', 'assets/index.js', 'assets/licenses.md', 'assets/xlsx.js', 'index.html',
+    '_headers', '_redirects', 'assets', 'assets/api.css', 'assets/api.js', 'assets/cpexcel.full.js', 'assets/index.js', 'assets/licenses.md',
+    'assets/sign-in.js', 'assets/xlsx.js', 'index.html', 'sign-in.html',
   ]);
 });
 
@@ -59,28 +60,49 @@ test.describe('accessibility', () => {
     const { violations } = await new AxeBuilder({ page }).disableRules('label-content-name-mismatch').analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
   };
-  test('empty page', async ({ page }) => { await page.goto('/'); await check(page); });
-  test('seated class', async ({ page }) => { await openSeated(page, 20); await check(page); });
-  test('list dialog', async ({ page }) => {
-    await page.goto('/');
+  test('empty page', async ({ page, teacher }) => { await openChart(page, teacher); await check(page); });
+  test('seated class', async ({ page, teacher }) => { await openSeated(page, teacher, 20); await check(page); });
+  test('sign-in page', async ({ page }) => { await page.goto('/sign-in'); await check(page); });
+  test('list of charts, and the admin page', async ({ page, teacher }) => {
+    await openChart(page, teacher);
+    await page.locator('#my-charts').click();
+    await expect(page.locator('#charts li')).toHaveCount(1);
+    await check(page);
+    await signIn(page.context(), ADMIN);
+    await page.goto('/admin');
+    await expect(page.locator('#teachers li').first()).toBeVisible();
+    await check(page);
+  });
+  test('dialogs for one student, and a question', async ({ page, teacher }) => {
+    await openSeated(page, teacher, 3);
+    await page.locator('#add-student').click();
+    await check(page);
+    await page.keyboard.press('Escape');
+    await page.locator('#delete-students').click();
+    await check(page);
+    await page.locator('#clear-list').click();
+    await check(page);
+  });
+  test('list dialog', async ({ page, teacher }) => {
+    await openChart(page, teacher);
     await page.locator('#edit-list').click();
     await check(page);
   });
 });
 
 for (const [name, width, height] of [['desktop', 1280, 800], ['tablet', 768, 1024], ['phone', 375, 700]] as const) {
-  test(`fits a ${name} screen without scrolling sideways`, async ({ page }) => {
+  test(`fits a ${name} screen without scrolling sideways`, async ({ page, teacher }) => {
     await page.setViewportSize({ width, height });
-    await openSeated(page, 42);
+    await openSeated(page, teacher, 42);
     const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(extra).toBe(0);
     for (const id of ['pdf', 'by-number', 'edit-list']) await expect(page.locator(`#${id}`)).toBeVisible();
   });
 }
 
-test('prints one A4 landscape page', async ({ page }) => {
+test('prints one A4 landscape page', async ({ page, teacher }) => {
   await page.addInitScript(() => { window.print = () => { document.body.dataset.printed = 'yes'; }; });
-  await openSeated(page, 42);
+  await openSeated(page, teacher, 42);
   await page.locator('#print').click();
   await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes');
   const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
