@@ -23,14 +23,14 @@ const (
 )
 
 // newRepo has an empty database of its own.
-func newRepo(t *testing.T) *repo.Repo {
+func newRepo(t *testing.T) *repo.Firestore {
 	t.Helper()
 	require.NotEmpty(t, os.Getenv("FIRESTORE_EMULATOR_HOST"),
 		"these tests need the local test database: npm run test:server")
 	db, err := firestore.NewClient(t.Context(), "repo-"+strings.ToLower(domain.NewID()))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, db.Close()) })
-	return repo.New(db)
+	return repo.NewFirestore(db)
 }
 
 func chartOf(owner string) *domain.Chart {
@@ -52,16 +52,16 @@ func chartOf(owner string) *domain.Chart {
 	}
 }
 
-func create(t *testing.T, r *repo.Repo, charts ...*domain.Chart) {
+func create(t *testing.T, r *repo.Firestore, charts ...*domain.Chart) {
 	t.Helper()
 	for _, chart := range charts {
 		require.NoError(t, r.CreateChart(t.Context(), chart))
 	}
 }
 
-func saveTeachers(t *testing.T, r *repo.Repo, teachers ...*domain.Teacher) {
+func saveTeachers(t *testing.T, r *repo.Firestore, teachers ...*domain.Teacher) {
 	t.Helper()
-	require.NoError(t, r.InOneStep(t.Context(), func(tx domain.Tx) error {
+	require.NoError(t, r.InOneStep(t.Context(), func(tx repo.Tx) error {
 		for _, teacher := range teachers {
 			if err := tx.SaveTeacher(teacher); err != nil {
 				return err
@@ -128,7 +128,7 @@ func TestAStepIsStoredAsAWholeOrNotAtAll(t *testing.T) {
 	r := newRepo(t)
 	chart, stop := chartOf(lin), errors.New("stop")
 	create(t, r, chart)
-	err := r.InOneStep(t.Context(), func(tx domain.Tx) error {
+	err := r.InOneStep(t.Context(), func(tx repo.Tx) error {
 		if err := tx.SaveTeacher(&domain.Teacher{Email: lin}); err != nil {
 			return err
 		}
@@ -154,7 +154,7 @@ func TestStepsAtTheSameMomentDoNotMix(t *testing.T) {
 	var wait sync.WaitGroup
 	for range steps {
 		wait.Go(func() {
-			assert.NoError(t, r.InOneStep(t.Context(), func(tx domain.Tx) error {
+			assert.NoError(t, r.InOneStep(t.Context(), func(tx repo.Tx) error {
 				found, err := tx.Chart(chart.ID)
 				if err != nil {
 					return err
@@ -194,7 +194,7 @@ func TestDeletingATeacherDeletesTheirCharts(t *testing.T) {
 	own, other := chartOf(lin), chartOf(chen)
 	create(t, r, own, chartOf(lin), other)
 	saveTeachers(t, r, &domain.Teacher{Email: lin}, &domain.Teacher{Email: chen})
-	require.NoError(t, r.InOneStep(t.Context(), func(tx domain.Tx) error {
+	require.NoError(t, r.InOneStep(t.Context(), func(tx repo.Tx) error {
 		return tx.DeleteTeacher(lin)
 	}))
 	list, err := r.ChartsOf(t.Context(), lin)

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"context"
 	"unicode/utf8"
 )
 
@@ -54,6 +55,24 @@ type SavedChart struct {
 
 // ChartState is a chart as it is stored now.
 type ChartState struct{ Chart *Chart }
+
+// ChartUsecase is what teachers do with their charts. For someone else's chart, every function
+// answers ErrNotFound.
+type ChartUsecase interface {
+	// List returns the teacher's charts, the latest first, with the deleted ones that can be
+	// restored.
+	List(ctx context.Context, by Caller) ([]Chart, error)
+	Create(ctx context.Context, by Caller, in Content) (*ChartState, error)
+	Open(ctx context.Context, by Caller, id string) (*ChartState, error)
+	Delete(ctx context.Context, by Caller, id string) error
+	Restore(ctx context.Context, by Caller, id string) error
+
+	// Save refuses a chart made from an older revision than the stored one.
+	Save(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error)
+	// Lock saves the chart, and then keeps its seating as it is until Unlock.
+	Lock(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error)
+	Unlock(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error)
+}
 
 // Problem says what is wrong with a chart sent by a page, or nothing if it can be stored.
 func (c *Content) Problem() string {

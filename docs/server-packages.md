@@ -1,6 +1,6 @@
 # How the Go server is divided into packages
 
-The server in `server/` has four layers, and one package, `domain`, that defines what they do. Each is a Go package with one job. Why it is built this way is in decision records [0020](adr/0020-gin-and-layered-packages.md) and [0021](adr/0021-domain-package-first.md).
+The server in `server/` has four layers, and one package, `domain`, that defines what they do. Each is a Go package with one job. Why it is built this way is in decision records [0020](adr/0020-gin-and-layered-packages.md), [0021](adr/0021-domain-package-first.md) and [0024](adr/0024-one-file-for-each-topic.md).
 
 | Layer | Package | Job | Knows about |
 |---|---|---|---|
@@ -9,43 +9,45 @@ The server in `server/` has four layers, and one package, `domain`, that defines
 | 3. Repo | `repo/` | Reading and writing the database | Firestore |
 | 4. Service | `service/` | Calling other companies' services | Google's sign-in check |
 
-**`domain/` comes first.** It says what the site is about, before anything does the work, and it knows no web and no database:
+**`domain/` comes first.** It says what the site is about, before anything does the work, and it knows no web and no database. Each file is about one topic:
 
 | File in `domain/` | What it defines |
 |---|---|
-| `usecase.go` | What the site can do: an interface for each use case, such as `ChartUsecase` |
-| `repo.go`, `service.go` | What the use cases need from outside: `Repo`, `Reader`, `Tx` and `GoogleService` |
-| `chart.go`, `teacher.go` | The models, which are also what is stored; the inputs and outputs, such as `SavedChart`; and the checks that need only the data itself, such as "is this a valid chart?" |
+| `access.go` | Who gets in: `Teacher`, and `AccessUsecase` for signing in and the list of teachers |
+| `chart.go` | `Chart` and its parts, `ChartUsecase`, and the checks that need only the chart itself, such as "is this a valid chart?" |
+| `cleaning.go` | `CleaningUsecase`, and how long deleted things are kept |
+| `test_clock.go` | `TestClock`, which tests use to move the time |
+| `id_generator.go` | The making of ids that nobody can guess |
 | `errors.go` | How a use case refuses |
-| `names.go`, `domain.go` | The making of ids, and lengths of time |
+| `duration.go` | Lengths of time |
+
+The data types are also what is stored.
 
 The rules of student turns will get a package of their own, `domain/turns/`, in [step 4 of the plan](student-seat-choice-plan.md).
 
-`main.go` reads the settings, creates each part and connects them. It is the only place that knows all the packages.
+`settings.go` reads the settings. `main.go` creates each part and connects them. It is the only place that knows all the packages.
 
 ## Who may use whom
 
 ```
-                 domain
-       uses ┌──────┴──────┐ implement
-         handler     usecase, repo, service
-            │             │
-           Gin      Firestore, Google
+   handler ──> domain <── usecase ──> repo ──> Firestore
+      │                      │
+     Gin                     └──────> service ──> Google
 ```
 
-**No layer imports another layer.** Each one imports `domain` and nothing else of ours, and `domain` imports none of them. So:
+An arrow means "imports". `repo` also imports `domain`, for the data it stores. `domain` imports none of the others. So:
 
 - `handler` calls `domain.ChartUsecase`, and does not know that `usecase.Charts` is behind it.
-- `usecase` calls `domain.Repo`, and does not know Firestore.
+- `usecase` calls the interfaces `repo.Repo` and `service.GoogleService`. It never names `repo.Firestore`, and does not know Firestore.
 - Only `main.go` knows all of them, and hands each one the real thing.
 
-A line such as `var _ domain.Repo = (*Repo)(nil)` makes the compiler check that a type implements its interface.
+A line such as `var _ domain.ChartUsecase = (*Charts)(nil)` makes the compiler check that a type implements its interface.
 
 A test (`TestPackagesKeepToTheirLayer` in [`packages_test.go`](../server/packages_test.go)) fails if a package imports something from the wrong layer. A new package, or a new outside dependency, has to be added to its list first.
 
 ## Adding a feature
 
-1. **Define it in `domain/`:** what goes in, what comes out, and a method on an interface. Nothing works yet, but the feature can already be discussed.
+1. **Define it in `domain/`,** in the file for its topic: what goes in, what comes out, and a method on the interface. Nothing works yet, but the feature can already be discussed.
 2. **Make the mocks:** `npm run mocks`.
 3. **Implement it** in `usecase/`, and in `repo/` if it needs a new query. Test each by itself.
 4. **Add the address** in `handler/`, and test it with a mock of the use case.
@@ -68,11 +70,11 @@ A teacher saves a chart with `PUT /api/charts/{id}`:
 | Change what a use case takes or returns | `domain/`, then the package that implements it, then `npm run mocks` |
 | Change a rule, such as who may save | `usecase/` |
 | Store a new field | The type in `domain/` |
-| Add a database query | A method in `domain.Repo` or `domain.Tx`, then in `repo/` |
-| Call another company's service | An interface in `domain/service.go`, a new file in `service/`, and one line in `main.go` |
-| Add a setting | `readSettings` in `main.go` |
+| Add a database query | A method on `Repo` or `Tx` in `repo/repo.go`, then in `repo/firestore.go` or `repo/firestore_step.go` |
+| Call another company's service | A new file in `service/`, with the interface first, and one line in `main.go` |
+| Add a setting | `settings.go` |
 
-**Files in `usecase/`:** `access.go` (signing in and the list of teachers), `charts.go`, `cleaning.go` (deleting after 30 days) and `clock.go` (a clock that tests can move).
+**File names.** A file is named after its topic, and has the same name in every layer: `chart.go` is in `domain/`, `usecase/` and `handler/`. If no name says what a file is for, it probably holds two things.
 
 ## Rules to keep
 

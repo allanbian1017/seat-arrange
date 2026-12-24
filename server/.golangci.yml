@@ -45,7 +45,7 @@ linters:
         - name: error-strings
         - name: errorf
         - name: exported
-          arguments: [disableChecksOnMethods] # the interfaces in domain/ describe them
+          arguments: [disableChecksOnMethods] # the interfaces describe them
         - name: increment-decrement
         - name: package-comments
         - name: range

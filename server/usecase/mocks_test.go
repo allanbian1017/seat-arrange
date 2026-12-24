@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"seats/domain"
 	"seats/mocks"
+	"seats/repo"
 )
 
 // These tests put mocks in place of the database and of Google. A mock fails the test when it is
@@ -24,19 +25,19 @@ const (
 var errBroken = errors.New("the database is broken")
 
 // expectRead lets the use case read documents one by one.
-func expectRead(t *testing.T, repo *mocks.MockRepo) *mocks.MockReader {
+func expectRead(t *testing.T, stored *mocks.MockRepo) *mocks.MockReader {
 	t.Helper()
 	reader := mocks.NewMockReader(t)
-	repo.EXPECT().Read(mock.Anything).Return(reader)
+	stored.EXPECT().Read(mock.Anything).Return(reader)
 	return reader
 }
 
 // expectStep lets the use case change documents in one step.
-func expectStep(t *testing.T, repo *mocks.MockRepo) *mocks.MockTx {
+func expectStep(t *testing.T, stored *mocks.MockRepo) *mocks.MockTx {
 	t.Helper()
 	tx := mocks.NewMockTx(t)
-	repo.EXPECT().InOneStep(mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, change func(domain.Tx) error) error {
+	stored.EXPECT().InOneStep(mock.Anything, mock.Anything).
+		RunAndReturn(func(_ context.Context, change func(repo.Tx) error) error {
 			return change(tx)
 		})
 	return tx

@@ -12,11 +12,11 @@ import (
 func mayUse() map[string][]string {
 	return map[string][]string{
 		"domain":  {"github.com/lithammer/"},
-		"usecase": {"seats/domain", "github.com/golang-jwt/"},
+		"usecase": {"seats/domain", "seats/repo", "seats/service", "github.com/golang-jwt/"},
 		"repo":    {"seats/domain", "cloud.google.com/", "google.golang.org/grpc/"},
-		"service": {"seats/domain", "google.golang.org/api/"},
+		"service": {"google.golang.org/api/"},
 		"handler": {"seats/domain", "github.com/gin-gonic/"},
-		"mocks":   {"seats/domain", "github.com/stretchr/"}, // only for tests
+		"mocks":   {"seats/", "github.com/stretchr/"}, // only for tests
 	}
 }
 

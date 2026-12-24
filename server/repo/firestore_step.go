@@ -14,9 +14,9 @@ type step struct {
 	tx *firestore.Transaction
 }
 
-var _ domain.Tx = step{}
+var _ Tx = step{}
 
-func (r *Repo) InOneStep(ctx context.Context, change func(domain.Tx) error) error {
+func (r *Firestore) InOneStep(ctx context.Context, change func(Tx) error) error {
 	return r.db.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		return change(step{reader{r, tx.Get}, tx})
 	})

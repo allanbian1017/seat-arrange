@@ -8,7 +8,7 @@ import (
 )
 
 // TestClock lets tests move the server's time forward instead of waiting. See DEV_SIGN_IN in
-// main.go.
+// settings.go.
 type TestClock struct{ ahead atomic.Int64 }
 
 var _ domain.TestClock = (*TestClock)(nil)

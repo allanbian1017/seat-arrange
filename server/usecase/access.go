@@ -1,9 +1,3 @@
-// Package usecase holds what the site does: who may sign in, and what happens to a chart. It
-// implements the use cases that package domain defines. What it needs from outside, it gets
-// through the interfaces there, and main.go hands it the real ones. So it knows neither the web
-// nor Firestore.
-//
-// Every function is told the moment its request arrived, and never looks at the clock.
 package usecase
 
 import (
@@ -14,14 +8,16 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"seats/domain"
+	"seats/repo"
+	"seats/service"
 )
 
 const issuer = "seats"
 
 // Access decides who gets in: the admin, and the teachers on the admin's allowed list.
 type Access struct {
-	Repo   domain.Repo
-	Google domain.GoogleService
+	Repo   repo.Repo
+	Google service.GoogleService
 	Admin  string // email address
 	Key    []byte // signs our own tokens
 }
@@ -122,7 +118,7 @@ func (a *Access) AddTeacher(ctx context.Context, address string, now int64) erro
 	if err != nil {
 		return err
 	}
-	return a.Repo.InOneStep(ctx, func(tx domain.Tx) error {
+	return a.Repo.InOneStep(ctx, func(tx repo.Tx) error {
 		teacher, err := tx.Teacher(email)
 		if err != nil && !errors.Is(err, domain.ErrNotFound) {
 			return err
@@ -139,7 +135,7 @@ func (a *Access) RemoveTeacher(ctx context.Context, address string, now int64) e
 	if err != nil {
 		return err
 	}
-	return a.Repo.InOneStep(ctx, func(tx domain.Tx) error {
+	return a.Repo.InOneStep(ctx, func(tx repo.Tx) error {
 		teacher, err := tx.Teacher(email)
 		if err != nil {
 			return err

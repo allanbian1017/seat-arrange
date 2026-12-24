@@ -401,7 +401,7 @@ Nothing changes for teachers, except that this is where the folder version ends 
 ### 4. Turns on the server
 
 - `server/domain/turns/` (new): the rules from "Turns need no timer", with no clock or database access. Its tests hold every timing example in the spec, plus the random-round check.
-- `server/usecase/rounds.go` and `students.go` (new): check, start, status, confirm, cancel, closing time and end, each as one transaction.
+- `server/usecase/round.go` and `student_turn.go` (new): check, start, status, confirm, cancel, closing time and end, each as one transaction.
 - Starting saves the chart, creates the round and locks everyone who is seated (R10, R32). It is refused if all seats are locked, there are too few empty seats, time is too short, the opening time has passed, or a selected student still has a seat.
 - While turns run, saving and deleting that chart are refused. Locking all seats ends the turns (R42), and so does removing the teacher (R52).
 - After five wrong codes in a row, that browser waits 30 seconds. Browsers are told apart by a random cookie, never by network address, because a whole school often shares one (R41). Failed lookups of links are limited to 20 a second. Links already seen working are not affected.

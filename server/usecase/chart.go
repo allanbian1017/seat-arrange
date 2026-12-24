@@ -5,10 +5,11 @@ import (
 	"slices"
 
 	"seats/domain"
+	"seats/repo"
 )
 
 // Charts is what teachers do with their charts.
-type Charts struct{ Repo domain.Repo }
+type Charts struct{ Repo repo.Repo }
 
 var _ domain.ChartUsecase = (*Charts)(nil)
 
@@ -17,7 +18,7 @@ func invalid(problem string) error {
 }
 
 // ownChart answers "not found" for someone else's chart too, so nobody learns that it exists.
-func ownChart(from domain.Reader, id, owner string) (*domain.Chart, error) {
+func ownChart(from repo.Reader, id, owner string) (*domain.Chart, error) {
 	if !domain.ValidID(id) {
 		return nil, domain.ErrNotFound
 	}
@@ -36,7 +37,7 @@ func (c *Charts) change(
 	ctx context.Context, by domain.Caller, id string, change func(s *domain.ChartState) error,
 ) (*domain.ChartState, error) {
 	var done *domain.ChartState
-	err := c.Repo.InOneStep(ctx, func(tx domain.Tx) error {
+	err := c.Repo.InOneStep(ctx, func(tx repo.Tx) error {
 		chart, err := ownChart(tx, id, by.Email)
 		if err != nil {
 			return err

@@ -1,5 +1,5 @@
-// Package service talks to services outside the site, one file for each. Today that is only
-// Google's sign-in.
+// Package service talks to services outside the site, one file for each. Each file has the
+// interface first, and then what implements it.
 package service
 
 import (
@@ -7,14 +7,20 @@ import (
 	"errors"
 
 	"google.golang.org/api/idtoken"
-	"seats/domain"
 )
+
+// GoogleService checks the proof that Google's sign-in button sends. Google
+// implements it.
+type GoogleService interface {
+	// Email returns the proven email address of whoever signed in.
+	Email(ctx context.Context, credential string) (string, error)
+}
 
 // Google checks the tokens that Google's sign-in button sends.
 // https://developers.google.com/identity/gsi/web/guides/verify-google-id-token
 type Google struct{ ClientID string }
 
-var _ domain.GoogleService = Google{}
+var _ GoogleService = Google{}
 
 // Email returns the proven email address of whoever signed in.
 func (g Google) Email(ctx context.Context, credential string) (string, error) {

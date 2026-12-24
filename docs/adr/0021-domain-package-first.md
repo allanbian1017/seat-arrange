@@ -1,6 +1,6 @@
 # 0021: Interfaces and models are defined first, in `domain`
 
-- **Status:** Accepted, 2026-12-24. Supersedes the parts of [0020](0020-gin-and-layered-packages.md) about the `model` package and about where the interfaces are
+- **Status:** Accepted, 2026-12-24. Supersedes the parts of [0020](0020-gin-and-layered-packages.md) about the `model` package and about where the interfaces are. The place of the database and Google interfaces, and the files in `domain`, are superseded by [0024](0024-one-file-for-each-topic.md)
 - **Decided by:** The user, in the review of the pull request
 
 ## Context

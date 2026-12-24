@@ -1,10 +1,12 @@
-# Makes a mock of every interface in domain/, with https://github.com/stretchr/testify.
+# Makes a mock of every interface between the layers, with https://github.com/stretchr/testify.
 # Run after changing an interface: npm run mocks
 all: true
 template: testify
 dir: mocks
-filename: mocks.go
+filename: "{{.SrcPackageName}}.go"
 pkgname: mocks
 structname: Mock{{.InterfaceName}}
 packages:
   seats/domain:
+  seats/repo:
+  seats/service:
