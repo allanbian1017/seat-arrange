@@ -1,23 +1,31 @@
 # Seating chart
 
-Teachers sign in with Google and arrange their classes; charts are saved in their account. The site is being built in the steps of [the plan](docs/student-seat-choice-plan.md): students choosing their own seats come next, and it is not online yet.
+A website for a school. Teachers sign in with Google, arrange their classes and download the seating chart as a PDF. They can also let chosen students pick their own seats, one after another, on a phone or a computer.
+
+It is not online yet. [docs/google-cloud.md](docs/google-cloud.md) explains how to put it there.
 
 - **Language:** Traditional Chinese by default, with a button to switch to English. The PDF uses the language on screen.
 - **Class list:** import Excel (`.xlsx`, `.xls`) or CSV, or paste from a spreadsheet. Number and name columns are detected, with English or Chinese headings.
 - **Layout:** starts at 7 columns × 6 rows with the front of the room at the bottom. Any size up to 12 × 12.
 - **Arrange:** drag a student to a seat, or select a student and then a seat. Dropping on a taken seat swaps the two. You can also seat by number or shuffle, or lock all seats.
 - **Save:** a chart is saved only with the save button. An old copy on another computer cannot overwrite a newer one.
+- **Student turns:** choose students and their order, an opening time, a closing time and a limit for each student. Every student gets a printed slip with a link, a private code and their period. They choose one free seat, and see no names. Whoever misses their period gets one more, after the last student. Chosen seats are locked.
 - **Download PDF:** one A4 landscape page, drawn the way the room is shown on screen.
 
 Columns are numbered from the teacher's left, so "seat by number" starts at the bottom left with the front at the bottom.
 
+## How it is built
+
+A server written in Go hands out a website written in TypeScript with React, and keeps its data in Firestore, Google's database. It runs on one small Google machine behind Cloudflare. The [plan](docs/student-seat-choice-plan.md) describes all of it, and the [decision records](docs/adr/README.md) say why.
+
 ## Changing the code
 
-The site is written in TypeScript with React and needs Node 24 or later to build. Run `npm install` and `npx playwright install chromium webkit` (the browsers for the tests) once, then:
+You need Node 24 or later, Go, and Java 21 or later for the local test database. Run `npm install` and `npx playwright install chromium webkit` (the browsers for the tests) once, then:
 
-- `npm run dev` runs the whole site on this computer, with an empty test database. It needs Go and Java too
+- `npm run dev` runs the whole site on this computer, with an empty test database, at http://localhost:8080. Sign in as `admin@school.example`
 - `npm run build` checks the types and remakes `dist`
 - `npm test` runs all the tests
+- `npm run deploy` puts the site online; see [docs/google-cloud.md](docs/google-cloud.md)
 - `npm run lint` looks for likely mistakes in the code, and `npm run check` checks the types
 
 Edit the files in `src`, never the ones in `dist`, which each build replaces.
@@ -29,14 +37,15 @@ Edit the files in `src`, never the ones in `dist`, which each build replaces.
 - `src/teacher/`, `src/student/`, `src/signin/`, `src/language.tsx`, `src/index.html`, `src/style.css`: the page itself
 - `vite.config.ts`: how `dist` is built
 - `tests/`: the tests, described below
-- `docs/`: the approved spec
+- `deploy/`: the scripts for Google Cloud
+- `docs/`: the approved specs, the plan, the decision records and the hosting guide
 - `package.json`, `package-lock.json`: the packages used and their exact versions
 
 ### Tests
 
 | Command | Where | What it covers |
 |---|---|---|
-| `npm run test:unit` | `tests/unit` | list parsing, seating rules, wording and PDF structure, without a browser |
+| `npm run test:unit` | `tests/unit` | list parsing, seating rules, wording, PDF structure and changing versions on the machine, without a browser |
 | `npm run test:server` | `server` | sign-in, saving, deletion and student turns on a local test database; needs Go and Java 21 or later |
 | `npm run test:page` | `tests/page` | the page itself: first visit, languages, screen sizes, accessibility, printing |
 | `npm run test:e2e` | `tests/e2e` | what teachers do: import, drag, swap, undo, resize, download |

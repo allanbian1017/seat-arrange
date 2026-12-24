@@ -1,6 +1,6 @@
 # Student seat choice — implementation plan
 
-Plan for [Spec v9 · 482f88f1](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Nothing here is built yet.
+Plan for [Spec v9 · 482f88f1](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Everything here is built and tested on this computer. The Google Cloud and Cloudflare parts have not been run yet; [google-cloud.md](google-cloud.md) is the guide for that.
 
 **In short:** a Go server on one small, always-on Google machine serves a React website and keeps its data in Firestore, a NoSQL database. The machine and database fit Google's free tier, but the machine's internet address does not, so expect **about US$3.65 a month**. The work is seven pull requests. The first six can be built and tested on this computer without a Google Cloud account, but an early trial at the school after step 3 is worth doing.
 
@@ -304,12 +304,15 @@ Wrong codes in a row are counted in the server's memory, not the database. A res
 
 | Who | Address | Does |
 |---|---|---|
-| Anyone | `GET /`, `POST /auth/google`, `POST /auth/sign-out` | Sign-in page, or the teacher's charts once signed in |
+| Anyone | `GET /`, `GET /auth/config`, `POST /auth/google`, `POST /auth/sign-out` | Sign-in page, or the teacher's charts once signed in |
+| Anyone | `GET /healthz` | Which version is running |
+| Tests on this computer | `POST /dev/sign-in` · `POST /dev/clock` | Exist only with the local test database |
 | Teacher | `GET, POST /api/charts` · `GET, PUT, DELETE /api/charts/{id}` · `POST …/restore` | List, create, open, save, delete, restore |
 | Teacher | `POST /api/charts/{id}/lock` · `…/unlock` | Save and lock or unlock all seats |
 | Teacher | `POST /api/charts/{id}/turns/check` | Every student's period and whatever is missing, without starting (R30) |
 | Teacher | `POST /api/charts/{id}/turns` · `…/turns/cancel` · `…/turns/closing` · `…/turns/end` | Save and start, cancel a pick, set a later closing time, end |
 | Admin | `GET /admin` · `GET, POST, DELETE /api/teachers` | The allowed list only |
+| Teacher | `GET /api/me` | Who is signed in |
 | Student | `GET /c/{link}` · `POST /api/c/{link}/status` · `…/confirm` | Student page, own period and seats, choose |
 
 - Student addresses ignore teacher sessions, and teacher addresses ignore codes (R27).

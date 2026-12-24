@@ -27,6 +27,7 @@ Use the `$architecture-decision-records` skill to record **all** architectural, 
 - `server/` — The Go server: sign-in, charts in Firestore, and student turns. `schema.go` defines what is stored. `turns/` holds the rules of turns, with no clock or database.
 - `scripts/firestore.ts` — Starts the local test database, then runs a command with it. `scripts/dev.ts` (`npm run dev`) runs the whole site.
 - `scripts/coverage.ts` — How much of `src/` and `server/` all tests together run. In a browser test, open extra browsers with `someoneElse()`, or what they run is not counted.
+- `deploy/` — Scripts for Google Cloud: `setup.sh` once, `deploy.sh` for each version, `release.sh` on the machine itself. Never run them without being asked; they change the real site. The guide is `docs/google-cloud.md`.
 - `docs/` — Approved product specifications (`docs/*-spec.md`), implementation plans (`docs/*-plan.md`), and ADRs (`docs/adr/`).
 - `tests/` — Unit (`tests/unit`), page (`tests/page`), end-to-end (`tests/e2e`) and student page (`tests/student`, in Chromium and WebKit at three sizes) suites. `tests/site.ts` gives each browser-test worker its own server and database.
 
