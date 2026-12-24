@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"seats/domain"
+	"seats/domain/turns"
 	"seats/mocks"
 	"seats/usecase"
 )
@@ -99,7 +100,9 @@ func TestSave(t *testing.T) {
 			revision: 6,
 			kind:     domain.Conflict,
 			code:     "stale", // R26
-			detail:   func(chart *domain.Chart) any { return &domain.ChartState{Chart: chart} },
+			detail: func(chart *domain.Chart) any {
+				return &domain.ChartState{Chart: chart, Now: now}
+			},
 		},
 		{
 			name: "a bad chart", in: bad, revision: 7, kind: domain.Invalid, code: "invalid",
@@ -299,4 +302,56 @@ func TestNothingIsReportedAsStoredWhenItWasNot(t *testing.T) {
 		&domain.SavedChart{Content: moved(), Revision: 7})
 	require.ErrorIs(t, err, errBroken)
 	assert.Nil(t, state)
+}
+
+func TestNoSavingWhileTurnsRun(t *testing.T) { // R42
+	t.Parallel()
+	repo, chart, round := duringTurns(t, false)
+	charts := usecase.NewCharts(repo)
+	rounds := newRounds(repo)
+	in := &domain.SavedChart{Content: moved(), Revision: 7}
+	newest := &domain.ChartState{Chart: chart, Round: round, Now: now}
+	_, err := charts.Save(t.Context(), byLin(), chart.ID, in)
+	assert.Equal(t, newest, requireRefusal(t, err, domain.Conflict, "turns_running"))
+	_, err = charts.Unlock(t.Context(), byLin(), chart.ID, in)
+	requireRefusal(t, err, domain.Conflict, "turns_running")
+	_, err = rounds.Start(t.Context(), byLin(), chart.ID, plan())
+	requireRefusal(t, err, domain.Conflict, "turns_running")
+	err = charts.Delete(t.Context(), byLin(), chart.ID)
+	requireRefusal(t, err, domain.Conflict, "turns_running")
+}
+
+func TestLockEndsTurnsAndDropsTheOldCopy(t *testing.T) { // R42
+	t.Parallel()
+	repo, chart, round := duringTurns(t, true)
+	charts := usecase.NewCharts(repo)
+	in := &domain.SavedChart{Content: moved(), Revision: 1}
+	state, err := charts.Lock(t.Context(), byLin(), chart.ID, in)
+	require.NoError(t, err)
+	assert.True(t, state.Chart.AllLocked)
+	assert.Equal(t, content().Seats, state.Chart.Seats)
+	assert.Equal(t, new(turns.Locked), round.EndReason)
+}
+
+func TestOpenShowsTheRoundAsItIsNow(t *testing.T) {
+	t.Parallel()
+	charts, repo := newCharts(t)
+	chart := stored()
+	round := roundOf(chart)
+	reader := expectRead(t, repo)
+	reader.EXPECT().Chart(chart.ID).Return(chart, nil)
+	reader.EXPECT().Round(round.Link).Return(round, nil).Once()
+	state, err := charts.Open(t.Context(), domain.Caller{Email: lin, Now: now + limit}, chart.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "s3", state.Round.Choosing(now+limit))
+	assert.Equal(t, 1, state.Round.Find("s2").Misses)
+
+	// Long after it ended, the round is deleted and the chart stays.
+	reader.EXPECT().Round(round.Link).Return(nil, domain.ErrNotFound).Once()
+	state, err = charts.Open(t.Context(), byLin(), chart.ID)
+	require.NoError(t, err)
+	assert.Nil(t, state.Round)
+	reader.EXPECT().Round(round.Link).Return(nil, errBroken).Once()
+	_, err = charts.Open(t.Context(), byLin(), chart.ID)
+	assert.ErrorIs(t, err, errBroken)
 }

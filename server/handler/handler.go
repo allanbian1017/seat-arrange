@@ -1,5 +1,5 @@
 // Package handler answers requests from browsers, with Gin. It reads what was sent, calls a use
-// case, and turns the result into JSON. It decides nothing about charts.
+// case, and turns the result into JSON. It decides nothing about charts or turns.
 package handler
 
 import (
@@ -12,8 +12,11 @@ import (
 // UseCases do the work behind the addresses. A Handler knows them only by the interfaces in
 // package domain.
 type UseCases struct {
-	Access domain.AccessUsecase
-	Charts domain.ChartUsecase
+	Access       domain.AccessUsecase
+	Charts       domain.ChartUsecase
+	Rounds       domain.RoundUsecase
+	StudentTurns domain.StudentTurnUsecase
+	Uptime       domain.UptimeUsecase
 }
 
 // Settings are what a Handler has to know about the site.

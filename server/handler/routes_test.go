@@ -24,6 +24,11 @@ func teacherAddresses() []string {
 		"POST /charts/:id/restore",
 		"POST /charts/:id/lock",
 		"POST /charts/:id/unlock",
+		"POST /charts/:id/turns",
+		"POST /charts/:id/turns/check",
+		"POST /charts/:id/turns/cancel",
+		"POST /charts/:id/turns/closing",
+		"POST /charts/:id/turns/end",
 		"GET /teachers",
 		"POST /teachers",
 		"DELETE /teachers",
@@ -34,12 +39,24 @@ func TestTeacherAddressesAreAllListed(t *testing.T) {
 	t.Parallel()
 	found := []string{}
 	for _, route := range handler.New(handler.UseCases{}, handler.Settings{}).Routes().Routes() {
-		forAll := route.Path == "/healthz" || strings.HasPrefix(route.Path, "/auth/")
+		forAll := route.Path == "/healthz" || strings.HasPrefix(route.Path, "/auth/") ||
+			strings.HasPrefix(route.Path, "/c/")
 		if route.Method != http.MethodHead && !forAll {
 			found = append(found, route.Method+" "+route.Path)
 		}
 	}
 	assert.ElementsMatch(t, teacherAddresses(), found)
+}
+
+// R66: until a stop is made up for, no page may show turns.
+func TestTeachersWaitUntilTheServerIsAwake(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.cookies[cookieName] = &http.Cookie{Name: cookieName, Value: "token"}
+	s.access.EXPECT().SignedIn(mock.Anything, "token", now).Return(lin, nil)
+	s.uptime.EXPECT().Awake(mock.Anything, now).Return(errBroken)
+	w := s.send("GET", "/charts/"+id, "")
+	requireAnswer(t, w, http.StatusServiceUnavailable, `{"error":"unavailable"}`)
 }
 
 // The mocks behind the site expect nothing else, so no use case hears of these requests.
@@ -69,6 +86,7 @@ func TestAddressesAreExact(t *testing.T) {
 		"POST /healthz":     http.StatusMethodNotAllowed,
 		"PATCH /me":         http.StatusMethodNotAllowed,
 		"GET /":             http.StatusNotFound, // the website is elsewhere
+		"GET /c/" + link:    http.StatusNotFound, // so is the student page
 		"GET /charts/":      http.StatusNotFound,
 		// Only with DEV_SIGN_IN.
 		"POST /dev/clock":   http.StatusNotFound,

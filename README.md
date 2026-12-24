@@ -26,7 +26,7 @@ Edit the files in `src`, never the ones in `dist`, which each build replaces.
 - `src/i18n.ts`: all wording, in both languages
 - `src/core.ts`: list parsing and seating rules
 - `src/sheet.ts`: the printed page and PDF
-- `server/`: the Go server, [divided into layers](docs/server-packages.md). It has no pages; the website is only files, [at an address of its own](docs/adr/0025-website-and-api-apart.md)
+- `server/`: the Go server, [divided into layers](docs/server-packages.md). It has no pages; the website is only files, [at an address of its own](docs/adr/0025-website-and-api-apart.md). `server/domain/turns/` holds the rules of student turns
 - `src/teacher/`, `src/signin/`, `src/language.tsx`, `src/index.html`, `src/sign-in.html`, `src/style.css`: the page itself
 - `src/_headers`, `src/_redirects`: what browsers may do on each page, and which page an address shows. Cloudflare reads them
 - `vite.config.ts`: how `dist` is built
@@ -39,7 +39,7 @@ Edit the files in `src`, never the ones in `dist`, which each build replaces.
 | Command | Where | What it covers |
 |---|---|---|
 | `npm run test:unit` | `tests/unit` | list parsing, seating rules, wording and PDF structure, without a browser |
-| `npm run test:server` | `server` | each layer by itself, then sign-in, saving and deletion on a local test database; needs Go and Java 21 or later |
+| `npm run test:server` | `server` | each layer by itself, then sign-in, saving, deletion and student turns on a local test database; needs Go and Java 21 or later |
 | `npm run test:page` | `tests/page` | the page itself: first visit, languages, screen sizes, accessibility, printing |
 | `npm run test:e2e` | `tests/e2e` | what teachers do: import, drag, swap, undo, resize, download |
 | `npm run test:smoke` | tests tagged `@smoke` | the few browser tests that run before each commit |

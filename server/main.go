@@ -1,6 +1,6 @@
-// The server for the seating chart site. It signs teachers in and keeps their charts in Firestore.
-// The website is only files, and is served elsewhere. The server's settings come from the
-// environment; see docs/google-cloud.md.
+// The server for the seating chart site. It signs teachers in, keeps their charts in Firestore and
+// runs student turns. The website is only files, and is served elsewhere. The server's settings
+// come from the environment; see docs/google-cloud.md.
 package main
 
 import (
@@ -30,20 +30,26 @@ var version = "dev"
 type site struct {
 	handler  http.Handler
 	now      func() time.Time
+	uptime   domain.UptimeUsecase
 	cleaning domain.CleaningUsecase
 }
 
 func newSite(set *settings, db *firestore.Client, google service.GoogleService) *site {
 	store := repo.New(db)
+	uptime := usecase.NewUptime(store)
+	access := usecase.NewAccess(store, google, set.admin, set.key)
 	now := set.now
 	var test domain.TestClock
 	if set.dev {
-		clock := usecase.NewTestClock()
+		clock := usecase.NewTestClock(uptime)
 		now, test = clock.Now, clock
 	}
 	h := handler.New(handler.UseCases{
-		Access: usecase.NewAccess(store, google, set.admin, set.key),
-		Charts: usecase.NewCharts(store),
+		Access:       access,
+		Charts:       usecase.NewCharts(store),
+		Rounds:       usecase.NewRounds(store, access),
+		StudentTurns: usecase.NewStudentTurns(store, uptime),
+		Uptime:       uptime,
 	}, handler.Settings{
 		Now:       now,
 		ClientID:  set.clientID,
@@ -51,7 +57,12 @@ func newSite(set *settings, db *firestore.Client, google service.GoogleService) 
 		Version:   version,
 		Test:      test,
 	})
-	return &site{handler: h.Routes(), now: now, cleaning: usecase.NewCleaning(store)}
+	return &site{
+		handler:  h.Routes(),
+		now:      now,
+		uptime:   uptime,
+		cleaning: usecase.NewCleaning(store),
+	}
 }
 
 func run() (err error) {
@@ -99,15 +110,29 @@ func run() (err error) {
 	return err
 }
 
+const beatEvery = 20 * time.Second
+
 // work does what nobody asks for, until ctx ends.
 func (s *site) work(ctx context.Context) {
+	beat, settle := time.NewTicker(beatEvery), time.NewTicker(time.Minute)
 	clean := time.NewTicker(time.Hour)
+	defer beat.Stop()
+	defer settle.Stop()
 	defer clean.Stop()
+	s.try(ctx, "heartbeat", s.uptime.Beat)
 	s.try(ctx, "clean-up", s.cleaning.Clean)
 	for {
 		select {
 		case <-ctx.Done():
+			// So that a planned restart is known to the second.
+			last, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			s.try(last, "last heartbeat", s.uptime.Beat)
 			return
+		case <-beat.C:
+			s.try(ctx, "heartbeat", s.uptime.Beat)
+		case <-settle.C:
+			s.try(ctx, "turns", s.uptime.Settle)
 		case <-clean.C:
 			s.try(ctx, "clean-up", s.cleaning.Clean)
 		}
@@ -115,7 +140,7 @@ func (s *site) work(ctx context.Context) {
 }
 
 func (s *site) try(ctx context.Context, name string, job func(context.Context, int64) error) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	if err := job(ctx, s.now().Unix()); err != nil && ctx.Err() == nil {
 		log.Printf("%s: %v", name, err)

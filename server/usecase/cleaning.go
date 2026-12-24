@@ -33,6 +33,25 @@ func (c *Cleaning) Clean(ctx context.Context, now int64) error {
 			}
 			return tx.DeleteChart(id)
 		}),
+		c.each(ctx, now, c.repo.RoundsToDelete, func(tx repo.Tx, link string) error {
+			round, err := tx.Round(link)
+			if err != nil || !due(&round.DeleteAt) {
+				return err
+			}
+			return tx.DeleteRound(link)
+		}),
+		c.each(ctx, now, c.repo.CodesToDelete, func(tx repo.Tx, link string) error {
+			round, err := tx.Round(link)
+			if err != nil || !due(round.CodesDeleteAt) {
+				return err
+			}
+			round.Settle(round.CloseAt) // so it can no longer be running
+			for i := range round.Students {
+				round.Students[i].Code = ""
+			}
+			round.CodesDeleteAt = nil
+			return tx.SaveRound(round)
+		}),
 	)
 }
 

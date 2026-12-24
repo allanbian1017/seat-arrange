@@ -40,5 +40,10 @@ func (h *Handler) testClock(c *gin.Context) {
 	if !read(c, &in) {
 		return
 	}
-	c.JSON(http.StatusOK, testClockResp{h.set.Test.Skip(in.Seconds)})
+	at, err := h.set.Test.Skip(c.Request.Context(), in.Seconds)
+	if err != nil {
+		refuse(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, testClockResp{at})
 }

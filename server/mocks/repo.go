@@ -184,6 +184,74 @@ func (_c *MockRepo_ChartsToDelete_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
+// CodesToDelete provides a mock function for the type MockRepo
+func (_mock *MockRepo) CodesToDelete(ctx context.Context, now int64) ([]string, error) {
+	ret := _mock.Called(ctx, now)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CodesToDelete")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64) ([]string, error)); ok {
+		return returnFunc(ctx, now)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64) []string); ok {
+		r0 = returnFunc(ctx, now)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int64) error); ok {
+		r1 = returnFunc(ctx, now)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepo_CodesToDelete_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CodesToDelete'
+type MockRepo_CodesToDelete_Call struct {
+	*mock.Call
+}
+
+// CodesToDelete is a helper method to define mock.On call
+//   - ctx context.Context
+//   - now int64
+func (_e *MockRepo_Expecter) CodesToDelete(ctx any, now any) *MockRepo_CodesToDelete_Call {
+	return &MockRepo_CodesToDelete_Call{Call: _e.mock.On("CodesToDelete", ctx, now)}
+}
+
+func (_c *MockRepo_CodesToDelete_Call) Run(run func(ctx context.Context, now int64)) *MockRepo_CodesToDelete_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int64
+		if args[1] != nil {
+			arg1 = args[1].(int64)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepo_CodesToDelete_Call) Return(strings []string, err error) *MockRepo_CodesToDelete_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *MockRepo_CodesToDelete_Call) RunAndReturn(run func(ctx context.Context, now int64) ([]string, error)) *MockRepo_CodesToDelete_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateChart provides a mock function for the type MockRepo
 func (_mock *MockRepo) CreateChart(ctx context.Context, chart *domain.Chart) error {
 	ret := _mock.Called(ctx, chart)
@@ -237,6 +305,66 @@ func (_c *MockRepo_CreateChart_Call) Return(err error) *MockRepo_CreateChart_Cal
 }
 
 func (_c *MockRepo_CreateChart_Call) RunAndReturn(run func(ctx context.Context, chart *domain.Chart) error) *MockRepo_CreateChart_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Heartbeat provides a mock function for the type MockRepo
+func (_mock *MockRepo) Heartbeat(ctx context.Context) (int64, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Heartbeat")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (int64, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) int64); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepo_Heartbeat_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Heartbeat'
+type MockRepo_Heartbeat_Call struct {
+	*mock.Call
+}
+
+// Heartbeat is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockRepo_Expecter) Heartbeat(ctx any) *MockRepo_Heartbeat_Call {
+	return &MockRepo_Heartbeat_Call{Call: _e.mock.On("Heartbeat", ctx)}
+}
+
+func (_c *MockRepo_Heartbeat_Call) Run(run func(ctx context.Context)) *MockRepo_Heartbeat_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepo_Heartbeat_Call) Return(at int64, err error) *MockRepo_Heartbeat_Call {
+	_c.Call.Return(at, err)
+	return _c
+}
+
+func (_c *MockRepo_Heartbeat_Call) RunAndReturn(run func(ctx context.Context) (int64, error)) *MockRepo_Heartbeat_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -347,6 +475,193 @@ func (_c *MockRepo_Read_Call) Return(reader repo.Reader) *MockRepo_Read_Call {
 }
 
 func (_c *MockRepo_Read_Call) RunAndReturn(run func(ctx context.Context) repo.Reader) *MockRepo_Read_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RoundsToDelete provides a mock function for the type MockRepo
+func (_mock *MockRepo) RoundsToDelete(ctx context.Context, now int64) ([]string, error) {
+	ret := _mock.Called(ctx, now)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RoundsToDelete")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64) ([]string, error)); ok {
+		return returnFunc(ctx, now)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64) []string); ok {
+		r0 = returnFunc(ctx, now)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int64) error); ok {
+		r1 = returnFunc(ctx, now)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepo_RoundsToDelete_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RoundsToDelete'
+type MockRepo_RoundsToDelete_Call struct {
+	*mock.Call
+}
+
+// RoundsToDelete is a helper method to define mock.On call
+//   - ctx context.Context
+//   - now int64
+func (_e *MockRepo_Expecter) RoundsToDelete(ctx any, now any) *MockRepo_RoundsToDelete_Call {
+	return &MockRepo_RoundsToDelete_Call{Call: _e.mock.On("RoundsToDelete", ctx, now)}
+}
+
+func (_c *MockRepo_RoundsToDelete_Call) Run(run func(ctx context.Context, now int64)) *MockRepo_RoundsToDelete_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int64
+		if args[1] != nil {
+			arg1 = args[1].(int64)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepo_RoundsToDelete_Call) Return(strings []string, err error) *MockRepo_RoundsToDelete_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *MockRepo_RoundsToDelete_Call) RunAndReturn(run func(ctx context.Context, now int64) ([]string, error)) *MockRepo_RoundsToDelete_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RunningRounds provides a mock function for the type MockRepo
+func (_mock *MockRepo) RunningRounds(ctx context.Context) ([]domain.Round, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RunningRounds")
+	}
+
+	var r0 []domain.Round
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]domain.Round, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []domain.Round); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.Round)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepo_RunningRounds_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RunningRounds'
+type MockRepo_RunningRounds_Call struct {
+	*mock.Call
+}
+
+// RunningRounds is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockRepo_Expecter) RunningRounds(ctx any) *MockRepo_RunningRounds_Call {
+	return &MockRepo_RunningRounds_Call{Call: _e.mock.On("RunningRounds", ctx)}
+}
+
+func (_c *MockRepo_RunningRounds_Call) Run(run func(ctx context.Context)) *MockRepo_RunningRounds_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepo_RunningRounds_Call) Return(rounds []domain.Round, err error) *MockRepo_RunningRounds_Call {
+	_c.Call.Return(rounds, err)
+	return _c
+}
+
+func (_c *MockRepo_RunningRounds_Call) RunAndReturn(run func(ctx context.Context) ([]domain.Round, error)) *MockRepo_RunningRounds_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveHeartbeat provides a mock function for the type MockRepo
+func (_mock *MockRepo) SaveHeartbeat(ctx context.Context, at int64) error {
+	ret := _mock.Called(ctx, at)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveHeartbeat")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64) error); ok {
+		r0 = returnFunc(ctx, at)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepo_SaveHeartbeat_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveHeartbeat'
+type MockRepo_SaveHeartbeat_Call struct {
+	*mock.Call
+}
+
+// SaveHeartbeat is a helper method to define mock.On call
+//   - ctx context.Context
+//   - at int64
+func (_e *MockRepo_Expecter) SaveHeartbeat(ctx any, at any) *MockRepo_SaveHeartbeat_Call {
+	return &MockRepo_SaveHeartbeat_Call{Call: _e.mock.On("SaveHeartbeat", ctx, at)}
+}
+
+func (_c *MockRepo_SaveHeartbeat_Call) Run(run func(ctx context.Context, at int64)) *MockRepo_SaveHeartbeat_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int64
+		if args[1] != nil {
+			arg1 = args[1].(int64)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepo_SaveHeartbeat_Call) Return(err error) *MockRepo_SaveHeartbeat_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepo_SaveHeartbeat_Call) RunAndReturn(run func(ctx context.Context, at int64) error) *MockRepo_SaveHeartbeat_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -579,6 +894,68 @@ func (_c *MockReader_Chart_Call) RunAndReturn(run func(id string) (*domain.Chart
 	return _c
 }
 
+// Round provides a mock function for the type MockReader
+func (_mock *MockReader) Round(link string) (*domain.Round, error) {
+	ret := _mock.Called(link)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Round")
+	}
+
+	var r0 *domain.Round
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string) (*domain.Round, error)); ok {
+		return returnFunc(link)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string) *domain.Round); ok {
+		r0 = returnFunc(link)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*domain.Round)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
+		r1 = returnFunc(link)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockReader_Round_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Round'
+type MockReader_Round_Call struct {
+	*mock.Call
+}
+
+// Round is a helper method to define mock.On call
+//   - link string
+func (_e *MockReader_Expecter) Round(link any) *MockReader_Round_Call {
+	return &MockReader_Round_Call{Call: _e.mock.On("Round", link)}
+}
+
+func (_c *MockReader_Round_Call) Run(run func(link string)) *MockReader_Round_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockReader_Round_Call) Return(round *domain.Round, err error) *MockReader_Round_Call {
+	_c.Call.Return(round, err)
+	return _c
+}
+
+func (_c *MockReader_Round_Call) RunAndReturn(run func(link string) (*domain.Round, error)) *MockReader_Round_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Teacher provides a mock function for the type MockReader
 func (_mock *MockReader) Teacher(email string) (*domain.Teacher, error) {
 	ret := _mock.Called(email)
@@ -739,6 +1116,57 @@ func (_c *MockTx_Chart_Call) RunAndReturn(run func(id string) (*domain.Chart, er
 	return _c
 }
 
+// CreateRound provides a mock function for the type MockTx
+func (_mock *MockTx) CreateRound(round *domain.Round) error {
+	ret := _mock.Called(round)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateRound")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*domain.Round) error); ok {
+		r0 = returnFunc(round)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockTx_CreateRound_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateRound'
+type MockTx_CreateRound_Call struct {
+	*mock.Call
+}
+
+// CreateRound is a helper method to define mock.On call
+//   - round *domain.Round
+func (_e *MockTx_Expecter) CreateRound(round any) *MockTx_CreateRound_Call {
+	return &MockTx_CreateRound_Call{Call: _e.mock.On("CreateRound", round)}
+}
+
+func (_c *MockTx_CreateRound_Call) Run(run func(round *domain.Round)) *MockTx_CreateRound_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *domain.Round
+		if args[0] != nil {
+			arg0 = args[0].(*domain.Round)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTx_CreateRound_Call) Return(err error) *MockTx_CreateRound_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockTx_CreateRound_Call) RunAndReturn(run func(round *domain.Round) error) *MockTx_CreateRound_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteChart provides a mock function for the type MockTx
 func (_mock *MockTx) DeleteChart(id string) error {
 	ret := _mock.Called(id)
@@ -786,6 +1214,57 @@ func (_c *MockTx_DeleteChart_Call) Return(err error) *MockTx_DeleteChart_Call {
 }
 
 func (_c *MockTx_DeleteChart_Call) RunAndReturn(run func(id string) error) *MockTx_DeleteChart_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteRound provides a mock function for the type MockTx
+func (_mock *MockTx) DeleteRound(link string) error {
+	ret := _mock.Called(link)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteRound")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(string) error); ok {
+		r0 = returnFunc(link)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockTx_DeleteRound_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteRound'
+type MockTx_DeleteRound_Call struct {
+	*mock.Call
+}
+
+// DeleteRound is a helper method to define mock.On call
+//   - link string
+func (_e *MockTx_Expecter) DeleteRound(link any) *MockTx_DeleteRound_Call {
+	return &MockTx_DeleteRound_Call{Call: _e.mock.On("DeleteRound", link)}
+}
+
+func (_c *MockTx_DeleteRound_Call) Run(run func(link string)) *MockTx_DeleteRound_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTx_DeleteRound_Call) Return(err error) *MockTx_DeleteRound_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockTx_DeleteRound_Call) RunAndReturn(run func(link string) error) *MockTx_DeleteRound_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -841,6 +1320,130 @@ func (_c *MockTx_DeleteTeacher_Call) RunAndReturn(run func(email string) error) 
 	return _c
 }
 
+// Round provides a mock function for the type MockTx
+func (_mock *MockTx) Round(link string) (*domain.Round, error) {
+	ret := _mock.Called(link)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Round")
+	}
+
+	var r0 *domain.Round
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string) (*domain.Round, error)); ok {
+		return returnFunc(link)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string) *domain.Round); ok {
+		r0 = returnFunc(link)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*domain.Round)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
+		r1 = returnFunc(link)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockTx_Round_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Round'
+type MockTx_Round_Call struct {
+	*mock.Call
+}
+
+// Round is a helper method to define mock.On call
+//   - link string
+func (_e *MockTx_Expecter) Round(link any) *MockTx_Round_Call {
+	return &MockTx_Round_Call{Call: _e.mock.On("Round", link)}
+}
+
+func (_c *MockTx_Round_Call) Run(run func(link string)) *MockTx_Round_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTx_Round_Call) Return(round *domain.Round, err error) *MockTx_Round_Call {
+	_c.Call.Return(round, err)
+	return _c
+}
+
+func (_c *MockTx_Round_Call) RunAndReturn(run func(link string) (*domain.Round, error)) *MockTx_Round_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RunningRoundsOf provides a mock function for the type MockTx
+func (_mock *MockTx) RunningRoundsOf(owner string) ([]domain.Round, error) {
+	ret := _mock.Called(owner)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RunningRoundsOf")
+	}
+
+	var r0 []domain.Round
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string) ([]domain.Round, error)); ok {
+		return returnFunc(owner)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string) []domain.Round); ok {
+		r0 = returnFunc(owner)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.Round)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
+		r1 = returnFunc(owner)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockTx_RunningRoundsOf_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RunningRoundsOf'
+type MockTx_RunningRoundsOf_Call struct {
+	*mock.Call
+}
+
+// RunningRoundsOf is a helper method to define mock.On call
+//   - owner string
+func (_e *MockTx_Expecter) RunningRoundsOf(owner any) *MockTx_RunningRoundsOf_Call {
+	return &MockTx_RunningRoundsOf_Call{Call: _e.mock.On("RunningRoundsOf", owner)}
+}
+
+func (_c *MockTx_RunningRoundsOf_Call) Run(run func(owner string)) *MockTx_RunningRoundsOf_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTx_RunningRoundsOf_Call) Return(rounds []domain.Round, err error) *MockTx_RunningRoundsOf_Call {
+	_c.Call.Return(rounds, err)
+	return _c
+}
+
+func (_c *MockTx_RunningRoundsOf_Call) RunAndReturn(run func(owner string) ([]domain.Round, error)) *MockTx_RunningRoundsOf_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SaveChart provides a mock function for the type MockTx
 func (_mock *MockTx) SaveChart(chart *domain.Chart) error {
 	ret := _mock.Called(chart)
@@ -888,6 +1491,57 @@ func (_c *MockTx_SaveChart_Call) Return(err error) *MockTx_SaveChart_Call {
 }
 
 func (_c *MockTx_SaveChart_Call) RunAndReturn(run func(chart *domain.Chart) error) *MockTx_SaveChart_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveRound provides a mock function for the type MockTx
+func (_mock *MockTx) SaveRound(round *domain.Round) error {
+	ret := _mock.Called(round)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveRound")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*domain.Round) error); ok {
+		r0 = returnFunc(round)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockTx_SaveRound_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveRound'
+type MockTx_SaveRound_Call struct {
+	*mock.Call
+}
+
+// SaveRound is a helper method to define mock.On call
+//   - round *domain.Round
+func (_e *MockTx_Expecter) SaveRound(round any) *MockTx_SaveRound_Call {
+	return &MockTx_SaveRound_Call{Call: _e.mock.On("SaveRound", round)}
+}
+
+func (_c *MockTx_SaveRound_Call) Run(run func(round *domain.Round)) *MockTx_SaveRound_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 *domain.Round
+		if args[0] != nil {
+			arg0 = args[0].(*domain.Round)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTx_SaveRound_Call) Return(err error) *MockTx_SaveRound_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockTx_SaveRound_Call) RunAndReturn(run func(round *domain.Round) error) *MockTx_SaveRound_Call {
 	_c.Call.Return(run)
 	return _c
 }

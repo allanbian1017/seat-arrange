@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"slices"
 	"unicode/utf8"
 )
 
@@ -53,11 +54,18 @@ type SavedChart struct {
 	Revision int64 `json:"revision"`
 }
 
-// ChartState is a chart as it is stored now.
-type ChartState struct{ Chart *Chart }
+// ChartState is a chart with its latest round.
+type ChartState struct {
+	Chart *Chart
+	Round *Round // settled up to Now; nil if there never was one
+	Now   int64
+}
 
-// ChartUsecase is what teachers do with their charts. For someone else's chart, every function
-// answers ErrNotFound.
+// Running reports whether student turns are going on.
+func (s *ChartState) Running() bool { return s.Round != nil && s.Round.IsRunning() }
+
+// ChartUsecase is what teachers do with their charts. For
+// someone else's chart, every function answers ErrNotFound.
 type ChartUsecase interface {
 	// List returns the teacher's charts, the latest first, with the deleted ones that can be
 	// restored.
@@ -69,7 +77,8 @@ type ChartUsecase interface {
 
 	// Save refuses a chart made from an older revision than the stored one.
 	Save(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error)
-	// Lock saves the chart, and then keeps its seating as it is until Unlock.
+	// Lock saves the chart, and then keeps its seating as it is until Unlock. If turns are
+	// running, it ends them instead of saving.
 	Lock(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error)
 	Unlock(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error)
 }
@@ -157,6 +166,16 @@ func (c *Content) Normalize() {
 	if c.Locked == nil {
 		c.Locked = []string{}
 	}
+}
+
+// Unseat frees a student's seat, and with it the lock.
+func (c *Content) Unseat(id string) {
+	for i, other := range c.Seats {
+		if other != nil && *other == id {
+			c.Seats[i] = nil
+		}
+	}
+	c.Locked = slices.DeleteFunc(c.Locked, func(other string) bool { return other == id })
 }
 
 func value(p *string) string {

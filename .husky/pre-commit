@@ -2,4 +2,12 @@
 # Commits that only touch documents have nothing to check.
 if ! git diff --cached --name-only | grep -qvE '^docs/|\.md$'; then exit 0; fi
 
-npm run -s lint && npm run -s lint:server && npm run -s check && npm run -s test:unit && npm run -s test:server && npm run -s test:smoke
+# All at the same time. The commit stops if any of them fails.
+pids=
+for job in lint lint:server check test:unit test:server test:smoke; do
+  npm run -s "$job" &
+  pids="$pids $!"
+done
+failed=0
+for pid in $pids; do wait "$pid" || failed=1; done
+exit $failed

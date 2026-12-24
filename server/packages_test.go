@@ -11,12 +11,13 @@ import (
 // mayUse says which others each package may import; see docs/server-packages.md.
 func mayUse() map[string][]string {
 	return map[string][]string{
-		"domain":  {"github.com/lithammer/"},
-		"usecase": {"seats/domain", "seats/repo", "seats/service", "github.com/golang-jwt/"},
-		"repo":    {"seats/domain", "cloud.google.com/", "google.golang.org/grpc/"},
-		"service": {"google.golang.org/api/"},
-		"handler": {"seats/domain", "github.com/gin-gonic/"},
-		"mocks":   {"seats/", "github.com/stretchr/"}, // only for tests
+		"domain/turns": {},
+		"domain":       {"seats/domain/turns", "github.com/lithammer/"},
+		"usecase":      {"seats/domain", "seats/repo", "seats/service", "github.com/golang-jwt/"},
+		"repo":         {"seats/domain", "cloud.google.com/", "google.golang.org/grpc/"},
+		"service":      {"seats/domain", "google.golang.org/api/"},
+		"handler":      {"seats/domain", "github.com/gin-gonic/"},
+		"mocks":        {"seats/", "github.com/stretchr/"}, // only for tests
 	}
 }
 

@@ -37,9 +37,10 @@ const (
 type world struct {
 	*site
 
-	db      *firestore.Client
-	t       *testing.T
-	seconds atomic.Int64
+	db       *firestore.Client
+	settings *settings
+	t        *testing.T
+	seconds  atomic.Int64
 }
 
 // google accepts "google:" and an address in place of a real token.
@@ -61,15 +62,34 @@ func newWorld(t *testing.T) *world {
 	t.Cleanup(func() { assert.NoError(t, db.Close()) })
 	s := &world{t: t, db: db}
 	s.seconds.Store(start)
-	s.site = newSite(&settings{
+	s.settings = &settings{
 		admin: admin, key: []byte(strings.Repeat("k", 32)), clientID: "client",
 		webOrigin: website,
 		now:       func() time.Time { return time.Unix(s.seconds.Load(), 0) },
-	}, db, google{})
+	}
+	s.site = newSite(s.settings, db, google{})
 	return s
 }
 
-func (s *world) later(by int64) { s.seconds.Add(by) }
+// at sets the clock to so many seconds after start.
+func (s *world) at(seconds int64) { s.move(start + seconds) }
+func (s *world) later(by int64)   { s.move(s.seconds.Load() + by) }
+
+// move changes only the clock. The server counts as having worked all along; see stopped for the
+// opposite.
+func (s *world) move(to int64) {
+	s.t.Helper()
+	require.NoError(s.t, s.uptime.Record(s.t.Context(), to))
+	s.seconds.Store(to)
+}
+
+// stopped is a server that last worked at one moment and starts again at another. Its memory is
+// empty.
+func (s *world) stopped(from, to int64) {
+	s.at(from)
+	s.site = newSite(s.settings, s.db, google{})
+	s.seconds.Store(start + to)
+}
 
 // browser keeps cookies, as a real one does.
 type browser struct {
