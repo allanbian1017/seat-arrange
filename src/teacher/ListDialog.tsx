@@ -73,7 +73,9 @@ export function ListDialog({ students, file, onSave, onClose }: Props) {
 
   const emptied = !parsed.students.length && !text.trim() && students.length > 0;
   // An empty box is only worth saving when it clears an existing list.
-  const canSave = !problem && (parsed.students.length > 0 || emptied);
+  const tooLong = parsed.students.some((s) => s.no.length > Core.MAX_TEXT || s.name.length > Core.MAX_TEXT);
+  const tooMany = parsed.students.length > Core.MAX_STUDENTS;
+  const canSave = !problem && !tooLong && !tooMany && (parsed.students.length > 0 || emptied);
 
   return (
     <dialog
@@ -107,6 +109,8 @@ export function ListDialog({ students, file, onSave, onClose }: Props) {
         <div id="list-report" role="status">
           {problem ? <div className="issue">{T[problem]}</div>
             : parsed.students.length > 0 && <div>{T.found(parsed.students.length)}</div>}
+          {tooMany && <div className="issue">{T.listTooLong(parsed.students.length, Core.MAX_STUDENTS)}</div>}
+          {tooLong && <div className="issue">{T.textTooLong(Core.MAX_TEXT)}</div>}
           {parsed.issues.map((issue) => <div className="issue" key={issue[0]}>{issueText(T, issue)}</div>)}
         </div>
         <div className="dialog-actions">

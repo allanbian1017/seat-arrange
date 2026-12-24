@@ -1,5 +1,5 @@
-/* The local test database, for the browser tests from step 3 of the plan on. server/firestore.sh downloads the
- * emulator, and starts it for the server's own tests. */
+/* The local test database, for the browser tests and `npm run dev`. server/firestore.sh downloads the emulator, and
+ * starts it for the server's own tests. */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
