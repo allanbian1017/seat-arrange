@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Runs on the machine as root, and changes which version of the server is running.
+#   release.sh install <version>   installs the files next to this script; goes back if they do not work
+#   release.sh back                goes back to the version before the current one
+#   release.sh list
+# Versions start with their date, so their names sort by age.
+set -euo pipefail
+root=${SEATS_ROOT:-/opt/seats}
+tries=${SEATS_TRIES:-30}
+
+current() { if [ -L "$root/current" ]; then basename "$(readlink "$root/current")"; fi; }
+versions() { for dir in "$root"/versions/*/; do [ ! -d "$dir" ] || basename "$dir"; done; }
+
+# Starts a version and waits until exactly that version answers.
+start() {
+  ln -sfn "versions/$1" "$root/current"
+  systemctl restart seats || return 1
+  for _ in $(seq 1 "$tries"); do
+    if curl -fsS -m 2 http://127.0.0.1:8080/healthz 2>/dev/null | grep -qF "\"$1\""; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+
+case ${1:-} in
+  install)
+    version=${2:?version}
+    old=$(current)
+    here=$(cd "$(dirname "$0")" && pwd)
+    mkdir -p "$root/versions/$version"
+    cp -R "$here/." "$root/versions/$version/"
+    chmod -R u=rwX,go=rX "$root/versions/$version"
+    if start "$version"; then
+      echo "$version is running."
+      # Keep the last three
+      versions | sort -r | tail -n +4 | while read -r name; do rm -rf "${root:?}/versions/${name:?}"; done
+      exit
+    fi
+    echo "$version did not answer." >&2
+    journalctl -u seats -n 20 --no-pager >&2 || true
+    if [ -n "$old" ]; then
+      if start "$old"; then echo "Went back to $old." >&2; else echo "$old does not answer either." >&2; fi
+    else
+      systemctl stop seats
+      rm -f "$root/current"
+    fi
+    rm -rf "${root:?}/versions/${version:?}"
+    exit 1
+    ;;
+  back)
+    now=$(current)
+    old=$(versions | sort | awk -v now="$now" '$0 < now' | tail -n 1)
+    [ -n "$old" ] || { echo "There is no version before $now." >&2; exit 1; }
+    if start "$old"; then echo "$old is running."; exit; fi
+    echo "$old did not answer. Returning to $now." >&2
+    start "$now"
+    exit 1
+    ;;
+  list)
+    versions | sort -r | while read -r name; do
+      if [ "$name" = "$(current)" ]; then echo "$name  (running)"; else echo "$name"; fi
+    done
+    ;;
+  *) echo "Usage: release.sh install <version> | back | list" >&2; exit 1 ;;
+esac

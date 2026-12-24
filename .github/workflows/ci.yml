@@ -35,6 +35,17 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  deploy:
+    name: Deploy scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.14.7
+      - run: npm run lint:deploy # needs no Google account
+
   server:
     name: Server
     runs-on: ubuntu-latest

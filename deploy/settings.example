@@ -1,0 +1,24 @@
+# Copy this file to deploy/settings and fill it in. Git ignores the copy. Nothing in it is a secret.
+
+# The Google Cloud project, which must have billing switched on
+PROJECT=my-seats-project
+
+# Your domain on Cloudflare
+DOMAIN=example.com
+
+# yes: for the whole domain, turn off Rocket Loader, Always Online and Bot Fight Mode, which break this site, and
+#      always use https.
+# no: leave all four alone, if another site on the domain needs them. Then see docs/google-cloud.md.
+DOMAIN_SETTINGS=yes
+
+# The address people open, exactly as in the Google sign-in client. Cloudflare serves the website there.
+WEB_ORIGIN=https://seat.example.com
+
+# The address of the server, which the website asks for everything. Both addresses are on the domain above.
+API_ORIGIN=https://api-seat.example.com
+
+# The one person who may change the list of teachers
+ADMIN_EMAIL=admin@example.com
+
+# From the Google sign-in client; ends in .apps.googleusercontent.com
+GOOGLE_CLIENT_ID=

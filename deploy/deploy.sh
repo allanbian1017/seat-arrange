@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Puts the server and the website as they are in Git online: the server on the machine, the website on Cloudflare.
+#   npm run deploy            builds and installs
+#   npm run deploy:back       goes back to the version before the current one
+#   npm run deploy:list       shows the versions on the machine
+# The server goes first, and the website is taken back first. So the server only ever has to work with the website of
+# its own version and with the one before it.
+. "$(dirname "$0")/common.sh"
+
+wrangler() { npx --yes wrangler@4.177.0 "$@" --config deploy/wrangler.jsonc; }
+signed_in() {
+  wrangler whoami --json >/dev/null && return
+  echo "Sign in to Cloudflare first: npx wrangler@4.177.0 login" >&2
+  exit 1
+}
+release() { on_machine "sudo bash /opt/seats/current/release.sh $1"; }
+
+back() {
+  signed_in
+  local old website
+  old=$(release list | awk 'found { print $1; found = 0 } /\(running\)/ { found = 1 }')
+  [ -n "$old" ] || { echo "There is no version before the current one." >&2; exit 1; }
+  website=$(wrangler versions list --json | node -e '
+    const versions = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    console.log(versions.findLast((v) => v.annotations?.["workers/tag"] === process.argv[1])?.id ?? "");
+  ' "$old")
+  [ -n "$website" ] || { echo "Cloudflare has no website of $old, so nothing was changed." >&2; exit 1; }
+
+  echo "== Website"
+  wrangler rollback "$website" --message "Back to $old" --yes
+  echo "== Server"
+  release back || { echo "The website is back at $old, but the server is not. The two still work together." >&2; exit 1; }
+}
+
+case ${1:-} in
+  '') ;;
+  back) back; exit ;;
+  list) release list; exit ;;
+  *) echo "Unknown: $1" >&2; exit 1 ;;
+esac
+
+if [ -n "$(git status --porcelain)" ]; then
+  echo "There are changes that are not in Git yet. Commit them first, so that it stays clear what is online." >&2
+  exit 1
+fi
+signed_in
+version="$(date -u +%Y%m%d-%H%M%S)-$(git rev-parse --short HEAD)"
+
+echo "== Building $version"
+new=$(mktemp -d)
+trap 'rm -rf "$new"' EXIT
+VITE_API_ORIGIN=$API_ORIGIN npm run -s build
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go -C server build -trimpath -ldflags "-s -w -X main.version=$version" -o "$new/seats" .
+cp deploy/release.sh "$new/"
+
+echo "== Server"
+COPYFILE_DISABLE=1 tar -C "$new" -cz . | on_machine "set -e; t=\$(mktemp -d); tar -xz -C \"\$t\"; sudo bash \"\$t/release.sh\" install $version || { rm -rf \"\$t\"; exit 1; }; rm -rf \"\$t\""
+
+echo "Checking $API_ORIGIN"
+for try in 1 2 3 4 5 6; do
+  curl -fsS -m 10 "$API_ORIGIN/healthz" 2>/dev/null | grep -qF "\"$version\"" && break
+  if [ "$try" = 6 ]; then
+    echo "$version runs on the machine, but $API_ORIGIN does not show it. Check the tunnel in Cloudflare. The website was not changed." >&2
+    exit 1
+  fi
+  sleep 5
+done
+
+echo "== Website"
+wrangler deploy --domain "$WEB_HOST" --tag "$version" --message "$version" || {
+  echo "The server is new, but the website is still the one before. The two work together. Run npm run deploy again." >&2
+  exit 1
+}
+echo "$version is online at $WEB_ORIGIN."
