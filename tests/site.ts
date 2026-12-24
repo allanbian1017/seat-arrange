@@ -1,22 +1,119 @@
 /* Shared by the browser tests: the page under test, and short names for what teachers do on it. */
-import { test as base, expect, type Page } from '@playwright/test';
+import { type ChildProcess, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { test as base, type BrowserContext, type BrowserContextOptions, expect, type Page } from '@playwright/test';
+import { newPlan } from '../src/core.ts';
+import { answers, freePort } from '../scripts/firestore.ts';
 
 export { expect };
 
-/** Every test fails if the page throws, or contacts anything but its own address (spec constraint 9). */
-export const test = base.extend<{ recorded: undefined; watched: undefined }>({
-  /** Records which code runs on the page, if COVERAGE says where to; see scripts/coverage.ts. */
-  recorded: [async ({ page }, use) => {
-    const outputDir = process.env.COVERAGE;
-    if (!outputDir) { await use(undefined); return; }
+export const ADMIN = 'admin@school.example';
+const built = fileURLToPath(new URL('../.test-site/', import.meta.url));
+
+/** A server with an empty database of its own. Each worker has one, so tests never see each other's clock. */
+export class Site {
+  url = '';
+  private program: ChildProcess | undefined;
+  private readonly project: string;
+  private port = 0;
+  constructor(project: string) { this.project = project; }
+
+  async start() {
+    this.port ||= await freePort();
+    this.url = `http://127.0.0.1:${this.port}`;
+    this.program = spawn(`${built}server`, {
+      stdio: ['ignore', 'ignore', 'inherit'],
+      env: {
+        ...process.env, DEV_SIGN_IN: '1', ADMIN_EMAIL: ADMIN, GOOGLE_CLOUD_PROJECT: this.project,
+        WEB_DIR: `${built}web`, ADDRESS: `127.0.0.1:${this.port}`,
+      },
+    });
+    await answers(`${this.url}/healthz`, this.program, 'The server');
+  }
+  async stop() {
+    const program = this.program;
+    if (!program || program.exitCode !== null) return;
+    const gone = new Promise((resolve) => { program.once('exit', resolve); });
+    program.kill();
+    await gone;
+  }
+  async post(path: string, body: unknown, cookie = '') {
+    const answer = await fetch(this.url + path, { method: 'POST', body: JSON.stringify(body), headers: { cookie } });
+    if (!answer.ok) throw new Error(`${path}: ${answer.status} ${await answer.text()}`);
+    return { cookie: answer.headers.getSetCookie()[0]?.split(';')[0] ?? '', body: await answer.json() as Record<string, unknown> };
+  }
+  /** Moves the server's clock forward, and tells what time it is then. */
+  async later(seconds: number) { return Number((await this.post('/dev/clock', { seconds })).body.now); }
+  async allow(email: string) {
+    const { cookie } = await this.post('/dev/sign-in', { email: ADMIN });
+    await this.post('/api/teachers', { email }, cookie);
+  }
+}
+
+let teachers = 0;
+
+/** Records which of the website's code runs on a page, if COVERAGE says where to. Only Chromium can. */
+class Recorder {
+  private readonly pages: Page[] = [];
+  private readonly outputDir: string | undefined;
+  constructor(browserName: string) { this.outputDir = browserName === 'chromium' ? process.env.COVERAGE : undefined; }
+
+  async add(page: Page) {
+    if (!this.outputDir) return;
     await page.coverage.startJSCoverage({ resetOnNavigation: false });
-    await use(undefined);
-    const scripts = (await page.coverage.stopJSCoverage())
-      .filter(({ url }) => /\/assets\/(?!xlsx|cpexcel)/.test(url)); // the Excel reader is not ours
-    if (!scripts.length) return;
+    this.pages.push(page);
+  }
+  /** Pages must still be open. */
+  async save() {
+    if (!this.outputDir) return;
+    const recorded = (await Promise.all(this.pages.splice(0).map((page) => page.coverage.stopJSCoverage()))).flat()
+      .filter(({ url }) => /\/assets\/(?!xlsx|cpexcel)/.test(url)) // the Excel reader is not ours
+      .map((script) => ({ ...script, url: `http://site${new URL(script.url).pathname}` })); // the port differs per worker
+    if (!recorded.length) return;
     const { MCR } = await import('monocart-coverage-reports');
-    await MCR({ outputDir, logging: 'error' }).add(scripts);
+    await MCR({ outputDir: this.outputDir, logging: 'error' }).add(recorded);
+  }
+}
+
+/** Every test fails if the page throws, or contacts anything but its own address. */
+export const test = base.extend<{
+  recorder: Recorder;
+  watched: undefined;
+  teacher: string;
+  someoneElse: (device?: BrowserContextOptions) => Promise<Page>;
+}, { site: Site }>({
+  site: [async ({ browserName: _ }, use, worker) => {
+    const site = new Site(`browser-${worker.workerIndex}-${process.pid}`);
+    await site.start();
+    await use(site);
+    await site.stop();
+  }, { scope: 'worker' }],
+  baseURL: async ({ site }, use) => use(site.url),
+  recorder: [async ({ page, browserName }, use) => {
+    const recorder = new Recorder(browserName);
+    await recorder.add(page);
+    await use(recorder);
+    await recorder.save();
   }, { auto: true }],
+  /** Opens a browser for another person, who shares nothing with `page`. */
+  someoneElse: async ({ browser, baseURL, recorder }, use) => {
+    const contexts: BrowserContext[] = [];
+    await use(async (device = {}) => {
+      const context = await browser.newContext({ ...device, baseURL: baseURL! });
+      contexts.push(context);
+      const page = await context.newPage();
+      await recorder.add(page);
+      return page;
+    });
+    await recorder.save();
+    for (const context of contexts) await context.close();
+  },
+  /** The email address of a teacher nobody else in the tests uses. */
+  teacher: async ({ site }, use) => {
+    const email = `teacher${++teachers}@school.example`;
+    await site.allow(email);
+    await use(email);
+  },
   watched: [async ({ page, baseURL }, use) => {
     const problems: string[] = [];
     page.on('pageerror', (error) => problems.push(`Page error: ${error.message}`));
@@ -41,9 +138,29 @@ export async function pasteList(page: Page, text: string) {
   await expect(page.locator('#list-dialog')).toBeHidden();
 }
 
-/** Opens the site with a class of this size, seated by number. */
-export async function openSeated(page: Page, count: number) {
-  await page.goto('/');
+export async function signIn(context: BrowserContext, email: string) {
+  const answer = await context.request.post('/dev/sign-in', { data: { email } });
+  expect(answer.ok()).toBe(true);
+}
+
+/** Signs in and opens a new, empty chart. */
+export async function openChart(page: Page, teacher: string) {
+  await signIn(page.context(), teacher);
+  const answer = await page.request.post('/api/charts', { data: newPlan() });
+  const { chart } = await answer.json() as { chart: { id: string } };
+  await page.goto(`/#${chart.id}`);
+  await expect(page.locator('#grid')).toBeVisible();
+}
+
+/** Clicks "save" and waits until the server has the chart. */
+export async function save(page: Page) {
+  await page.locator('#save').click();
+  await expect(page.locator('#saving')).toHaveText('已儲存');
+}
+
+/** Opens a new chart with a class of this size, seated by number. */
+export async function openSeated(page: Page, teacher: string, count: number) {
+  await openChart(page, teacher);
   await pasteList(page, listOf(count));
   await page.locator('#by-number').click();
 }

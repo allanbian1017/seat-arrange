@@ -42,7 +42,7 @@ function server() {
 
 async function browser() {
   const outputDir = fresh('browser');
-  run('npx', ['playwright', 'test'], { COVERAGE: outputDir });
+  run('npx', ['playwright', 'test'], { COVERAGE: outputDir, GOCOVERDIR: fresh('server-browser') });
   // Each test left a file of its own. Together they are much smaller.
   const { MCR } = await import('monocart-coverage-reports');
   await MCR({ outputDir, logging: 'error', reports: [['raw', { merge: true }]] }).generate();
@@ -94,7 +94,7 @@ export function goFiles(profile: string): FileCoverage[] {
 
 function goServer() {
   const profile = `${folder}server.txt`;
-  run('go', ['-C', 'server', 'tool', 'covdata', 'textfmt', `-i=${folder}server`, `-o=${profile}`]);
+  run('go', ['-C', 'server', 'tool', 'covdata', 'textfmt', `-i=${folder}server,${folder}server-browser`, `-o=${profile}`]);
   const files = goFiles(readFileSync(profile, 'utf8'));
   if (!files.length) throw new Error('No coverage of the server was recorded');
   return files;

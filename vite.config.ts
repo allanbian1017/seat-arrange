@@ -14,6 +14,7 @@ export default defineConfig({
     // While scripts/coverage.ts records what the tests run, the code has to say which source file it came from.
     // Minified code cannot be matched with the source exactly.
     ...(process.env.COVERAGE ? { sourcemap: 'inline' as const, minify: false } : {}),
+    rolldownOptions: { input: ['src/index.html', 'src/signin.html'] },
     license: { fileName: 'assets/licenses.md' },
   },
 });

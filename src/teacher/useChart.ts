@@ -1,8 +1,11 @@
-/* The chart being edited: the plan itself, undo and redo, and what is selected. */
-import { useReducer } from 'react';
+/* The chart being edited: the plan itself, undo and redo, what is selected, and what the server has. */
+import { useLayoutEffect, useReducer, useRef } from 'react';
+import { contentOf, type SavedChart } from '../api.ts';
 import * as Core from '../core.ts';
 import type { Plan, Student } from '../core.ts';
 import type { Words } from '../i18n.ts';
+import { useWords } from '../language.tsx';
+import { useAsk } from './Ask.tsx';
 
 /** A selected student, or a selected empty seat. */
 export type Picked = { student: string; seat?: undefined } | { seat: number; student?: undefined };
@@ -16,6 +19,10 @@ interface State {
   message: Message | null;
   /** The one seat that Tab stops at. Arrow keys move it. */
   focusSeat: number;
+  /** The chart as the server last answered it. */
+  saved: SavedChart;
+  /** A newer chart from the server that waits, because this page has unsaved changes. */
+  newer: SavedChart | null;
 }
 
 type Action =
@@ -24,7 +31,16 @@ type Action =
   | { do: 'undo' | 'redo' }
   | { do: 'pick'; next: Picked | null }
   | { do: 'say'; note: Message | null }
-  | { do: 'focus'; seat: number };
+  | { do: 'focus'; seat: number }
+  | { do: 'saved'; chart: SavedChart }
+  | { do: 'newest'; chart: SavedChart; anyway: boolean };
+
+const open = (chart: SavedChart, note: Message | null): State => ({
+  plan: contentOf(chart), saved: chart, newer: null, past: [], future: [], picked: null, message: note, focusSeat: 0,
+});
+
+const isDirty = ({ plan, saved }: Pick<State, 'plan' | 'saved'>) =>
+  JSON.stringify(contentOf(plan)) !== JSON.stringify(contentOf(saved));
 
 function update(state: State, action: Action): State {
   const { plan, past, future } = state;
@@ -51,17 +67,35 @@ function update(state: State, action: Action): State {
     case 'pick': return { ...state, picked: action.next, message: null };
     case 'say': return { ...state, picked: null, message: action.note };
     case 'focus': return { ...state, focusSeat: action.seat };
+    case 'saved': return { ...state, saved: action.chart, newer: null };
+    case 'newest':
+      if (isDirty(state) && !action.anyway) return { ...state, newer: action.chart };
+      return { ...open(action.chart, (words) => words.refreshed), focusSeat: state.focusSeat };
   }
 }
 
 export const label = (s: Student) => `${s.no} ${s.name}`.trim();
 
-export function useChart(start: () => Plan) {
-  const [state, dispatch] = useReducer(update, null, (): State => (
-    { plan: start(), past: [], future: [], picked: null, message: null, focusSeat: 0 }));
+export function useChart(start: SavedChart) {
+  const { T } = useWords();
+  const ask = useAsk();
+  const [state, dispatch] = useReducer(update, start, (chart) => open(chart, null));
   const { plan, picked } = state;
+  /** Nobody can be moved, and the class list cannot change. */
+  const frozen = state.saved.allLocked;
+  const latest = useRef(plan);
+  useLayoutEffect(() => { latest.current = plan; });
 
-  const change = (next: Plan, note: Message | null = null) => dispatch({ do: 'change', next, note });
+  async function change(next: Plan, note: Message | null = null) {
+    if (frozen) return;
+    const moved = Core.lockedMoved(plan, next);
+    if (moved.length) {
+      const names = moved.slice(0, 3).map(label);
+      if (!await ask({ text: T.lockedMove(names, moved.length), yes: T.goOn })) return;
+      if (latest.current !== plan) return; // the chart was refreshed while the question was open
+    }
+    dispatch({ do: 'change', next, note });
+  }
   const pick = (next: Picked | null) => dispatch({ do: 'pick', next });
   const seatStudent = (id: string, seat: number) => {
     if (plan.seats[seat] === id) pick(null);
@@ -71,9 +105,11 @@ export function useChart(start: () => Plan) {
 
   return {
     ...state,
+    frozen,
+    dirty: isDirty(state),
     focusSeat: Math.min(state.focusSeat, plan.seats.length - 1),
-    canUndo: state.past.length > 0,
-    canRedo: state.future.length > 0,
+    canUndo: !frozen && state.past.length > 0,
+    canRedo: !frozen && state.future.length > 0,
     person: (id: string | null | undefined) => plan.students.find((s) => s.id === id),
     seatName: (T: Words, i: number) => T.seatName(Math.floor(i / plan.cols) + 1, (i % plan.cols) + 1),
     change,
@@ -81,13 +117,16 @@ export function useChart(start: () => Plan) {
     takeOff,
     seatStudent,
     tweak: (next: Partial<Pick<Plan, 'title' | 'frontAtTop'>>) => dispatch({ do: 'tweak', next }),
-    undo: () => dispatch({ do: 'undo' }),
-    redo: () => dispatch({ do: 'redo' }),
+    undo: () => { if (!frozen) dispatch({ do: 'undo' }); },
+    redo: () => { if (!frozen) dispatch({ do: 'redo' }); },
     say: (note: Message | null) => dispatch({ do: 'say', note }),
+    wasSaved: (chart: SavedChart) => dispatch({ do: 'saved', chart }),
+    newest: (chart: SavedChart, anyway = false) => dispatch({ do: 'newest', chart, anyway }),
     focusOn: (seat: number) => dispatch({ do: 'focus', seat }),
 
     clickSeat(i: number) {
       dispatch({ do: 'focus', seat: i });
+      if (frozen) return;
       const id = plan.seats[i];
       if (picked?.student) seatStudent(picked.student, i);
       else if (picked?.seat === i) pick(null);
@@ -95,6 +134,7 @@ export function useChart(start: () => Plan) {
       else pick(id ? { student: id } : { seat: i });
     },
     clickPerson(id: string) {
+      if (frozen) return;
       if (picked?.seat !== undefined) seatStudent(id, picked.seat);
       else pick(picked?.student === id ? null : { student: id });
     },
@@ -112,6 +152,11 @@ export function useChart(start: () => Plan) {
       const next = Core.replaceStudents(plan, students, newId);
       const extra = students.length - next.seats.length;
       change(next, extra > 0 ? (words) => words.tooMany(students.length, next.seats.length) : null);
+    },
+    add: (entry: Core.Entry) => change(Core.addStudent(plan, entry, newId())),
+    remove(ids: Set<string>) {
+      const n = plan.students.filter((s) => ids.has(s.id)).length;
+      change(Core.removeStudents(plan, ids), (words) => words.deleted(n));
     },
   };
 }

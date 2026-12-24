@@ -17,14 +17,16 @@ Use the `$architecture-decision-records` skill to record **all** architectural, 
 - `src/i18n.ts` — All user-facing strings in Traditional Chinese (default) and English. Keep Chinese terminology consistent (`學號` for student number, `直排` for columns, `橫排` for rows).
 - `src/sheet.ts` — A4 landscape canvas rendering and PDF generation.
 - `src/language.tsx` — The language in use. Components take wording from `useWords()`: `T.key`, or `{...t('key')}` for an element holding only that text.
-- `src/teacher/` — The teacher's screens in React. `useChart.ts` holds the chart being edited, with undo and selection.
-- `src/index.html`, `src/style.css` — The page itself and its look.
+- `src/teacher/` — The teacher's screens in React. `useChart.ts` holds the chart being edited, with undo and selection; `useSaving.ts` keeps it together with the server.
+- `src/signin/` — The sign-in page, the only one that contacts Google.
+- `src/api.ts` — Every request to the server, and the types it answers with.
+- `src/index.html`, `src/signin.html`, `src/style.css` — The page itself and its look.
 - `vite.config.ts` — Builds `src/` into `dist/` (or `.test-site/` for the browser tests). Never edit generated output in either.
 - `server/` — The Go server: sign-in, charts in Firestore, and later student turns. `schema.go` defines what is stored.
-- `scripts/firestore.ts` — Starts the local test database, then runs a command with it.
-- `scripts/coverage.ts` — How much of `src/` and `server/` all tests together run.
+- `scripts/firestore.ts` — Starts the local test database, then runs a command with it. `scripts/dev.ts` (`npm run dev`) runs the whole site.
+- `scripts/coverage.ts` — How much of `src/` and `server/` all tests together run. In a browser test, open extra browsers with `someoneElse()`, or what they run is not counted.
 - `docs/` — Approved product specifications (`docs/*-spec.md`), implementation plans (`docs/*-plan.md`), and ADRs (`docs/adr/`).
-- `tests/` — Unit (`tests/unit`), page (`tests/page`), and end-to-end (`tests/e2e`) suites.
+- `tests/` — Unit (`tests/unit`), page (`tests/page`), and end-to-end (`tests/e2e`) suites. `tests/site.ts` gives each browser-test worker its own server and database.
 
 ## Coding Conventions
 

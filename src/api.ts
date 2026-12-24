@@ -1,0 +1,50 @@
+/* Talking to the server. */
+import type { Plan } from './core.ts';
+
+/** A chart as the server keeps it. */
+export interface SavedChart extends Plan {
+  id: string;
+  allLocked: boolean;
+  /** Goes up with every change. A save has to name the one it was made from. */
+  revision: number;
+  updatedAt: number;
+}
+export interface ChartSummary { id: string; title: string; updatedAt: number; deletedAt: number | null; deleteAt: number | null }
+export interface Teacher { email: string; addedAt: number; removedAt: number | null; deleteAt: number | null }
+export interface Me { email: string; admin: boolean }
+
+/** The server said no, or could not be reached at all ('unavailable'). */
+export class Refused extends Error {
+  readonly code: string;
+  readonly answer: Record<string, unknown>;
+  constructor(code: string, answer: Record<string, unknown> = {}) {
+    super(code);
+    this.code = code;
+    this.answer = answer;
+  }
+}
+export const codeOf = (err: unknown) => (err instanceof Refused ? err.code : 'unavailable');
+
+export async function ask<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  let answer: Response;
+  let content: unknown;
+  try {
+    answer = await fetch(path, {
+      method,
+      ...(body !== undefined && { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    content = await answer.json();
+  } catch {
+    throw new Refused('unavailable'); // no connection, no server, or something in between answered instead
+  }
+  if (answer.ok) return content as T;
+  const refusal = content as Record<string, unknown> | null;
+  throw new Refused(typeof refusal?.error === 'string' ? refusal.error : 'unavailable', refusal ?? {});
+}
+
+/** The part of a chart that a teacher edits, as the server expects it. Always in the same order, so that
+ *  two charts can be compared as text. */
+export const contentOf = ({ title, cols, rows, frontAtTop, students, seats, locked }: Plan): Plan => ({
+  title, cols, rows, frontAtTop, students: students.map(({ id, no, name }) => ({ id, no, name })), seats, locked,
+});
