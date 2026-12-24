@@ -4,12 +4,14 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+
+	"seats/handler"
+	"seats/model"
 )
 
 // teacherAddresses is every address that only teachers may use. TestTeacherAddressesAreAllListed keeps it complete.
@@ -33,7 +35,7 @@ func refusedEverywhere(t *testing.T, b *browser, path string, status int, code s
 
 func TestOnlyAllowedTeachersGetIn(t *testing.T) {
 	t.Parallel()
-	s := newSite(t)
+	s := newWorld(t)
 	teacher := s.teacher(lin)
 	path, _ := teacher.create(class(3, 2, 5, 1))
 
@@ -72,21 +74,28 @@ func TestOnlyAllowedTeachersGetIn(t *testing.T) {
 }
 
 func TestTeacherAddressesAreAllListed(t *testing.T) {
-	source := readSource(t, "routes.go")
-	for _, m := range regexp.MustCompile(`HandleFunc\("([^"]+)", s\.(?:teacher|adminOnly)\(`).FindAllStringSubmatch(source, -1) {
-		found := false
-		for _, address := range teacherAddresses {
-			found = found || address == m[1]
+	listed := map[string]bool{}
+	for _, address := range teacherAddresses {
+		listed[address] = true
+	}
+	for _, route := range (&handler.Handler{}).Routes().Routes() {
+		if route.Method == "HEAD" || !strings.HasPrefix(route.Path, "/api/") || strings.HasPrefix(route.Path, "/api/c/") {
+			continue
 		}
-		if !found {
-			t.Errorf("%s is missing from teacherAddresses, so the tests above do not cover it", m[1])
+		address := route.Method + " " + strings.Replace(route.Path, ":id", "{id}", 1)
+		if !listed[address] {
+			t.Errorf("%s is missing from teacherAddresses, so the tests above do not cover it", address)
 		}
+		delete(listed, address)
+	}
+	for address := range listed {
+		t.Errorf("%s is in teacherAddresses, but not on the site", address)
 	}
 }
 
 func TestSignInFromGoogle(t *testing.T) {
 	t.Parallel()
-	s := newSite(t)
+	s := newWorld(t)
 	b := s.teacher(strings.ToUpper(lin)) // capital letters make no difference
 	if me := b.ok("GET", "/api/me", nil); me["email"] != lin || me["admin"] != false {
 		t.Error(me)
@@ -109,7 +118,7 @@ func TestSignInFromGoogle(t *testing.T) {
 
 func TestTokens(t *testing.T) {
 	t.Parallel()
-	s := newSite(t)
+	s := newWorld(t)
 	b := s.teacher(lin)
 	token := b.cookies["seats"]
 	try := func(token string) string {
@@ -118,7 +127,7 @@ func TestTokens(t *testing.T) {
 		return c.send("GET", "/api/me", nil).errorCode()
 	}
 
-	s.later(12*hour - 1)
+	s.later(12*model.Hour - 1)
 	if code := try(token); code != "" {
 		t.Error("refused within 12 hours:", code)
 	}
@@ -134,12 +143,12 @@ func TestTokens(t *testing.T) {
 	if try(changed) == "" {
 		t.Error("accepted a changed token")
 	}
-	claims := jwt.RegisteredClaims{Issuer: issuer, Subject: admin, IssuedAt: jwt.NewNumericDate(time.Unix(start, 0)),
-		ExpiresAt: jwt.NewNumericDate(time.Unix(start+hour, 0))}
+	claims := jwt.RegisteredClaims{Issuer: "seats", Subject: admin, IssuedAt: jwt.NewNumericDate(time.Unix(start, 0)),
+		ExpiresAt: jwt.NewNumericDate(time.Unix(start+model.Hour, 0))}
 	unsigned, _ := jwt.NewWithClaims(jwt.SigningMethodNone, claims).SignedString(jwt.UnsafeAllowNoneSignatureType)
 	otherKey, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(strings.Repeat("x", 32)))
 	claims.ExpiresAt = nil
-	forever, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(s.key)
+	forever, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(s.Access.Key)
 	for name, false := range map[string]string{"unsigned": unsigned, "other key": otherKey, "no expiry": forever, "empty": ""} {
 		if try(false) == "" {
 			t.Error("accepted:", name)
@@ -161,7 +170,7 @@ func TestTokens(t *testing.T) {
 
 func TestOldCopyCannotOverwrite(t *testing.T) {
 	t.Parallel()
-	s := newSite(t)
+	s := newWorld(t)
 	home, school := s.teacher(lin), s.teacher(lin)
 	path, chart := home.create(class(3, 2, 5, 1))
 	saved := home.ok("PUT", path, edit(chart, map[string]any{"title": "home"}))["chart"].(map[string]any)
@@ -179,14 +188,14 @@ func TestOldCopyCannotOverwrite(t *testing.T) {
 	// Two saves at the same moment: one of them wins, the other is told.
 	done := make(chan int, 2)
 	for range 2 {
-		go func() { done <- home.site.copyOf(home).send("PUT", path, edit(saved, nil)).status }()
+		go func() { done <- home.world.copyOf(home).send("PUT", path, edit(saved, nil)).status }()
 	}
 	if a, b := <-done, <-done; a+b != http.StatusOK+http.StatusConflict {
 		t.Error("two saves at once:", a, b)
 	}
 }
 
-func (s *site) copyOf(b *browser) *browser {
+func (s *world) copyOf(b *browser) *browser {
 	c := s.browser()
 	for name, value := range b.cookies {
 		c.cookies[name] = value
@@ -196,7 +205,7 @@ func (s *site) copyOf(b *browser) *browser {
 
 func TestBadChartsAreRefused(t *testing.T) {
 	t.Parallel()
-	s := newSite(t)
+	s := newWorld(t)
 	b := s.teacher(lin)
 	path, chart := b.create(class(3, 2, 5, 1))
 	s1, long := "s1", strings.Repeat("字", 201)
@@ -221,7 +230,7 @@ func TestBadChartsAreRefused(t *testing.T) {
 
 func TestLockAllSeats(t *testing.T) {
 	t.Parallel()
-	b := newSite(t).teacher(lin)
+	b := newWorld(t).teacher(lin)
 	path, chart := b.create(class(3, 2, 5, 1))
 	moved := map[string]any{"seats": []any{nil, "s1", nil, nil, nil, nil}}
 	chart = b.ok("POST", path+"/lock", edit(chart, moved))["chart"].(map[string]any) // saves first (R32)
@@ -237,24 +246,24 @@ func TestLockAllSeats(t *testing.T) {
 
 func TestDeletedChartsWait30Days(t *testing.T) {
 	t.Parallel()
-	s := newSite(t)
+	s := newWorld(t)
 	path, chart := s.teacher(lin).create(class(3, 2, 5, 1))
 	b := s.teacher(lin)
 	b.ok("DELETE", path, nil)
 	b.refused("GET", path, nil, http.StatusNotFound, "not_found")
 	b.refused("PUT", path, edit(chart, map[string]any{"revision": 2}), http.StatusNotFound, "not_found")
 
-	s.later(keepDeleted - 1)
+	s.later(model.KeepDeleted - 1)
 	b = s.teacher(lin)
-	s.clean(context.Background(), s.now().Unix())
+	s.cleaning.Clean(context.Background(), s.Now().Unix())
 	b.ok("POST", path+"/restore", nil) // R50
 	b.ok("GET", path, nil)
 
 	b.ok("DELETE", path, nil)
-	s.later(keepDeleted)
+	s.later(model.KeepDeleted)
 	b = s.teacher(lin)
 	b.refused("POST", path+"/restore", nil, http.StatusNotFound, "not_found")
-	if err := s.clean(context.Background(), s.now().Unix()); err != nil {
+	if err := s.cleaning.Clean(context.Background(), s.Now().Unix()); err != nil {
 		t.Fatal(err)
 	}
 	if n := s.count("charts"); n != 0 {
@@ -262,7 +271,7 @@ func TestDeletedChartsWait30Days(t *testing.T) {
 	}
 }
 
-func (s *site) count(collection string) int {
+func (s *world) count(collection string) int {
 	docs, err := s.db.Collection(collection).Documents(context.Background()).GetAll()
 	if err != nil {
 		s.t.Fatal(err)
@@ -272,18 +281,18 @@ func (s *site) count(collection string) int {
 
 func TestRemovedTeachersWait30Days(t *testing.T) {
 	t.Parallel()
-	s := newSite(t)
+	s := newWorld(t)
 	path, _ := s.teacher(lin).create(class(3, 2, 5, 1))
 	s.teacher(chen).create(class(3, 2, 5, 1))
 	remove := map[string]any{"email": lin}
 	s.teacher(admin).ok("DELETE", "/api/teachers", remove)
-	s.later(keepDeleted - 1)
-	s.clean(context.Background(), s.now().Unix())
+	s.later(model.KeepDeleted - 1)
+	s.cleaning.Clean(context.Background(), s.Now().Unix())
 	s.teacher(lin).ok("GET", path, nil) // R52: added again, with the same charts
 
 	s.teacher(admin).ok("DELETE", "/api/teachers", remove)
-	s.later(keepDeleted)
-	if err := s.clean(context.Background(), s.now().Unix()); err != nil {
+	s.later(model.KeepDeleted)
+	if err := s.cleaning.Clean(context.Background(), s.Now().Unix()); err != nil {
 		t.Fatal(err)
 	}
 	s.teacher(lin).refused("GET", path, nil, http.StatusNotFound, "not_found")
@@ -294,7 +303,7 @@ func TestRemovedTeachersWait30Days(t *testing.T) {
 
 func TestAdminList(t *testing.T) {
 	t.Parallel()
-	s := newSite(t)
+	s := newWorld(t)
 	b := s.teacher(admin)
 	b.refused("DELETE", "/api/teachers", map[string]any{"email": admin}, http.StatusConflict, "is_admin") // R53
 	b.refused("DELETE", "/api/teachers", map[string]any{"email": lin}, http.StatusNotFound, "not_found")
@@ -310,7 +319,7 @@ func TestAdminList(t *testing.T) {
 
 func TestPagesAndHeaders(t *testing.T) {
 	t.Parallel()
-	s := newSite(t)
+	s := newWorld(t)
 	guest, teacher := s.browser(), s.teacher(lin)
 	page := func(b *browser, path string) (string, string) {
 		a := b.send("GET", path, nil)
@@ -336,7 +345,7 @@ func TestPagesAndHeaders(t *testing.T) {
 
 func TestChangesComeOnlyFromOwnPages(t *testing.T) {
 	t.Parallel()
-	s := newSite(t)
+	s := newWorld(t)
 	b := s.teacher(lin)
 	for _, from := range []string{"cross-site", "same-site"} {
 		r := httptest.NewRequest("POST", "/api/charts", strings.NewReader("{}"))
@@ -353,7 +362,7 @@ func TestChangesComeOnlyFromOwnPages(t *testing.T) {
 func TestSetupRefusesUnsafeSettings(t *testing.T) {
 	good := map[string]string{"ADMIN_EMAIL": admin, "DEV_SIGN_IN": "1", "FIRESTORE_EMULATOR_HOST": "127.0.0.1:1", "GOOGLE_CLOUD_PROJECT": "p"}
 	try := func(changes map[string]string) error {
-		_, err := setup(context.Background(), func(name string) string {
+		_, err := readSettings(func(name string) string {
 			if v, ok := changes[name]; ok {
 				return v
 			}

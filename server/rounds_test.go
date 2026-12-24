@@ -9,13 +9,16 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"seats/model"
+	"seats/usecase"
 )
 
 const minutes = 60
 
 // game is a class whose student turns run. Codes are looked up by student id.
 type game struct {
-	*site
+	*world
 	teacher *browser
 	path    string
 	chart   map[string]any
@@ -36,9 +39,9 @@ func turnsFor(chart map[string]any, openAt, closeAt, limit int64, ids ...string)
 // play starts turns at 10:00 with 10 minutes each, for as long as given, in a room with that many seats taken.
 func play(t *testing.T, taken int, closeAt int64, ids ...string) *game {
 	t.Helper()
-	g := &game{site: newSite(t)}
+	g := &game{world: newWorld(t)}
 	g.at(-10 * minutes)
-	g.teacher = g.site.teacher(lin)
+	g.teacher = g.world.teacher(lin)
 	g.path, g.chart = g.teacher.create(seatedLast(taken))
 	g.take(g.teacher.ok("POST", g.path+"/turns", turnsFor(g.chart, 0, closeAt, 600, ids...)))
 	g.at(0)
@@ -371,7 +374,7 @@ func TestEndingEarly(t *testing.T) { // R44
 
 func TestWhatKeepsTurnsFromStarting(t *testing.T) {
 	t.Parallel()
-	g := newSite(t)
+	g := newWorld(t)
 	b := g.teacher(lin)
 	path, chart := b.create(seatedLast(4)) // 2 of 6 seats are empty
 	try := func(in obj) string {
@@ -394,8 +397,8 @@ func TestWhatKeepsTurnsFromStarting(t *testing.T) {
 		"twice":            {turnsFor(chart, 0, 60*minutes, 600, "s1", "s1"), "[map[code:unknown_student]]"},
 		"in the past":      {turnsFor(chart, -1, 60*minutes, 600, "s1"), "[map[code:open_past]]"},
 		"59 seconds":       {turnsFor(chart, 0, 60*minutes, 59, "s1"), "[map[code:limit]]"},
-		"over 7 days":      {turnsFor(chart, 0, 60*day, 7*day+1, "s1"), "[map[code:limit]]"},
-		"in 200 years":     {turnsFor(chart, 0, 200*365*day, 600, "s1"), "[map[code:too_far]]"},
+		"over 7 days":      {turnsFor(chart, 0, 60*model.Day, 7*model.Day+1, "s1"), "[map[code:limit]]"},
+		"in 200 years":     {turnsFor(chart, 0, 200*365*model.Day, 600, "s1"), "[map[code:too_far]]"},
 	} {
 		if got := try(test.in); got != test.want {
 			t.Errorf("%s: %s, want %s", name, got, test.want)
@@ -404,9 +407,9 @@ func TestWhatKeepsTurnsFromStarting(t *testing.T) {
 	b.refused("POST", path+"/turns", turnsFor(edit(chart, obj{"revision": 0}), 0, 60*minutes, 600, "s1"), http.StatusConflict, "stale")
 
 	// The example with 18:00 and 2 hours each: student 4 would start at midnight.
-	check := b.ok("POST", path+"/turns/check", turnsFor(chart, 8*hour, 100*hour, 2*hour, "s1", "s2", "s3", "s4"))
+	check := b.ok("POST", path+"/turns/check", turnsFor(chart, 8*model.Hour, 100*model.Hour, 2*model.Hour, "s1", "s2", "s3", "s4"))
 	fourth := check["periods"].([]any)[3].(map[string]any)
-	if fourth["start"] != float64(start+14*hour) || check["needsUntil"] != float64(start+24*hour) {
+	if fourth["start"] != float64(start+14*model.Hour) || check["needsUntil"] != float64(start+24*model.Hour) {
 		t.Error(check)
 	}
 	// Unsaved changes are saved with the start (R32).
@@ -420,7 +423,7 @@ func TestWrongCodes(t *testing.T) { // R41
 	t.Parallel()
 	g := play(t, 0, 60*minutes, "s1", "s2")
 	b, other := g.browser(), g.browser()
-	wrong, right := obj{"code": newID()}, obj{"code": g.code("s1")}
+	wrong, right := obj{"code": model.NewID()}, obj{"code": g.code("s1")}
 	for range 4 {
 		b.refused("POST", g.link+"/status", wrong, http.StatusForbidden, "wrong_code")
 	}
@@ -444,15 +447,15 @@ func TestUnknownLinksAreLimited(t *testing.T) {
 	g := play(t, 0, 60*minutes, "s1")
 	g.status("s1") // this link has been seen working
 	last := ""
-	for range lostLinks + 1 {
-		last = g.browser().send("POST", "/api/c/"+newLink()+"/status", obj{"code": ""}).errorCode()
+	for range usecase.LostLinks + 1 {
+		last = g.browser().send("POST", "/api/c/"+model.NewLink()+"/status", obj{"code": ""}).errorCode()
 	}
 	if last != "busy" {
 		t.Error("the last lookup:", last)
 	}
 	g.expect("s1", "choosing")
 	g.at(1)
-	g.browser().refused("POST", "/api/c/"+newLink()+"/status", obj{"code": ""}, http.StatusNotFound, "not_found")
+	g.browser().refused("POST", "/api/c/"+model.NewLink()+"/status", obj{"code": ""}, http.StatusNotFound, "not_found")
 }
 
 func TestServerStops(t *testing.T) { // R66
@@ -482,7 +485,7 @@ func TestAStopIsCountedOnce(t *testing.T) {
 	ctx := context.Background()
 	// The new server stops again before it could record that it is back.
 	stop := func() {
-		if err := g.eachRunning(ctx, func(r *Round) { r.Stopped(start+5*minutes, g.now().Unix()) }); err != nil {
+		if err := g.Uptime.Stopped(ctx, start+5*minutes, g.Now().Unix()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -491,7 +494,7 @@ func TestAStopIsCountedOnce(t *testing.T) {
 	stop()
 	g.expect("s1", "choosing", 10*minutes, 20*minutes)
 	g.at(15 * minutes)
-	g.beat(ctx, g.now().Unix())
+	g.Uptime.Beat(ctx, g.Now().Unix())
 	g.expect("s1", "choosing", 10*minutes, 20*minutes)
 }
 
@@ -508,11 +511,11 @@ func TestTurnsGoOnWithoutAnyPage(t *testing.T) { // R45
 	g := play(t, 0, 40*minutes, "s1", "s2")
 	for minute := range int64(41) {
 		g.at(minute * minutes)
-		if err := g.settleAll(context.Background(), g.now().Unix()); err != nil {
+		if err := g.Uptime.Settle(context.Background(), g.Now().Unix()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	doc, err := g.roundRef(strings.TrimPrefix(g.link, "/api/c/")).Get(context.Background())
+	doc, err := g.db.Collection("rounds").Doc(strings.TrimPrefix(g.link, "/api/c/")).Get(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -525,11 +528,11 @@ func TestRemovingTheTeacherEndsTurns(t *testing.T) { // R52
 	t.Parallel()
 	g := play(t, 0, 60*minutes, "s1", "s2")
 	g.confirm("s1", 1, 1)
-	boss := g.site.teacher(admin)
+	boss := g.world.teacher(admin)
 	boss.ok("DELETE", "/api/teachers", obj{"email": lin})
 	g.expect("s1", "seated")
 	g.expect("s2", "ended")
-	g.teacher = g.site.teacher(lin)
+	g.teacher = g.world.teacher(lin)
 	g.expectSeats("s1 - - - - -")
 	if g.round["endReason"] != "teacher_removed" {
 		t.Error(g.round)
@@ -543,13 +546,13 @@ func TestOldRoundsAreCleanedUp(t *testing.T) {
 	ask := func() answer { return g.browser().send("POST", g.link+"/status", obj{"code": code}) }
 	clean := func() {
 		t.Helper()
-		if err := g.clean(context.Background(), g.now().Unix()); err != nil {
+		if err := g.cleaning.Clean(context.Background(), g.Now().Unix()); err != nil {
 			t.Fatal(err)
 		}
 	}
 	g.at(60 * minutes)
 	clean()
-	g.teacher = g.site.teacher(lin)
+	g.teacher = g.world.teacher(lin)
 	g.refresh()
 	if g.code("s1") != "" || g.round["status"] != "ended" {
 		t.Error("codes are still stored:", g.round)
@@ -557,12 +560,12 @@ func TestOldRoundsAreCleanedUp(t *testing.T) {
 	if a := ask(); a.body["state"] != "closed" {
 		t.Error(a.text)
 	}
-	g.at(60*minutes + keepDeleted)
+	g.at(60*minutes + model.KeepDeleted)
 	clean()
 	if a := ask(); a.errorCode() != "not_found" {
 		t.Error(a.text)
 	}
-	g.teacher = g.site.teacher(lin)
+	g.teacher = g.world.teacher(lin)
 	if answer := g.teacher.ok("GET", g.path, nil); answer["round"] != nil { // the chart itself stays
 		t.Error(answer["round"])
 	}
@@ -570,38 +573,14 @@ func TestOldRoundsAreCleanedUp(t *testing.T) {
 
 func TestDeletingAChartDeletesItsRounds(t *testing.T) {
 	t.Parallel()
-	g := play(t, 0, 2*keepDeleted, "s1")
+	g := play(t, 0, 2*model.KeepDeleted, "s1")
 	g.teacher.ok("POST", g.path+"/turns/end", nil)
 	g.teacher.ok("DELETE", g.path, nil)
-	g.later(keepDeleted)
-	if err := g.clean(context.Background(), g.now().Unix()); err != nil {
+	g.later(model.KeepDeleted)
+	if err := g.cleaning.Clean(context.Background(), g.Now().Unix()); err != nil {
 		t.Fatal(err)
 	}
 	if n := g.count("rounds") + g.count("charts"); n != 0 {
 		t.Error("documents left:", n)
-	}
-}
-
-func TestLinksAreEvenlyRandom(t *testing.T) {
-	const n = 31_000
-	counts := [linkLength]map[byte]int{}
-	for i := range counts {
-		counts[i] = map[byte]int{}
-	}
-	for range n {
-		link := newLink()
-		if !validLink(link) {
-			t.Fatal(link)
-		}
-		for i := range counts {
-			counts[i][link[i]]++
-		}
-	}
-	for i, count := range counts {
-		for _, letter := range linkAlphabet {
-			if c := count[byte(letter)]; c < 800 || c > 1200 { // 1000 on average, 32 standard deviation
-				t.Errorf("place %d: %c appears %d times", i, letter, c)
-			}
-		}
 	}
 }

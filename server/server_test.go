@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
+
+	"seats/usecase"
 )
 
 const (
@@ -25,22 +27,33 @@ const (
 	start = int64(1799632800) // 2027-01-11 10:00 in Taiwan
 )
 
-// site is a server on an empty database of its own, with a clock the test moves by hand.
-type site struct {
-	*Server
+// world is a server on an empty database of its own, with a clock the test moves by hand.
+type world struct {
+	*site
+	db      *firestore.Client
 	t       *testing.T
 	seconds atomic.Int64
 	handler http.Handler
 }
 
-var sites atomic.Int64
+var worlds atomic.Int64
 
-func newSite(t *testing.T) *site {
+// google accepts "google:" and an address in place of a real token.
+type google struct{}
+
+func (google) Email(_ context.Context, token string) (string, error) {
+	if email, ok := strings.CutPrefix(token, "google:"); ok {
+		return email, nil
+	}
+	return "", errors.New("not signed by Google")
+}
+
+func newWorld(t *testing.T) *world {
 	t.Helper()
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
 		t.Fatal("these tests need the local test database: npm run test:server")
 	}
-	project := fmt.Sprintf("test-%d-%d", os.Getpid(), sites.Add(1))
+	project := fmt.Sprintf("test-%d-%d", os.Getpid(), worlds.Add(1))
 	db, err := firestore.NewClient(context.Background(), project)
 	if err != nil {
 		t.Fatal(err)
@@ -51,47 +64,43 @@ func newSite(t *testing.T) *site {
 		os.MkdirAll(filepath.Join(web, filepath.Dir(name)), 0o755)
 		os.WriteFile(filepath.Join(web, name), []byte(name), 0o644)
 	}
-	s := &site{t: t}
+	s := &world{t: t, db: db}
 	s.seconds.Store(start)
-	s.Server = newServer(db, func() time.Time { return time.Unix(s.seconds.Load(), 0) })
-	s.admin, s.key, s.webDir, s.clientID = admin, []byte(strings.Repeat("k", 32)), web, "client"
-	s.verifyGoogle = func(_ context.Context, token string) (string, error) {
-		if email, ok := strings.CutPrefix(token, "google:"); ok {
-			return email, nil
-		}
-		return "", errors.New("not signed by Google")
-	}
-	s.handler = s.routes()
+	s.site = newSite(&settings{
+		admin: admin, key: []byte(strings.Repeat("k", 32)), webDir: web, clientID: "client",
+		now: func() time.Time { return time.Unix(s.seconds.Load(), 0) },
+	}, db, google{})
+	s.handler = s.Routes()
 	return s
 }
 
 // at sets the clock to so many seconds after start.
-func (s *site) at(seconds int64) { s.move(start + seconds) }
-func (s *site) later(by int64)   { s.move(s.seconds.Load() + by) }
+func (s *world) at(seconds int64) { s.move(start + seconds) }
+func (s *world) later(by int64)   { s.move(s.seconds.Load() + by) }
 
 // move changes only the clock. The server counts as having worked all along; see stopped for the opposite.
-func (s *site) move(to int64) {
-	if err := s.record(context.Background(), to); err != nil {
+func (s *world) move(to int64) {
+	if err := s.Uptime.Record(context.Background(), to); err != nil {
 		s.t.Fatal(err)
 	}
 	s.seconds.Store(to)
 }
 
 // stopped is a server that last worked at one moment and starts again at another. Its memory is empty.
-func (s *site) stopped(from, to int64) {
+func (s *world) stopped(from, to int64) {
 	s.at(from)
-	s.heart.last.Store(0)
-	s.guard = guard{visitors: map[string]*visitor{}, links: map[string]bool{}}
+	uptime := &usecase.Uptime{Repo: s.Uptime.Repo}
+	s.Uptime, s.Students = uptime, usecase.NewStudents(uptime.Repo, uptime)
 	s.seconds.Store(start + to)
 }
 
 // browser keeps cookies, as a real one does.
 type browser struct {
-	*site
+	*world
 	cookies map[string]string
 }
 
-func (s *site) browser() *browser { return &browser{s, map[string]string{}} }
+func (s *world) browser() *browser { return &browser{s, map[string]string{}} }
 
 type answer struct {
 	status int
@@ -168,10 +177,10 @@ func (b *browser) google(token string) answer {
 }
 
 // teacher signs in someone, after adding them to the allowed list if needed.
-func (s *site) teacher(email string) *browser {
+func (s *world) teacher(email string) *browser {
 	s.t.Helper()
-	if email != s.admin {
-		s.teacher(s.admin).ok("POST", "/api/teachers", map[string]any{"email": email})
+	if email != admin {
+		s.teacher(admin).ok("POST", "/api/teachers", map[string]any{"email": email})
 	}
 	b := s.browser()
 	if a := b.google("google:" + email); a.header.Get("Location") != "/" {
@@ -215,18 +224,9 @@ func edit(chart map[string]any, changes map[string]any) map[string]any {
 	return out
 }
 
-func readSource(t *testing.T, name string) string {
-	t.Helper()
-	text, err := os.ReadFile(name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(text)
-}
-
 func TestVisitorsWithoutHTTPS(t *testing.T) {
-	s := newSite(t)
-	s.origin, s.secure = "https://seats.example", true
+	s := newWorld(t)
+	s.Origin, s.Secure = "https://seats.example", true
 	for scheme, want := range map[string]int{"http": http.StatusPermanentRedirect, "https": http.StatusOK} {
 		r := httptest.NewRequest("GET", "/c/k7m2q9x4w8np?a=1", nil)
 		r.Header.Set("Cf-Visitor", `{"scheme":"`+scheme+`"}`)

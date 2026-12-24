@@ -4,7 +4,7 @@ Why the site is built the way it is. Each record covers one decision, the choice
 
 | Record | Decision | Status | Date |
 |---|---|---|---|
-| [0001](0001-go-server-and-react-website.md) | Go server and React website | Accepted | 2026-12-24 |
+| [0001](0001-go-server-and-react-website.md) | Go server and React website | Accepted; `net/http` part superseded by 0020 | 2026-12-24 |
 | [0002](0002-firestore-with-whole-documents.md) | Firestore, with whole charts and rounds as documents | Accepted | 2026-12-24 |
 | [0003](0003-one-free-tier-machine.md) | One free-tier machine in Oregon | Accepted | 2026-12-24 |
 | [0004](0004-cloudflare-tunnel.md) | Own domain through a Cloudflare Tunnel | Accepted | 2026-12-24 |
@@ -23,6 +23,7 @@ Why the site is built the way it is. Each record covers one decision, the choice
 | [0017](0017-website-served-from-the-machine.md) | The website is served from the same machine | Accepted | 2026-12-24 |
 | [0018](0018-cloudflare-in-terraform.md) | Cloudflare described in Terraform, without its secrets | Accepted; domain-wide part superseded by 0019 | 2026-12-24 |
 | [0019](0019-domain-settings-in-terraform.md) | Terraform may change three settings of the whole domain | Accepted | 2026-12-24 |
+| [0020](0020-gin-and-layered-packages.md) | Gin, and the server divided into layers | Accepted | 2026-12-24 |
 
 **Decided by** in each record says who made the choice: the user in chat, the plan where Spec v8 leaves the choice to it (its `[Delegated]` line), or Claude for choices made while building.
 

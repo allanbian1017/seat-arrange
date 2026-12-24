@@ -33,7 +33,7 @@ Edit the files in `src`, never the ones in `dist`, which each build replaces.
 - `src/i18n.ts`: all wording, in both languages
 - `src/core.ts`: list parsing and seating rules
 - `src/sheet.ts`: the printed page and PDF
-- `server/`: the Go server. `server/turns/` holds the rules of student turns
+- `server/`: the Go server, [divided into layers](docs/server-packages.md). `server/turns/` holds the rules of student turns
 - `src/teacher/`, `src/student/`, `src/signin/`, `src/language.tsx`, `src/index.html`, `src/style.css`: the page itself
 - `vite.config.ts`: how `dist` is built
 - `tests/`: the tests, described below

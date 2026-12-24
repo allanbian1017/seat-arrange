@@ -1,17 +1,16 @@
-package main
+// Package model holds what every other package talks about: charts, rounds and teachers, and the checks that
+// need nothing but the data itself. It knows no web and no database.
+//
+// These are also the documents in Firestore, which enforces none of this. See docs/student-seat-choice-plan.md,
+// "Database schema". Every time is a UNIX timestamp in whole seconds. A nil pointer is stored as null.
+package model
 
 import (
-	"net/mail"
-	"strings"
+	"slices"
 	"unicode/utf8"
-
-	"github.com/lithammer/shortuuid/v4"
 
 	"seats/turns"
 )
-
-// The documents in Firestore, which enforces none of this. See docs/student-seat-choice-plan.md, "Database schema".
-// Every time is a UNIX timestamp in whole seconds. A nil pointer is stored as null.
 
 const (
 	maxSide     = 12
@@ -19,15 +18,16 @@ const (
 	maxTitle    = 80
 	maxText     = 200 // for a name or a student number
 
-	minute = 60
-	hour   = 60 * minute
-	day    = 24 * hour
+	Minute = 60
+	Hour   = 60 * Minute
+	Day    = 24 * Hour
 
-	keepDeleted = 30 * day
+	KeepDeleted = 30 * Day
 )
 
-// Teacher is one entry in the allowed list. The document name is the email address in lower case.
+// Teacher is one entry in the allowed list.
 type Teacher struct {
+	Email     string `firestore:"-"`       // the document name, in lower case
 	AddedAt   int64  `firestore:"addedAt"` // set again when a removed teacher is added back
 	RemovedAt *int64 `firestore:"removedAt"`
 	DeleteAt  *int64 `firestore:"deleteAt"`
@@ -53,6 +53,7 @@ type Content struct {
 }
 
 type Chart struct {
+	ID string `firestore:"-"` // the document name
 	Content
 	Owner     string  `firestore:"owner"`
 	AllLocked bool    `firestore:"allLocked"`
@@ -63,8 +64,9 @@ type Chart struct {
 	DeleteAt  *int64  `firestore:"deleteAt"`
 }
 
-// Round is one round of student turns. The document name is the last part of its class link.
+// Round is one round of student turns.
 type Round struct {
+	Link string `firestore:"-"` // the document name, and the last part of the class link
 	turns.Round
 	ChartID       string `firestore:"chartId"`
 	Owner         string `firestore:"owner"`
@@ -72,13 +74,13 @@ type Round struct {
 	DeleteAt      int64  `firestore:"deleteAt"`      // until then, an old link says that choosing is closed
 }
 
-// closeAt sets the closing time and everything that follows from it.
-func (r *Round) closeAt(at int64) {
-	r.CloseAt, r.CodesDeleteAt, r.DeleteAt = at, pointer(at), at+keepDeleted
+// SetClosing sets the closing time and everything that follows from it.
+func (r *Round) SetClosing(at int64) {
+	r.CloseAt, r.CodesDeleteAt, r.DeleteAt = at, new(at), at+KeepDeleted
 }
 
-// problem says what is wrong with a chart sent by a page, or nothing if it can be stored.
-func (c *Content) problem() string {
+// Problem says what is wrong with a chart sent by a page, or nothing if it can be stored.
+func (c *Content) Problem() string {
 	if utf8.RuneCountInString(c.Title) > maxTitle {
 		return "title"
 	}
@@ -121,8 +123,8 @@ func (c *Content) problem() string {
 	return ""
 }
 
-// sameSeating reports whether two charts differ only in their name and view.
-func (c *Content) sameSeating(other *Content) bool {
+// SameSeating reports whether two charts differ only in their name and view.
+func (c *Content) SameSeating(other *Content) bool {
 	if c.Cols != other.Cols || c.Rows != other.Rows ||
 		len(c.Students) != len(other.Students) || len(c.Seats) != len(other.Seats) || len(c.Locked) != len(other.Locked) {
 		return false
@@ -149,8 +151,8 @@ func (c *Content) sameSeating(other *Content) bool {
 	return true
 }
 
-// normalize turns missing lists into empty ones, so pages never have to deal with null.
-func (c *Content) normalize() {
+// Normalize turns missing lists into empty ones, so pages never have to deal with null.
+func (c *Content) Normalize() {
 	if c.Students == nil {
 		c.Students = []Student{}
 	}
@@ -162,47 +164,19 @@ func (c *Content) normalize() {
 	}
 }
 
-// emailKey returns the address as the allowed list stores it, or "" if it is not a usable address.
-func emailKey(address string) string {
-	address = strings.ToLower(strings.TrimSpace(address))
-	parsed, err := mail.ParseAddress(address)
-	if err != nil || parsed.Address != address || strings.Contains(address, "/") || len(address) > 254 {
-		return ""
+// Unseat frees a student's seat, and with it the lock.
+func (c *Content) Unseat(id string) {
+	for i, other := range c.Seats {
+		if other != nil && *other == id {
+			c.Seats[i] = nil
+		}
 	}
-	return address
+	c.Locked = slices.DeleteFunc(c.Locked, func(other string) bool { return other == id })
 }
 
-func newID() string { return shortuuid.New() }
-
-// validID reports whether a chart name from an address could be one of ours, before asking the database.
-func validID(id string) bool {
-	if len(id) != 22 {
-		return false
-	}
-	return strings.Trim(id, shortuuid.DefaultAlphabet) == ""
-}
-
-// Small letters and digits, without those that look alike. Students may have to type a link from a slip.
-const linkAlphabet = "23456789abcdefghjkmnpqrstuvwxyz"
-
-const linkLength = 12
-
-// newLink uses the last characters, because the first ones of a shortuuid are not evenly random.
-func newLink() string {
-	id := shortuuid.NewWithAlphabet(linkAlphabet)
-	return id[len(id)-linkLength:]
-}
-
-func validLink(link string) bool {
-	return len(link) == linkLength && strings.Trim(link, linkAlphabet) == ""
-}
-
-func value[T any](p *T) T {
+func value(p *string) string {
 	if p == nil {
-		var none T
-		return none
+		return ""
 	}
 	return *p
 }
-
-func pointer[T any](v T) *T { return &v }

@@ -24,7 +24,7 @@ Use the `$architecture-decision-records` skill to record **all** architectural, 
 - `src/api.ts` — Every request to the server, and the types it answers with.
 - `src/index.html`, `src/signin.html`, `src/student.html`, `src/style.css` — The page itself and its look.
 - `vite.config.ts` — Builds `src/` into `dist/` (or `.test-site/` for the browser tests). Never edit generated output in either.
-- `server/` — The Go server: sign-in, charts in Firestore, and student turns. `schema.go` defines what is stored. `turns/` holds the rules of turns, with no clock or database.
+- `server/` — The Go server, in layers: `handler/` (HTTP, with Gin) → `usecase/` (business logic) ← `repo/` (Firestore) and `service/` (other companies' services). `model/` defines what is stored. `turns/` holds the rules of turns, with no clock or database. `main.go` connects them. Read `docs/server-packages.md` before adding server code; `packages_test.go` checks the imports.
 - `scripts/firestore.ts` — Starts the local test database, then runs a command with it. `scripts/dev.ts` (`npm run dev`) runs the whole site.
 - `scripts/coverage.ts` — How much of `src/` and `server/` all tests together run. In a browser test, open extra browsers with `someoneElse()`, or what they run is not counted.
 - `deploy/` — Scripts for Google Cloud: `terraform/` describes everything there, `setup.sh` applies it and prepares the machine, `deploy.sh` for each version, `release.sh` on the machine itself. Never run them without being asked; they change the real site. The guide is `docs/google-cloud.md`.
@@ -33,7 +33,7 @@ Use the `$architecture-decision-records` skill to record **all** architectural, 
 
 ## Coding Conventions
 
-- Server: Go 1.27 (older versions fetch it by themselves), `net/http` with no framework. Handlers use the request's `now`, never the clock. Never log a class link, a code or a name.
+- Server: Go 1.27 (older versions fetch it by themselves), with Gin. Handlers decide nothing, and use cases know neither HTTP nor Firestore. Use the request's `now`, never the clock. Read JSON with `read`, not Gin's binding. Never log a class link, a code or a name, so leave Gin's logger out.
 - Runtime/toolchain: Node 24+, TypeScript (`strict`, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `allowImportingTsExtensions` — include `.ts` extensions on relative imports).
 - Keep all UI wording in `src/i18n.ts` in both Traditional Chinese and English.
 - Consult `docs/` specs before changing user-facing behavior.
