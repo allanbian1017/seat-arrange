@@ -45,7 +45,7 @@ test('signing in with Google sends its token to the server once', async ({ site,
   await expect(page.getByRole('alert')).toContainText('登入沒有成功');
 });
 
-test('several charts: make, name, delete and restore', async ({ page, teacher }) => {
+test('several charts: make, name, delete and restore', async ({ page, teacher, site }) => {
   await signIn(page.context(), teacher);
   await page.goto('/');
   for (const name of ['三年甲班', '三年乙班']) { // R19
@@ -53,6 +53,7 @@ test('several charts: make, name, delete and restore', async ({ page, teacher })
     await page.locator('#title').fill(name);
     await save(page);
     await page.locator('#my-charts').click();
+    await site.later(1); // the list is ordered by the second
   }
   await expect(page.locator('#charts a')).toHaveText(['三年乙班', '三年甲班']);
   await page.getByRole('button', { name: '刪除「三年甲班」' }).click();
@@ -209,7 +210,7 @@ test('moving a locked student, or shrinking the room under one, asks first', asy
   await expect(page.locator('#cols')).toHaveValue('7');
   await (await seatAt(page, 5, 6)).dragTo(await seatAt(page, 0, 0));
   await page.locator('#ask-yes').click();
-  expect((await room(page))[0]![0]).toBe('7');
+  await expect.poll(async () => (await room(page))[0]![0]).toBe('7');
   await expect(page.locator('.seat .lock')).toHaveCount(1); // the lock goes along
 });
 

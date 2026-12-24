@@ -25,6 +25,7 @@ export class Site {
   private program: ChildProcess | undefined;
   private readonly project: string;
   private port = 0;
+  private ahead = 0;
   constructor(project: string) { this.project = project; }
 
   async start() {
@@ -43,6 +44,7 @@ export class Site {
       },
     });
     await answers(`${api}/healthz`, this.program, 'The server');
+    if (this.ahead) await this.post('/dev/clock', { seconds: this.ahead }); // time does not go back after a restart
   }
   /** Stops only the server, as when the machine is down. */
   async stop() {
@@ -63,7 +65,10 @@ export class Site {
     return { cookie: answer.headers.getSetCookie()[0]?.split(';')[0] ?? '', body: await answer.json() as Record<string, unknown> };
   }
   /** Moves the server's clock forward, and tells what time it is then. */
-  async later(seconds: number) { return Number((await this.post('/dev/clock', { seconds })).body.now); }
+  async later(seconds: number) {
+    this.ahead += seconds;
+    return Number((await this.post('/dev/clock', { seconds })).body.now);
+  }
   async allow(email: string) {
     const { cookie } = await this.post('/dev/sign-in', { email: ADMIN });
     await this.post('/teachers', { email }, cookie);
