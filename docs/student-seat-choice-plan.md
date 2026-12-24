@@ -34,7 +34,7 @@ Student browser (React) ──┘                                              (
 
 | Part | Choice | Why | Record |
 |---|---|---|---|
-| Server | Go 1.27, in `server/`. Addresses use Go's own `net/http`, with no web framework | One small program that starts quickly. Four packages are needed: two from Google for Firestore and sign-in checks, `golang-jwt` and `shortuuid` | [0001](adr/0001-go-server-and-react-website.md) |
+| Server | Go 1.27, in `server/`. Addresses are handled by Gin, and the code is [divided into layers](server-packages.md) | One small program that starts quickly. Five packages are needed: Gin, two from Google for Firestore and sign-in checks, `golang-jwt` and `shortuuid` | [0001](adr/0001-go-server-and-react-website.md), [0020](adr/0020-gin-and-layered-packages.md) |
 | Website | React 19 with TypeScript, built with Vite, in `src/` | The class list, seating, wording and PDF code (`core.ts`, `i18n.ts`, `sheet.ts`) stays. Only the screen code in `app.ts` is rewritten | [0001](adr/0001-go-server-and-react-website.md) |
 | Machine | Compute Engine `e2-micro` with Debian. The server restarts by itself after a crash or reboot | Always on and in the free tier. It holds no data, so a broken machine can be replaced without losing charts | [0003](adr/0003-one-free-tier-machine.md) |
 | Way in | Cloudflare Tunnel, free on every Cloudflare plan | The machine calls out to Cloudflare, so it has no open web port to attack. Cloudflare provides `https`. It can see the traffic it passes on | [0004](adr/0004-cloudflare-tunnel.md) |
@@ -235,7 +235,7 @@ A chart with 40 students takes about 3 KB, so the free 1 GB holds far more chart
 
 ## Database schema
 
-The exact fields. Firestore does not enforce them, so the Go types in `server/schema.go` define them and the server checks every write. `?` marks a field that may be empty. A *time* is a UNIX timestamp, stored as a whole number of seconds.
+The exact fields. Firestore does not enforce them, so the Go types in `server/model/` define them and the server checks every write. `?` marks a field that may be empty. A *time* is a UNIX timestamp, stored as a whole number of seconds.
 
 ```
 teachers ──< charts ──< rounds          one teacher has many charts;
@@ -371,7 +371,7 @@ Nothing changes for teachers, except that this is where the folder version ends 
 
 ### 2. Go server, sign-in and database
 
-- `server/`: `main.go`, `routes.go`, `schema.go`, `auth.go`, `charts.go`, `teachers.go`, `clean.go` (30-day deletion). The server also hands out the built website.
+- `server/`: `main.go` and the packages `handler`, `usecase`, `repo`, `service` and `model`; see [the guide](server-packages.md). It includes the 30-day deletion. The server also hands out the built website.
 - Sign-in checks the token, Google's `g_csrf_token`, that the email address is verified, and the allowed list. The admin comes from the `ADMIN_EMAIL` setting and cannot be removed.
 - Every change from a page must come from the site's own address. Pages get a strict content security policy, and only the sign-in page may contact Google.
 - For development and tests, `DEV_SIGN_IN=1` allows sign-in without Google. The server refuses to start with it unless it uses the local test database.
@@ -401,12 +401,12 @@ Nothing changes for teachers, except that this is where the folder version ends 
 ### 4. Turns on the server
 
 - `server/turns/` (new): the rules from "Turns need no timer", with no clock or database access. Its tests hold every timing example in the spec, plus the random-round check.
-- `server/rounds.go` (new): check, start, status, confirm, cancel, closing time and end, each as one transaction.
+- `server/usecase/rounds.go` and `students.go` (new): check, start, status, confirm, cancel, closing time and end, each as one transaction.
 - Starting saves the chart, creates the round and locks everyone who is seated (R10, R32). It is refused if all seats are locked, there are too few empty seats, time is too short, the opening time has passed, or a selected student still has a seat.
 - While turns run, saving and deleting that chart are refused. Locking all seats ends the turns (R42), and so does removing the teacher (R52).
 - After five wrong codes in a row, that browser waits 30 seconds. Browsers are told apart by a random cookie, never by network address, because a whole school often shares one (R41). Failed lookups of links are limited to 20 a second. Links already seen working are not affected.
 - After a round ends, students with a seat can still see it until the closing time (R40).
-- `server/heartbeat.go` (new): the server records every 20 seconds that it works. After a gap of more than 1 minute, from a stopped server or an unreachable database, it moves the periods of every running round back before it answers anyone. Doing this twice for the same stop must change nothing.
+- `server/usecase/uptime.go` (new): the server records every 20 seconds that it works. After a gap of more than 1 minute, from a stopped server or an unreachable database, it moves the periods of every running round back before it answers anyone. Doing this twice for the same stop must change nothing.
 
 **Done when** tests cover each decisive edge example that involves the server, plus: a student code refused by every teacher address, two confirmations at the same moment, a confirmation while the teacher cancels, a cancelled code used again, a request that adds its own time, and a stop of 20 minutes.
 

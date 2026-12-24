@@ -1,12 +1,12 @@
 /* How much of the code the tests run. Run: npm run test:coverage
- * It runs all the tests while recording, then writes a table to coverage/summary.md, and the code with colours to
- * coverage/index.html. Each part can run by itself, as CI does:
- *   node scripts/coverage.ts unit|browser|report */
+ * It runs all the tests while recording, then writes tables to coverage/summary.md, and the website's code with
+ * colours to coverage/index.html. Each part can run by itself, as CI does:
+ *   node scripts/coverage.ts unit|server|browser|report
+ * Packages are loaded only where they are used, because CI installs none for the server. */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MCR } from 'monocart-coverage-reports';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const folder = `${root}coverage/`;
@@ -36,18 +36,23 @@ function unit() {
   ]);
 }
 
+function server() {
+  run('node', ['scripts/firestore.ts', 'go', '-C', 'server', 'test', '-cover', '-coverpkg=./...', './...', '-args', `-test.gocoverdir=${fresh('server')}`]);
+}
+
 async function browser() {
   const outputDir = fresh('browser');
   run('npx', ['playwright', 'test'], { COVERAGE: outputDir });
   // Each test left a file of its own. Together they are much smaller.
+  const { MCR } = await import('monocart-coverage-reports');
   await MCR({ outputDir, logging: 'error', reports: [['raw', { merge: true }]] }).generate();
 }
 
 /** The website's files. Those no test loads are in it too, with nothing covered. */
 async function website(): Promise<FileCoverage[]> {
-  const { transformWithOxc } = await import('vite');
+  const [{ MCR }, { transformWithOxc }] = await Promise.all([import('monocart-coverage-reports'), import('vite')]);
   const results = await MCR({
-    name: 'Seating chart',
+    name: 'Seating chart: the website',
     inputDir: [`${folder}unit/raw`, `${folder}browser/raw`],
     outputDir: folder,
     clean: false, // what was recorded is in there
@@ -64,21 +69,48 @@ async function website(): Promise<FileCoverage[]> {
       },
     },
   }).generate();
-  if (!results?.files.length) throw new Error('No coverage was recorded');
+  if (!results?.files.length) throw new Error('No coverage of the website was recorded');
   return results.files.map(({ sourcePath, summary: { lines, branches, functions } }) =>
     ({ path: sourcePath, counts: [lines, branches, functions].map(({ covered, total }) => [covered, total] as const) }));
+}
+
+/** Go's own format: `seats/auth.go:12.3,14.5 2 1` is a block of 2 statements that ran once. */
+export function goFiles(profile: string): FileCoverage[] {
+  // A block is listed once for every program that recorded it.
+  const blocks = new Map<string, { path: string; statements: number; ran: boolean }>();
+  for (const line of profile.split('\n')) {
+    const [, block, file, statements, times] = /^([^/]+\/(.+):\S+) (\d+) (\d+)$/.exec(line) ?? [];
+    if (!block) continue;
+    const ran = times !== '0' || blocks.get(block)?.ran === true;
+    blocks.set(block, { path: `server/${file}`, statements: Number(statements), ran });
+  }
+  const files = new Map<string, Count>();
+  for (const { path, statements, ran } of blocks.values()) {
+    const [covered, total] = files.get(path) ?? [0, 0];
+    files.set(path, [covered + (ran ? statements : 0), total + statements]);
+  }
+  return [...files].map(([path, count]) => ({ path, counts: [count] }));
+}
+
+function goServer() {
+  const profile = `${folder}server.txt`;
+  run('go', ['-C', 'server', 'tool', 'covdata', 'textfmt', `-i=${folder}server`, `-o=${profile}`]);
+  const files = goFiles(readFileSync(profile, 'utf8'));
+  if (!files.length) throw new Error('No coverage of the server was recorded');
+  return files;
 }
 
 /** Rounded down, so 100% means all of it. */
 const percent = ([covered, total]: Count) => (total ? `${(Math.floor((covered / total) * 1000) / 10).toFixed(1)}%` : '–');
 
-export function table(columns: string[], files: FileCoverage[]) {
+export function table(title: string, columns: string[], files: FileCoverage[]) {
   const total = columns.map((_, i) => files.reduce<Count>(([covered, all], { counts }) => {
     const [more = 0, of = 0] = counts[i] ?? [];
     return [covered + more, all + of];
   }, [0, 0]));
   const row = (name: string, counts: readonly Count[]) => `| ${[name, ...counts.map(percent)].join(' | ')} |`;
   return [
+    `### ${title}`, '',
     `| ${['File', ...columns].join(' | ')} |`,
     `| --- |${' ---: |'.repeat(columns.length)}`,
     row('**Total**', total),
@@ -90,15 +122,16 @@ export function table(columns: string[], files: FileCoverage[]) {
 async function report() {
   const summary = [
     '## Test coverage', '',
-    'What the unit and browser tests run, taken together. A file that no test loads is listed at 0%.', '',
-    table(['Lines', 'Branches', 'Functions'], await website()),
+    'What the unit, server and browser tests run, taken together. A file that no test loads is listed at 0%.', '',
+    table('Website', ['Lines', 'Branches', 'Functions'], await website()),
+    table('Server', ['Statements'], goServer()),
   ].join('\n');
   writeFileSync(`${folder}summary.md`, summary);
-  console.log(`\n${summary}\nLine by line: ${folder}index.html`);
+  console.log(`\n${summary}\nThe website's code, line by line: ${folder}index.html`);
 }
 
 if (import.meta.main) {
-  const parts: Record<string, () => void | Promise<void>> = { unit, browser, report };
+  const parts: Record<string, () => void | Promise<void>> = { unit, server, browser, report };
   const chosen = process.argv.slice(2);
   for (const name of chosen.length ? chosen : Object.keys(parts)) {
     const part = parts[name];
