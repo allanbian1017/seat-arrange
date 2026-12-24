@@ -1,0 +1,43 @@
+/* The student page: phones first, and it uses the space on larger screens. */
+main.student { max-width: 900px; padding: 20px 12px 24px; gap: 12px; }
+.bar.student-bar { flex-flow: row wrap; align-items: center; gap: 8px; padding: 10px 12px; }
+.student-bar .bar-actions { width: auto; display: flex; }
+.student-bar .bar-actions button { flex: none; }
+.student h2 { font-size: 20px; }
+.student .big { font-size: 24px; font-weight: 700; }
+.student .notice { width: 100%; }
+.enter { display: grid; gap: 10px; width: 100%; max-width: 440px; }
+.enter label { font-size: 18px; font-weight: 600; }
+.enter input {
+  width: 100%; min-height: 48px; padding: 0 12px; font: 600 17px ui-monospace, Menlo, Consolas, monospace;
+  border: 1px solid #93a099; border-radius: var(--radius);
+}
+.enter button, .confirm button { min-height: 48px; font-size: 17px; }
+
+.choose-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; width: 100%; }
+#time-left { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.student-room { width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 10px 6px; background: var(--floor); border-radius: var(--radius); }
+.student-room.front-bottom .board { order: 2; }
+.student-grid { display: grid; gap: clamp(3px, 1vw, 8px); grid-template-columns: 16px repeat(var(--cols), minmax(0, 1fr)); }
+.student-grid .seat {
+  container-type: inline-size; min-height: 0; padding: 0; height: clamp(40px, 9vw, 64px); background: var(--paper);
+  border: 1px solid var(--ink); touch-action: manipulation; cursor: pointer;
+}
+.student-grid .seat.full { background: #cfd7d3; border: 1px dashed #75817b; cursor: default; }
+.student-grid .seat.picked { background: var(--pick); outline: 2px solid var(--ink); }
+.student-grid .seat:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.seat .word { font-size: 13px; line-height: 1.1; color: #3d4944; }
+@container (max-width: 42px) {
+  .seat .word { font-size: 0; }
+  .seat .word::after { content: "×"; font-size: 18px; }
+}
+.confirm {
+  position: sticky; bottom: 0; width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px 16px; padding: 10px 0; background: var(--paper); font-size: 16px; font-weight: 600;
+}
+.confirm button { flex: 1 0 auto; }
+@media (min-width: 700px) {
+  main.student { padding: 28px 20px; }
+  .bar.student-bar { padding: 12px 20px; }
+  .confirm button { max-width: 320px; }
+}

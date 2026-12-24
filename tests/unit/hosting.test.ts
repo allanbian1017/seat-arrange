@@ -8,7 +8,8 @@ const read = (name: string) => readFileSync(new URL(`../../src/${name}`, import.
 const [headers, redirects] = [read('_headers'), read('_redirects')];
 const policy = (path: string) => headersOf(headers, path).get('Content-Security-Policy') ?? '';
 
-test('the admin page is the teacher page', () => {
+test('addresses that share a page', () => {
+  assert.equal(pageOf(redirects, '/c/q7bc26kwc7rd'), '/student');
   assert.equal(pageOf(redirects, '/admin'), '/');
   assert.equal(pageOf(redirects, '/sign-in'), '/sign-in');
 });
