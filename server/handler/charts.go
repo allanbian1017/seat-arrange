@@ -5,26 +5,33 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-
-	"seats/model"
-	"seats/usecase"
+	"seats/domain"
 )
 
 // chartView is a chart as its teacher's page gets it.
 type chartView struct {
-	ID string `json:"id"`
-	model.Content
-	AllLocked bool  `json:"allLocked"`
-	Revision  int64 `json:"revision"`
-	UpdatedAt int64 `json:"updatedAt"`
+	domain.Content
+
+	ID        string `json:"id"`
+	AllLocked bool   `json:"allLocked"`
+	Revision  int64  `json:"revision"`
+	UpdatedAt int64  `json:"updatedAt"`
 }
 
-func stateView(s *usecase.ChartState) gin.H {
+func stateView(s *domain.ChartState) gin.H {
 	s.Chart.Normalize()
-	return gin.H{"chart": chartView{s.Chart.ID, s.Chart.Content, s.Chart.AllLocked, s.Chart.Revision, s.Chart.UpdatedAt}}
+	return gin.H{
+		"chart": chartView{
+			Content:   s.Chart.Content,
+			ID:        s.Chart.ID,
+			AllLocked: s.Chart.AllLocked,
+			Revision:  s.Chart.Revision,
+			UpdatedAt: s.Chart.UpdatedAt,
+		},
+	}
 }
 
-func answerState(c *gin.Context, s *usecase.ChartState, err error) {
+func answerState(c *gin.Context, s *domain.ChartState, err error) {
 	if err != nil {
 		refuse(c, err)
 		return
@@ -48,13 +55,19 @@ func (h *Handler) listCharts(c *gin.Context) {
 	}
 	list := make([]chartSummary, 0, len(charts))
 	for _, chart := range charts {
-		list = append(list, chartSummary{chart.ID, chart.Title, chart.UpdatedAt, chart.DeletedAt, chart.DeleteAt})
+		list = append(list, chartSummary{
+			ID:        chart.ID,
+			Title:     chart.Title,
+			UpdatedAt: chart.UpdatedAt,
+			DeletedAt: chart.DeletedAt,
+			DeleteAt:  chart.DeleteAt,
+		})
 	}
 	c.JSON(http.StatusOK, gin.H{"charts": list})
 }
 
 func (h *Handler) createChart(c *gin.Context) {
-	var in model.Content
+	var in domain.Content
 	if !read(c, &in) {
 		return
 	}
@@ -71,11 +84,13 @@ func (h *Handler) saveChart(c *gin.Context)   { h.withChart(c, h.Charts.Save) }
 func (h *Handler) lockChart(c *gin.Context)   { h.withChart(c, h.Charts.Lock) }
 func (h *Handler) unlockChart(c *gin.Context) { h.withChart(c, h.Charts.Unlock) }
 
+type changeFunc func(
+	ctx context.Context, by domain.Caller, id string, in *domain.SavedChart,
+) (*domain.ChartState, error)
+
 // withChart is for changes that send the whole chart along.
-func (h *Handler) withChart(c *gin.Context,
-	change func(ctx context.Context, by usecase.Caller, id string, in *usecase.SavedChart) (*usecase.ChartState, error),
-) {
-	var in usecase.SavedChart
+func (h *Handler) withChart(c *gin.Context, change changeFunc) {
+	var in domain.SavedChart
 	if !read(c, &in) {
 		return
 	}
@@ -83,7 +98,8 @@ func (h *Handler) withChart(c *gin.Context,
 	answerState(c, s, err)
 }
 
-// Deleting and restoring answer with the list of charts, because that is the screen they happen on.
+// Deleting and restoring answer with the list of charts, because that is the screen they happen
+// on.
 
 func (h *Handler) deleteChart(c *gin.Context) {
 	if err := h.Charts.Delete(c.Request.Context(), caller(c), c.Param("id")); err != nil {

@@ -3,10 +3,15 @@ package usecase
 import (
 	"sync/atomic"
 	"time"
+
+	"seats/domain"
 )
 
-// TestClock lets tests move the server's time forward instead of waiting. See DEV_SIGN_IN in main.go.
+// TestClock lets tests move the server's time forward instead of waiting. See DEV_SIGN_IN in
+// main.go.
 type TestClock struct{ ahead atomic.Int64 }
+
+var _ domain.TestClock = (*TestClock)(nil)
 
 func (c *TestClock) Now() time.Time { return time.Now().Add(time.Duration(c.ahead.Load())) }
 

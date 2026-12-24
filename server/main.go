@@ -1,5 +1,5 @@
-// The server for the seating chart site. It hands out the website, signs teachers in and keeps their charts in
-// Firestore. Its settings come from the environment; see docs/google-cloud.md.
+// The server for the seating chart site. It hands out the website, signs teachers in and keeps
+// their charts in Firestore. Its settings come from the environment; see docs/google-cloud.md.
 package main
 
 import (
@@ -17,9 +17,8 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
-
+	"seats/domain"
 	"seats/handler"
-	"seats/model"
 	"seats/repo"
 	"seats/service"
 	"seats/usecase"
@@ -37,13 +36,19 @@ type settings struct {
 	webDir   string // the built website
 	project  string // of Firestore
 
-	now  func() time.Time
-	test *usecase.TestClock // only with DEV_SIGN_IN
+	now func() time.Time
+	// Only with DEV_SIGN_IN. An interface, so that "none" is still nil when the handler has it.
+	test domain.TestClock
 }
 
 func readSettings(env func(string) string) (*settings, error) {
-	set := &settings{admin: model.EmailKey(env("ADMIN_EMAIL")), clientID: env("GOOGLE_CLIENT_ID"),
-		webDir: env("WEB_DIR"), project: env("GOOGLE_CLOUD_PROJECT"), now: time.Now}
+	set := &settings{
+		admin:    domain.EmailKey(env("ADMIN_EMAIL")),
+		clientID: env("GOOGLE_CLIENT_ID"),
+		webDir:   env("WEB_DIR"),
+		project:  env("GOOGLE_CLOUD_PROJECT"),
+		now:      time.Now,
+	}
 	if set.webDir == "" {
 		set.webDir = "dist"
 	}
@@ -56,10 +61,11 @@ func readSettings(env func(string) string) (*settings, error) {
 	if env("DEV_SIGN_IN") == "1" {
 		// Anyone could sign in as anyone, so this must never run on real data.
 		if env("FIRESTORE_EMULATOR_HOST") == "" {
-			return nil, errors.New("DEV_SIGN_IN only works with the local test database (FIRESTORE_EMULATOR_HOST)")
+			return nil, errors.New(
+				"DEV_SIGN_IN only works with the local test database (FIRESTORE_EMULATOR_HOST)")
 		}
-		set.test = &usecase.TestClock{}
-		set.now = set.test.Now
+		clock := &usecase.TestClock{}
+		set.now, set.test = clock.Now, clock
 		set.key = make([]byte, 32)
 		_, err := rand.Read(set.key)
 		return set, err
@@ -84,24 +90,29 @@ func readSettings(env func(string) string) (*settings, error) {
 // site is the whole server, put together. See docs/server-packages.md.
 type site struct {
 	*handler.Handler
-	cleaning *usecase.Cleaning
+
+	cleaning domain.CleaningUsecase
 }
 
-func newSite(set *settings, db *firestore.Client, google usecase.Google) *site {
+func newSite(set *settings, db *firestore.Client, google domain.GoogleService) *site {
 	store := repo.New(db)
 	access := &usecase.Access{Repo: store, Google: google, Admin: set.admin, Key: set.key}
 	return &site{
 		Handler: &handler.Handler{
-			Access: access,
-			Charts: &usecase.Charts{Repo: store},
-			Now:    set.now, ClientID: set.clientID, Secure: set.secure,
-			WebDir: set.webDir, Version: version, Test: set.test,
+			Access:   access,
+			Charts:   &usecase.Charts{Repo: store},
+			Now:      set.now,
+			ClientID: set.clientID,
+			Secure:   set.secure,
+			WebDir:   set.webDir,
+			Version:  version,
+			Test:     set.test,
 		},
 		cleaning: &usecase.Cleaning{Repo: store},
 	}
 }
 
-func run() error {
+func run() (err error) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	set, err := readSettings(os.Getenv)
@@ -110,9 +121,9 @@ func run() error {
 	}
 	db, err := firestore.NewClient(ctx, set.project)
 	if err != nil {
-		return fmt.Errorf("Firestore: %w", err)
+		return fmt.Errorf("connect to Firestore: %w", err)
 	}
-	defer db.Close()
+	defer func() { err = errors.Join(err, db.Close()) }()
 	s := newSite(set, db, service.Google{ClientID: set.clientID})
 
 	address := os.Getenv("ADDRESS")

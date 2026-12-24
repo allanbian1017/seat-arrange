@@ -80,7 +80,7 @@ export function goFiles(profile: string): FileCoverage[] {
   const blocks = new Map<string, { path: string; statements: number; ran: boolean }>();
   for (const line of profile.split('\n')) {
     const [, block, file, statements, times] = /^([^/]+\/(.+):\S+) (\d+) (\d+)$/.exec(line) ?? [];
-    if (!block) continue;
+    if (!block || file?.startsWith('mocks/')) continue; // mocks are generated, and only for tests
     const ran = times !== '0' || blocks.get(block)?.ran === true;
     blocks.set(block, { path: `server/${file}`, statements: Number(statements), ran });
   }

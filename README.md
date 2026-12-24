@@ -23,6 +23,7 @@ The site is written in TypeScript with React and needs Node 24 or later to build
 - `npm run build` checks the types and remakes `dist`
 - `npm test` runs all the tests
 - `npm run lint` looks for likely mistakes in the code, and `npm run check` checks the types
+- `npm run lint:server` does both for the server, and checks its style. The first run builds the linter, which takes about half a minute
 
 Edit the files in `src`, never the ones in `dist`, which each build replaces.
 
@@ -40,7 +41,7 @@ Edit the files in `src`, never the ones in `dist`, which each build replaces.
 | Command | Where | What it covers |
 |---|---|---|
 | `npm run test:unit` | `tests/unit` | list parsing, seating rules, wording and PDF structure, without a browser |
-| `npm run test:server` | `server` | sign-in, saving and deletion on a local test database; needs Go and Java 21 or later |
+| `npm run test:server` | `server` | each layer by itself, then sign-in, saving and deletion on a local test database; needs Go and Java 21 or later |
 | `npm run test:page` | `tests/page` | the page itself: first visit, languages, screen sizes, accessibility, printing |
 | `npm run test:e2e` | `tests/e2e` | what teachers do: import, drag, swap, undo, resize, download |
 | `npm run test:smoke` | tests tagged `@smoke` | the few browser tests that run before each commit |

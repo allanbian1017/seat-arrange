@@ -12,6 +12,7 @@ test('statements of the server count once, however many programs recorded them',
     'seats/auth.go:12.3,14.5 3 1', // the Go tests
     'seats/auth.go:20.1,21.2 1 0',
     'seats/auth.go:12.3,14.5 3 0',
+    'seats/mocks/mocks.go:1.1,2.2 9 1', // generated, so it does not count
     '',
   ].join('\n');
   assert.deepEqual(goFiles(profile), [

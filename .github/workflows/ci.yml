@@ -52,7 +52,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - run: npm run lint:server
+      # The same check as npm run lint:server, without building the linter first.
+      - uses: golangci/golangci-lint-action@v10.0.0
+        with:
+          version-file: .golangci-lint-version
+          working-directory: server
       - run: node scripts/coverage.ts server
       - uses: actions/upload-artifact@v7
         with:

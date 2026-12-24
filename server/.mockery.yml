@@ -1,0 +1,10 @@
+# Makes a mock of every interface in domain/, with https://github.com/stretchr/testify.
+# Run after changing an interface: npm run mocks
+all: true
+template: testify
+dir: mocks
+filename: mocks.go
+pkgname: mocks
+structname: Mock{{.InterfaceName}}
+packages:
+  seats/domain:

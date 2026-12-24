@@ -3,22 +3,26 @@ package usecase
 import (
 	"context"
 	"errors"
+
+	"seats/domain"
 )
 
 // Cleaning deletes for good whatever has waited its 30 days. It runs once an hour.
-type Cleaning struct{ Repo Repo }
+type Cleaning struct{ Repo domain.Repo }
+
+var _ domain.CleaningUsecase = (*Cleaning)(nil)
 
 func (c *Cleaning) Clean(ctx context.Context, now int64) error {
 	due := func(at *int64) bool { return at != nil && *at <= now }
 	return errors.Join(
-		c.each(ctx, now, c.Repo.TeachersToDelete, func(tx Tx, email string) error {
+		c.each(ctx, now, c.Repo.TeachersToDelete, func(tx domain.Tx, email string) error {
 			teacher, err := tx.Teacher(email)
 			if err != nil || !due(teacher.DeleteAt) {
 				return err
 			}
 			return tx.DeleteTeacher(email)
 		}),
-		c.each(ctx, now, c.Repo.ChartsToDelete, func(tx Tx, id string) error {
+		c.each(ctx, now, c.Repo.ChartsToDelete, func(tx domain.Tx, id string) error {
 			chart, err := tx.Chart(id)
 			if err != nil || !due(chart.DeleteAt) {
 				return err
@@ -28,18 +32,21 @@ func (c *Cleaning) Clean(ctx context.Context, now int64) error {
 	)
 }
 
-// each erases everything whose time has come. Each document is read again inside its own step, because it
-// could have been restored or deleted in the meantime.
-func (c *Cleaning) each(ctx context.Context, now int64,
-	find func(ctx context.Context, now int64) ([]string, error), erase func(tx Tx, name string) error,
+// each erases everything whose time has come. Each document is read again inside its own step,
+// because it could have been restored or deleted in the meantime.
+func (c *Cleaning) each(
+	ctx context.Context,
+	now int64,
+	find func(ctx context.Context, now int64) ([]string, error),
+	erase func(tx domain.Tx, name string) error,
 ) error {
 	names, err := find(ctx, now)
 	if err != nil {
 		return err
 	}
 	for _, name := range names {
-		err := c.Repo.InOneStep(ctx, func(tx Tx) error { return erase(tx, name) })
-		if err != nil && !errors.Is(err, ErrNotFound) {
+		err := c.Repo.InOneStep(ctx, func(tx domain.Tx) error { return erase(tx, name) })
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
 			return err
 		}
 	}

@@ -1,6 +1,6 @@
 # 0020: Gin, and the server divided into layers
 
-- **Status:** Accepted, 2026-12-24. Supersedes the part of [0001](0001-go-server-and-react-website.md) that chose Go's own `net/http` for the addresses
+- **Status:** Accepted, 2026-12-24. Supersedes the part of [0001](0001-go-server-and-react-website.md) that chose Go's own `net/http` for the addresses. The parts about `model` and about where the interfaces are, superseded by [0021](0021-domain-package-first.md)
 - **Decided by:** The user, in chat, for Gin and for the four layers. The shared packages, the direction of the imports and the exceptions below, by Claude while building it
 
 ## Context

@@ -1,4 +1,5 @@
-// Package service talks to services outside the site, one file for each. Today that is only Google's sign-in.
+// Package service talks to services outside the site, one file for each. Today that is only
+// Google's sign-in.
 package service
 
 import (
@@ -6,15 +7,19 @@ import (
 	"errors"
 
 	"google.golang.org/api/idtoken"
+	"seats/domain"
 )
 
 // Google checks the tokens that Google's sign-in button sends.
 // https://developers.google.com/identity/gsi/web/guides/verify-google-id-token
 type Google struct{ ClientID string }
 
+var _ domain.GoogleService = Google{}
+
 // Email returns the proven email address of whoever signed in.
 func (g Google) Email(ctx context.Context, credential string) (string, error) {
-	payload, err := idtoken.Validate(ctx, credential, g.ClientID) // the signature, the time, and that it is for this site
+	// This checks the signature, the time, and that the token is for this site.
+	payload, err := idtoken.Validate(ctx, credential, g.ClientID)
 	if err != nil {
 		return "", err
 	}

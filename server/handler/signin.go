@@ -7,8 +7,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-
-	"seats/usecase"
+	"seats/domain"
 )
 
 // secureName makes the browser accept a cookie only from this exact address, over https.
@@ -35,7 +34,7 @@ func (h *Handler) setSignIn(c *gin.Context, token string, maxAge int) {
 func (h *Handler) signedIn(c *gin.Context) (string, error) {
 	cookie, err := c.Request.Cookie(h.secureName("seats"))
 	if err != nil {
-		return "", usecase.ErrSignedOut
+		return "", domain.ErrSignedOut
 	}
 	return h.Access.SignedIn(c.Request.Context(), cookie.Value, now(c))
 }
@@ -52,7 +51,7 @@ func (h *Handler) teacherOnly(c *gin.Context) {
 
 func (h *Handler) adminOnly(c *gin.Context) {
 	if !h.Access.IsAdmin(caller(c).Email) {
-		refuse(c, usecase.ErrNotAdmin)
+		refuse(c, domain.ErrNotAdmin)
 	}
 }
 
@@ -69,13 +68,13 @@ func (h *Handler) googleSignIn(c *gin.Context) {
 	}
 	token, err := h.Access.SignInWithGoogle(c.Request.Context(), c.PostForm("credential"), now(c))
 	switch {
-	case errors.Is(err, usecase.ErrNotAllowed):
+	case errors.Is(err, domain.ErrNotAllowed):
 		back("?signin=denied")
 	case err != nil:
 		log.Printf("sign-in: %v", err)
 		back("?signin=failed")
 	default:
-		h.setSignIn(c, token, usecase.SignedInFor)
+		h.setSignIn(c, token, domain.SignedInFor)
 		back("")
 	}
 }
@@ -95,7 +94,9 @@ func (h *Handler) me(c *gin.Context) {
 }
 
 func (h *Handler) testSignIn(c *gin.Context) {
-	var in struct{ Email string }
+	var in struct {
+		Email string `json:"email"`
+	}
 	if !read(c, &in) {
 		return
 	}
@@ -104,12 +105,14 @@ func (h *Handler) testSignIn(c *gin.Context) {
 		refuse(c, err)
 		return
 	}
-	h.setSignIn(c, token, usecase.SignedInFor)
+	h.setSignIn(c, token, domain.SignedInFor)
 	c.JSON(http.StatusOK, gin.H{})
 }
 
 func (h *Handler) testClock(c *gin.Context) {
-	var in struct{ Seconds int64 }
+	var in struct {
+		Seconds int64 `json:"seconds"`
+	}
 	if !read(c, &in) {
 		return
 	}

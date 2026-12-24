@@ -20,7 +20,7 @@ Use the `$architecture-decision-records` skill to record **all** architectural, 
 - `src/teacher/` — The teacher's screens in React. `useChart.ts` holds the chart being edited, with undo and selection.
 - `src/index.html`, `src/style.css` — The page itself and its look.
 - `vite.config.ts` — Builds `src/` into `dist/` (or `.test-site/` for the browser tests). Never edit generated output in either.
-- `server/` — The Go server, in layers: `handler/` (HTTP, with Gin) → `usecase/` (business logic) ← `repo/` (Firestore) and `service/` (other companies' services). `model/` defines what is stored. `main.go` connects them. Read `docs/server-packages.md` before adding server code; `packages_test.go` checks the imports.
+- `server/` — The Go server, in layers: `domain/` defines the models, the inputs and outputs, and every interface. `handler/` (HTTP, with Gin) uses them; `usecase/` (business logic), `repo/` (Firestore) and `service/` (other companies' services) implement them. `main.go` connects them. `mocks/` is generated from `domain/` by `npm run mocks`; never edit it. Read `docs/server-packages.md` before adding server code; `packages_test.go` checks the imports.
 - `scripts/firestore.ts` — Starts the local test database, then runs a command with it.
 - `scripts/coverage.ts` — How much of `src/` and `server/` all tests together run.
 - `docs/` — Approved product specifications (`docs/*-spec.md`), implementation plans (`docs/*-plan.md`), and ADRs (`docs/adr/`).
@@ -28,7 +28,7 @@ Use the `$architecture-decision-records` skill to record **all** architectural, 
 
 ## Coding Conventions
 
-- Server: Go 1.27 (older versions fetch it by themselves), with Gin. Handlers decide nothing, and use cases know neither HTTP nor Firestore. Use the request's `now`, never the clock. Read JSON with `read`, not Gin's binding. Never log a class link, a code or a name, so leave Gin's logger out.
+- Server: Go 1.27 (older versions fetch it by themselves), with Gin, in the style of [Uber's guide](https://github.com/uber-go/guide/blob/master/style.md). Define the interface and its types in `domain/` first, then implement them. Test each layer alone: handlers and use cases with mocks, `repo/` on Firestore. Handlers decide nothing, and use cases know neither HTTP nor Firestore. Use the request's `now`, never the clock. Read JSON with `read`, not Gin's binding. Never log a class link, a code or a name, so leave Gin's logger out.
 - Runtime/toolchain: Node 24+, TypeScript (`strict`, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `allowImportingTsExtensions` — include `.ts` extensions on relative imports).
 - Keep all UI wording in `src/i18n.ts` in both Traditional Chinese and English.
 - Consult `docs/` specs before changing user-facing behavior.
@@ -42,7 +42,7 @@ Run relevant checks before finishing a change:
 - `npm run check` — TypeScript type check (`tsc`)
 - `npm run build` — Type check + build `dist/`
 - `npm run test:unit` — Fast Node unit tests (`tests/unit/*.test.ts`)
-- `npm run lint:server` — `go vet` and `gofmt`
+- `npm run lint:server` — golangci-lint, set up in `server/.golangci.yml`. `npm run format:server` fixes the layout
 - `npm run test:server` — Go tests on a local Firestore. Needs Java 21+; the first run downloads the emulator
 - `npm run test:smoke` — Playwright `@smoke` browser tests
 - `npm run test:coverage` — Runs all tests while recording what they use, then writes `coverage/summary.md`

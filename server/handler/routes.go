@@ -6,13 +6,13 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func init() { gin.SetMode(gin.ReleaseMode) } // the other mode prints every address when the server starts
-
 // Routes lists every address of the site.
 //
-// Gin's logger is left out on purpose: it would write down every class link, once there are any. A panic needs
-// nothing from Gin either, because Go's own server stops just that request, and names no address when it logs it.
+// Gin's logger is left out on purpose: it would write down every class link, once there are any. A
+// panic needs nothing from Gin either, because Go's own server stops just that request, and names
+// no address when it logs it.
 func (h *Handler) Routes() *gin.Engine {
+	gin.SetMode(gin.ReleaseMode) // the other mode prints every address when the server starts
 	r := gin.New()
 	r.RedirectTrailingSlash = false
 	r.HandleMethodNotAllowed = true
@@ -57,8 +57,8 @@ func (h *Handler) Routes() *gin.Engine {
 	return r
 }
 
-// ownPagesOnly accepts changes only from the site's own pages. Google's button posts from Google's address,
-// and brings its own proof instead; see googleSignIn.
+// ownPagesOnly accepts changes only from the site's own pages. Google's button posts from Google's
+// address, and brings its own proof instead; see googleSignIn.
 func ownPagesOnly() gin.HandlerFunc {
 	own := http.NewCrossOriginProtection()
 	own.AddInsecureBypassPattern("POST /auth/google")
@@ -71,13 +71,17 @@ func ownPagesOnly() gin.HandlerFunc {
 }
 
 const (
-	policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; " +
-		"connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+	policy = "default-src 'none'; script-src 'self'; style-src 'self'; " +
+		"img-src 'self' data: blob:; connect-src 'self'; " +
+		"form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 	// Only the sign-in page may contact Google.
-	// https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid#content_security_policy
-	signInPolicy = "default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; " +
-		"style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data:; " +
-		"connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; " +
+	// https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid
+	signInPolicy = "default-src 'none'; " +
+		"script-src 'self' https://accounts.google.com/gsi/client; " +
+		"style-src 'self' https://accounts.google.com/gsi/style; " +
+		"img-src 'self' data:; " +
+		"connect-src 'self' https://accounts.google.com/gsi/; " +
+		"frame-src https://accounts.google.com/gsi/; " +
 		"form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 )
 

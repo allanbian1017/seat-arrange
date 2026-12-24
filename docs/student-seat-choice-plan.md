@@ -235,7 +235,7 @@ A chart with 40 students takes about 3 KB, so the free 1 GB holds far more chart
 
 ## Database schema
 
-The exact fields. Firestore does not enforce them, so the Go types in `server/model/` define them and the server checks every write. `?` marks a field that may be empty. A *time* is a UNIX timestamp, stored as a whole number of seconds.
+The exact fields. Firestore does not enforce them, so the Go types in `server/domain/` define them and the server checks every write. `?` marks a field that may be empty. A *time* is a UNIX timestamp, stored as a whole number of seconds.
 
 ```
 teachers ──< charts ──< rounds          one teacher has many charts;
@@ -371,11 +371,11 @@ Nothing changes for teachers, except that this is where the folder version ends 
 
 ### 2. Go server, sign-in and database
 
-- `server/`: `main.go` and the packages `handler`, `usecase`, `repo`, `service` and `model`; see [the guide](server-packages.md). It includes the 30-day deletion. The server also hands out the built website.
+- `server/`: `main.go` and the packages `handler`, `usecase`, `repo`, `service` and `domain`; see [the guide](server-packages.md). It includes the 30-day deletion. The server also hands out the built website.
 - Sign-in checks the token, Google's `g_csrf_token`, that the email address is verified, and the allowed list. The admin comes from the `ADMIN_EMAIL` setting and cannot be removed.
 - Every change from a page must come from the site's own address. Pages get a strict content security policy, and only the sign-in page may contact Google.
 - For development and tests, `DEV_SIGN_IN=1` allows sign-in without Google. The server refuses to start with it unless it uses the local test database.
-- Go tests run against a local Firestore, which needs Java 25 (already on this computer). Tests pass the time in, so none of them wait. GitHub's checks gain Go, `go vet` and Java. The Go on this computer is 1.22 and fetches 1.27 by itself.
+- Go tests run against a local Firestore, which needs Java 25 (already on this computer). Tests pass the time in, so none of them wait. GitHub's checks gain Go, golangci-lint and Java. The Go on this computer is 1.22 and fetches 1.27 by itself.
 
 **Done when** tests show that someone not on the list, a removed teacher and another teacher are each refused by every teacher address; an old copy cannot overwrite a newer one; a removed teacher's charts return within 30 days and are gone after; and a JWT that is expired, changed, or older than `addedAt` is refused.
 
@@ -400,7 +400,7 @@ Nothing changes for teachers, except that this is where the folder version ends 
 
 ### 4. Turns on the server
 
-- `server/turns/` (new): the rules from "Turns need no timer", with no clock or database access. Its tests hold every timing example in the spec, plus the random-round check.
+- `server/domain/turns/` (new): the rules from "Turns need no timer", with no clock or database access. Its tests hold every timing example in the spec, plus the random-round check.
 - `server/usecase/rounds.go` and `students.go` (new): check, start, status, confirm, cancel, closing time and end, each as one transaction.
 - Starting saves the chart, creates the round and locks everyone who is seated (R10, R32). It is refused if all seats are locked, there are too few empty seats, time is too short, the opening time has passed, or a selected student still has a seat.
 - While turns run, saving and deleting that chart are refused. Locking all seats ends the turns (R42), and so does removing the teacher (R52).

@@ -1,5 +1,5 @@
-// Package handler answers requests from browsers, with Gin. It reads what was sent, calls package usecase,
-// and turns the result into JSON. It decides nothing about charts.
+// Package handler answers requests from browsers, with Gin. It reads what was sent, calls a use
+// case, and turns the result into JSON. It decides nothing about charts.
 package handler
 
 import (
@@ -12,20 +12,20 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-
-	"seats/usecase"
+	"seats/domain"
 )
 
+// Handler knows the use cases only by the interfaces in package domain.
 type Handler struct {
-	Access *usecase.Access
-	Charts *usecase.Charts
+	Access domain.AccessUsecase
+	Charts domain.ChartUsecase
 
 	Now      func() time.Time
-	ClientID string             // of Google sign-in
-	Secure   bool               // the site is reached over https
-	WebDir   string             // the built website
-	Version  string             // which version is running
-	Test     *usecase.TestClock // only with DEV_SIGN_IN; see main.go
+	ClientID string           // of Google sign-in
+	Secure   bool             // the site is reached over https
+	WebDir   string           // the built website
+	Version  string           // which version is running
+	Test     domain.TestClock // only with DEV_SIGN_IN; see main.go
 }
 
 const (
@@ -33,8 +33,8 @@ const (
 	emailKey = "email"
 )
 
-// begin notes the moment a request arrived, and limits how long an answer may take. Rules use that moment
-// and never look at the clock again.
+// begin notes the moment a request arrived, and limits how long an answer may take. Rules use that
+// moment and never look at the clock again.
 func (h *Handler) begin(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
 	defer cancel()
@@ -46,14 +46,14 @@ func (h *Handler) begin(c *gin.Context) {
 
 func now(c *gin.Context) int64 { return c.GetInt64(nowKey) }
 
-func caller(c *gin.Context) usecase.Caller {
-	return usecase.Caller{Email: c.GetString(emailKey), Now: now(c)}
+func caller(c *gin.Context) domain.Caller {
+	return domain.Caller{Email: c.GetString(emailKey), Now: now(c)}
 }
 
-var errBadRequest = &usecase.Error{Kind: usecase.Invalid, Code: "bad_request"}
+var errBadRequest = &domain.Error{Kind: domain.Invalid, Code: "bad_request"}
 
-// read decodes the request, or answers that it cannot. Gin's own binding would let two things pass that are
-// refused here: fields nobody expects, and anything after the end.
+// read decodes the request, or answers that it cannot. Gin's own binding would let two things pass
+// that are refused here: fields nobody expects, and anything after the end.
 func read(c *gin.Context, into any) bool {
 	d := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20))
 	d.DisallowUnknownFields()
@@ -68,35 +68,45 @@ func read(c *gin.Context, into any) bool {
 	return true
 }
 
-var statuses = map[usecase.Kind]int{
-	usecase.Invalid:   http.StatusBadRequest,
-	usecase.SignedOut: http.StatusUnauthorized,
-	usecase.Forbidden: http.StatusForbidden,
-	usecase.NotFound:  http.StatusNotFound,
-	usecase.Conflict:  http.StatusConflict,
+func status(kind domain.Kind) int {
+	switch kind {
+	case domain.Invalid:
+		return http.StatusBadRequest
+	case domain.SignedOut:
+		return http.StatusUnauthorized
+	case domain.Forbidden:
+		return http.StatusForbidden
+	case domain.NotFound:
+		return http.StatusNotFound
+	case domain.Conflict:
+		return http.StatusConflict
+	default:
+		return http.StatusInternalServerError
+	}
 }
 
-// refuse answers with a code that the page explains, and stops. Whatever is not a usecase.Error broke, and
-// becomes "unavailable".
+// refuse answers with a code that the page explains, and stops. Whatever is not a domain.Error
+// broke, and becomes "unavailable".
 func refuse(c *gin.Context, err error) {
-	var e *usecase.Error
+	var e *domain.Error
 	if !errors.As(err, &e) {
 		if errors.Is(c.Request.Context().Err(), context.Canceled) {
 			c.Abort() // the page went away
 			return
 		}
-		// Never the address asked for: later it can hold a class link. FullPath has ":link" in its place.
+		// Never the address asked for: later it can hold a class link. FullPath has ":link" in its
+		// place.
 		log.Printf("%s %s: %v", c.Request.Method, c.FullPath(), err)
 		c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"error": "unavailable"})
 		return
 	}
 	answer := gin.H{}
 	switch detail := e.Detail.(type) {
-	case usecase.Problem:
+	case domain.Problem:
 		answer["problem"] = detail
-	case *usecase.ChartState:
+	case *domain.ChartState:
 		answer = stateView(detail)
 	}
 	answer["error"] = e.Code
-	c.AbortWithStatusJSON(statuses[e.Kind], answer)
+	c.AbortWithStatusJSON(status(e.Kind), answer)
 }

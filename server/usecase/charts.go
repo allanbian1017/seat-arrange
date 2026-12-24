@@ -4,49 +4,44 @@ import (
 	"context"
 	"slices"
 
-	"seats/model"
+	"seats/domain"
 )
 
 // Charts is what teachers do with their charts.
-type Charts struct{ Repo Repo }
+type Charts struct{ Repo domain.Repo }
 
-// ChartState is a chart as it is stored now.
-type ChartState struct{ Chart *model.Chart }
+var _ domain.ChartUsecase = (*Charts)(nil)
 
 func invalid(problem string) error {
-	return &Error{Kind: Invalid, Code: "invalid", Detail: Problem(problem)}
-}
-
-// SavedChart is a whole chart sent by a page, with the revision it was made from.
-type SavedChart struct {
-	model.Content
-	Revision int64 `json:"revision"`
+	return &domain.Error{Kind: domain.Invalid, Code: "invalid", Detail: domain.Problem(problem)}
 }
 
 // ownChart answers "not found" for someone else's chart too, so nobody learns that it exists.
-func ownChart(from Reader, id, owner string) (*model.Chart, error) {
-	if !model.ValidID(id) {
-		return nil, ErrNotFound
+func ownChart(from domain.Reader, id, owner string) (*domain.Chart, error) {
+	if !domain.ValidID(id) {
+		return nil, domain.ErrNotFound
 	}
 	chart, err := from.Chart(id)
 	if err != nil {
 		return nil, err
 	}
 	if chart.Owner != owner {
-		return nil, ErrNotFound
+		return nil, domain.ErrNotFound
 	}
 	return chart, nil
 }
 
 // change stores a chart as its next revision, and returns the result.
-func (c *Charts) change(ctx context.Context, by Caller, id string, change func(s *ChartState) error) (*ChartState, error) {
-	var done *ChartState
-	err := c.Repo.InOneStep(ctx, func(tx Tx) error {
+func (c *Charts) change(
+	ctx context.Context, by domain.Caller, id string, change func(s *domain.ChartState) error,
+) (*domain.ChartState, error) {
+	var done *domain.ChartState
+	err := c.Repo.InOneStep(ctx, func(tx domain.Tx) error {
 		chart, err := ownChart(tx, id, by.Email)
 		if err != nil {
 			return err
 		}
-		s := &ChartState{chart}
+		s := &domain.ChartState{Chart: chart}
 		if err := change(s); err != nil {
 			return err
 		}
@@ -56,70 +51,89 @@ func (c *Charts) change(ctx context.Context, by Caller, id string, change func(s
 		done = s
 		return tx.SaveChart(s.Chart)
 	})
-	return done, err
+	if err != nil {
+		return nil, err
+	}
+	return done, nil
 }
 
-// adopt puts a chart sent by a page in place of the stored one, unless the stored one has moved on.
-func (s *ChartState) adopt(in *SavedChart) error {
+// adopt puts a chart sent by a page in place of the stored one, unless the stored one has moved
+// on.
+func adopt(s *domain.ChartState, in *domain.SavedChart) error {
 	if s.Chart.DeletedAt != nil {
-		return ErrNotFound
+		return domain.ErrNotFound
 	}
 	if in.Revision != s.Chart.Revision {
-		return &Error{Kind: Conflict, Code: "stale", Detail: s} // R26
+		return &domain.Error{Kind: domain.Conflict, Code: "stale", Detail: s} // R26
 	}
 	if problem := in.Problem(); problem != "" {
 		return invalid(problem)
 	}
 	if s.Chart.AllLocked && !in.SameSeating(&s.Chart.Content) {
-		return &Error{Kind: Conflict, Code: "all_locked"}
+		return &domain.Error{Kind: domain.Conflict, Code: "all_locked"}
 	}
 	s.Chart.Content = in.Content
 	return nil
 }
 
-// List returns the teacher's charts, the latest first, with the deleted ones that can still be restored.
-func (c *Charts) List(ctx context.Context, by Caller) ([]model.Chart, error) {
+// List returns the teacher's charts, the latest first, with the deleted ones that can still be
+// restored.
+func (c *Charts) List(ctx context.Context, by domain.Caller) ([]domain.Chart, error) {
 	list, err := c.Repo.ChartsOf(ctx, by.Email)
 	if err != nil {
 		return nil, err
 	}
-	list = slices.DeleteFunc(list, func(chart model.Chart) bool {
+	list = slices.DeleteFunc(list, func(chart domain.Chart) bool {
 		return chart.DeleteAt != nil && *chart.DeleteAt <= by.Now // the next clean-up deletes it
 	})
-	slices.SortFunc(list, func(a, b model.Chart) int { return int(b.UpdatedAt - a.UpdatedAt) })
+	slices.SortFunc(list, func(a, b domain.Chart) int { return int(b.UpdatedAt - a.UpdatedAt) })
 	return list, nil
 }
 
-func (c *Charts) Create(ctx context.Context, by Caller, in model.Content) (*ChartState, error) {
+func (c *Charts) Create(
+	ctx context.Context, by domain.Caller, in domain.Content,
+) (*domain.ChartState, error) {
 	if problem := in.Problem(); problem != "" {
 		return nil, invalid(problem)
 	}
-	chart := &model.Chart{ID: model.NewID(), Content: in, Owner: by.Email, Revision: 1, UpdatedAt: by.Now}
+	chart := &domain.Chart{
+		Content:   in,
+		ID:        domain.NewID(),
+		Owner:     by.Email,
+		Revision:  1,
+		UpdatedAt: by.Now,
+	}
 	chart.Normalize()
 	if err := c.Repo.CreateChart(ctx, chart); err != nil {
 		return nil, err
 	}
-	return &ChartState{chart}, nil
+	return &domain.ChartState{Chart: chart}, nil
 }
 
-func (c *Charts) Open(ctx context.Context, by Caller, id string) (*ChartState, error) {
+func (c *Charts) Open(
+	ctx context.Context, by domain.Caller, id string,
+) (*domain.ChartState, error) {
 	chart, err := ownChart(c.Repo.Read(ctx), id, by.Email)
 	if err != nil {
 		return nil, err
 	}
 	if chart.DeletedAt != nil {
-		return nil, ErrNotFound
+		return nil, domain.ErrNotFound
 	}
-	return &ChartState{chart}, nil
+	return &domain.ChartState{Chart: chart}, nil
 }
 
-func (c *Charts) Save(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error) {
-	return c.change(ctx, by, id, func(s *ChartState) error { return s.adopt(in) })
+func (c *Charts) Save(
+	ctx context.Context, by domain.Caller, id string, in *domain.SavedChart,
+) (*domain.ChartState, error) {
+	return c.change(ctx, by, id, func(s *domain.ChartState) error { return adopt(s, in) })
 }
 
-func (c *Charts) Lock(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error) {
-	return c.change(ctx, by, id, func(s *ChartState) error {
-		if err := s.adopt(in); err != nil {
+func (c *Charts) Lock(
+	ctx context.Context, by domain.Caller, id string, in *domain.SavedChart,
+) (*domain.ChartState, error) {
+	return c.change(ctx, by, id, func(s *domain.ChartState) error {
+		if err := adopt(s, in); err != nil {
 			return err
 		}
 		s.Chart.AllLocked = true
@@ -127,9 +141,11 @@ func (c *Charts) Lock(ctx context.Context, by Caller, id string, in *SavedChart)
 	})
 }
 
-func (c *Charts) Unlock(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error) {
-	return c.change(ctx, by, id, func(s *ChartState) error {
-		if err := s.adopt(in); err != nil {
+func (c *Charts) Unlock(
+	ctx context.Context, by domain.Caller, id string, in *domain.SavedChart,
+) (*domain.ChartState, error) {
+	return c.change(ctx, by, id, func(s *domain.ChartState) error {
+		if err := adopt(s, in); err != nil {
 			return err
 		}
 		s.Chart.AllLocked = false
@@ -137,21 +153,21 @@ func (c *Charts) Unlock(ctx context.Context, by Caller, id string, in *SavedChar
 	})
 }
 
-func (c *Charts) Delete(ctx context.Context, by Caller, id string) error {
-	_, err := c.change(ctx, by, id, func(s *ChartState) error {
+func (c *Charts) Delete(ctx context.Context, by domain.Caller, id string) error {
+	_, err := c.change(ctx, by, id, func(s *domain.ChartState) error {
 		if s.Chart.DeletedAt == nil {
 			s.Chart.DeletedAt = new(by.Now)
-			s.Chart.DeleteAt = new(by.Now + model.KeepDeleted)
+			s.Chart.DeleteAt = new(by.Now + domain.KeepDeleted)
 		}
 		return nil
 	})
 	return err
 }
 
-func (c *Charts) Restore(ctx context.Context, by Caller, id string) error {
-	_, err := c.change(ctx, by, id, func(s *ChartState) error {
+func (c *Charts) Restore(ctx context.Context, by domain.Caller, id string) error {
+	_, err := c.change(ctx, by, id, func(s *domain.ChartState) error {
 		if s.Chart.DeleteAt != nil && *s.Chart.DeleteAt <= by.Now {
-			return ErrNotFound
+			return domain.ErrNotFound
 		}
 		s.Chart.DeletedAt, s.Chart.DeleteAt = nil, nil
 		return nil
