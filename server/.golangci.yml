@@ -1,0 +1,81 @@
+# Checks the server against Uber's Go style guide: https://github.com/uber-go/guide/blob/master/style.md
+# Run: npm run lint:server. The version is in .golangci-lint-version. Why these rules: docs/adr/0023-golangci-lint-with-ubers-guide.md
+version: "2"
+
+linters:
+  default: none
+  enable:
+    # Four of the five that the guide asks for. The fifth is under "formatters".
+    - errcheck
+    - govet
+    - revive
+    - staticcheck
+    # One linter for each rule of the guide that can be checked:
+    - embeddedstructfieldcheck # Embedding in Structs; Zero-value Mutexes are Valid
+    - errname # Error Naming
+    - errorlint # Error Types, Error Wrapping
+    - gochecknoglobals # Avoid Mutable Globals
+    - gochecknoinits # Avoid init()
+    - lll # Avoid overly long lines
+    - musttag # Use field tags in marshaled structs
+    - perfsprint # Prefer strconv over fmt
+    - prealloc # Specifying Slice Capacity
+    - predeclared # Avoid Using Built-In Names
+    # Not from the guide:
+    - ineffassign
+    - testifylint # mistakes with testify, which the tests use
+    - unused
+  settings:
+    errcheck:
+      check-type-assertions: true # Handle Type Assertion Failures
+    embeddedstructfieldcheck:
+      forbid-mutex: true
+    lll:
+      line-length: 99
+      tab-width: 4
+    revive:
+      rules:
+        # What golint checked, which revive replaces.
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: error-naming
+        - name: error-return
+        - name: error-strings
+        - name: errorf
+        - name: exported
+          arguments: [disableChecksOnMethods] # the interfaces describe them
+        - name: increment-decrement
+        - name: package-comments
+        - name: range
+        - name: receiver-naming
+        - name: time-naming
+        - name: unexported-return
+        - name: var-declaration # Top-level Variable Declarations
+        - name: var-naming
+        # Reduce Nesting, Unnecessary Else
+        - name: early-return
+        - name: indent-error-flow
+        - name: superfluous-else
+        # Exit in Main
+        - name: deep-exit
+        # Import Aliasing
+        - name: redundant-import-alias
+        - name: empty-block
+        - name: unreachable-code
+        - name: unused-parameter
+
+formatters:
+  enable:
+    # Together these two do what goimports does. goimports itself takes "seats/domain" for one of Go's own
+    # packages, because the name has no dot.
+    - gci
+    - gofmt
+  settings:
+    gci: # Import Group Ordering: Go's own packages, then everything else
+      sections: [standard, default]
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

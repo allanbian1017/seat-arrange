@@ -20,12 +20,15 @@ Use the `$architecture-decision-records` skill to record **all** architectural, 
 - `src/teacher/` — The teacher's screens in React. `useChart.ts` holds the chart being edited, with undo and selection.
 - `src/index.html`, `src/style.css` — The page itself and its look.
 - `vite.config.ts` — Builds `src/` into `dist/` (or `.test-site/` for the browser tests). Never edit generated output in either.
-- `scripts/coverage.ts` — How much of `src/` the unit and browser tests together run.
+- `server/` — The Go server. It answers with JSON and has no pages; the website has an address of its own (ADR 0025). In layers: `domain/` has one file for each topic, with its data and its use case interface. `usecase/` (business logic) implements them, and `handler/` (HTTP, with Gin) uses them. `repo/` (Firestore) and `service/` (other companies' services) each define an interface and implement it, for `usecase/`. `main.go` connects them. `mocks/` is generated from the interfaces by `npm run mocks`; never edit it. Read `docs/server-packages.md` before adding server code; `packages_test.go` checks the imports.
+- `scripts/firestore.ts` — Starts the local test database, then runs a command with it.
+- `scripts/coverage.ts` — How much of `src/` and `server/` all tests together run.
 - `docs/` — Approved product specifications (`docs/*-spec.md`), implementation plans (`docs/*-plan.md`), and ADRs (`docs/adr/`).
 - `tests/` — Unit (`tests/unit`), page (`tests/page`), and end-to-end (`tests/e2e`) suites.
 
 ## Coding Conventions
 
+- Server: Go 1.27 (older versions fetch it by themselves), with Gin, in the style of [Uber's guide](https://github.com/uber-go/guide/blob/master/style.md). Define the interface and its types first, then implement them. One file for each topic, with the same name in every layer; the name says what the file is for. Test each layer alone: handlers and use cases with mocks, `repo/` on Firestore. In `handler/`, name the types of requests `…Req` and of answers `…Resp`. Make each part with a `New…` function, and keep its fields private. Handlers decide nothing, and use cases know neither HTTP nor Firestore. Use the request's `now`, never the clock. Read JSON with `read`, not Gin's binding. Never log a class link, a code or a name, so leave Gin's logger out.
 - Runtime/toolchain: Node 24+, TypeScript (`strict`, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `allowImportingTsExtensions` — include `.ts` extensions on relative imports).
 - Keep all UI wording in `src/i18n.ts` in both Traditional Chinese and English.
 - Consult `docs/` specs before changing user-facing behavior.
@@ -39,8 +42,10 @@ Run relevant checks before finishing a change:
 - `npm run check` — TypeScript type check (`tsc`)
 - `npm run build` — Type check + build `dist/`
 - `npm run test:unit` — Fast Node unit tests (`tests/unit/*.test.ts`)
+- `npm run lint:server` — golangci-lint, set up in `server/.golangci.yml`. `npm run format:server` fixes the layout
+- `npm run test:server` — Go tests on a local Firestore. Needs Java 21+; the first run downloads the emulator
 - `npm run test:smoke` — Playwright `@smoke` browser tests
 - `npm run test:coverage` — Runs all tests while recording what they use, then writes `coverage/summary.md`
-- `npm test` — Full unit + Playwright (`page` and `e2e`) test suite
+- `npm test` — Full unit + server + Playwright (`page` and `e2e`) test suite
 
-Note: `.husky/pre-commit` runs `lint`, `check`, `test:unit`, and `test:smoke` automatically for any commit touching non-doc files (commits touching only `docs/` or `*.md` skip it).
+Note: `.husky/pre-commit` runs `lint`, `lint:server`, `check`, `test:unit`, `test:server`, and `test:smoke` automatically for any commit touching non-doc files (commits touching only `docs/` or `*.md` skip it).

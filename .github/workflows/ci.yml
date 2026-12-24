@@ -35,6 +35,36 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  server:
+    name: Server
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      # The same check as npm run lint:server, without building the linter first.
+      - uses: golangci/golangci-lint-action@v10.0.0
+        with:
+          version-file: .golangci-lint-version
+          working-directory: server
+      - run: node scripts/coverage.ts server
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-server
+          path: coverage/
+          if-no-files-found: error
+          retention-days: 1
+
   browser:
     name: Page and end-to-end tests
     runs-on: ubuntu-latest
@@ -65,7 +95,7 @@ jobs:
   # Runs only when all the tests above passed, because half of them would give numbers that are too low.
   coverage:
     name: Test coverage
-    needs: [checks, browser]
+    needs: [checks, server, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -76,6 +106,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
       - run: npm ci
       - uses: actions/download-artifact@v8
         with:
