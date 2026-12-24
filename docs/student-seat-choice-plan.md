@@ -447,7 +447,7 @@ For phones, tablets and computers.
 - The Go server and Cloudflare's `cloudflared` run as system services. Security updates install by themselves and restart the machine at 04:00 Taiwan time when needed.
 - `npm run deploy` builds on this computer, copies the new version over, restarts the server and checks that it answers. If it does not, the previous version comes back. The last three versions are kept. An update stops the site for a few seconds.
 - `docs/google-cloud.md`: the parts done by hand, which are billing, the Google sign-in client, the admin email address, the budget alert, how to go back a version, and how to switch the site off.
-- The same guide covers Cloudflare: create the tunnel, point your subdomain at it, and turn off features that add scripts to pages or keep copies of them. The tunnel's token and the JWT signing key are the only secrets. Both stay on the machine and never go into Git.
+- Terraform also makes the Cloudflare tunnel and points your subdomain at it ([0018](adr/0018-cloudflare-in-terraform.md)). The guide says which Cloudflare features must be off. The tunnel's token and the JWT signing key are the only secrets. Both stay on the machine and never go into Git.
 - `README.md`: rewritten for the hosted site, Go and React.
 
 **Before the first real class list**

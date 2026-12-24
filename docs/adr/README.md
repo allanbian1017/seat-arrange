@@ -19,8 +19,9 @@ Why the site is built the way it is. Each record covers one decision, the choice
 | [0013](0013-qr-codes-drawn-on-the-page.md) | QR codes drawn on the teacher's page | Accepted | 2026-12-24 |
 | [0014](0014-student-page-built-on-its-own.md) | The student page is a build of its own | Accepted | 2026-12-24 |
 | [0015](0015-deploying-over-googles-gateway.md) | Two shell scripts, copying over Google's gateway | Accepted; `setup.sh` part superseded by 0016 | 2026-12-24 |
-| [0016](0016-google-cloud-in-terraform.md) | Google Cloud described in Terraform | Accepted | 2026-12-24 |
+| [0016](0016-google-cloud-in-terraform.md) | Google Cloud described in Terraform | Accepted; Cloudflare part superseded by 0018 | 2026-12-24 |
 | [0017](0017-website-served-from-the-machine.md) | The website is served from the same machine | Accepted | 2026-12-24 |
+| [0018](0018-cloudflare-in-terraform.md) | Cloudflare described in Terraform, without its secrets | Accepted | 2026-12-24 |
 
 **Decided by** in each record says who made the choice: the user in chat, the plan where Spec v8 leaves the choice to it (its `[Delegated]` line), or Claude for choices made while building.
 

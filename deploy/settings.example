@@ -3,7 +3,10 @@
 # The Google Cloud project, which must have billing switched on
 PROJECT=my-seats-project
 
-# The address of the site, exactly as in Cloudflare and in the Google sign-in client
+# Your domain on Cloudflare
+DOMAIN=example.com
+
+# The address of the site, on that domain, exactly as in the Google sign-in client
 SITE_ORIGIN=https://seats.example.com
 
 # The one person who may change the list of teachers

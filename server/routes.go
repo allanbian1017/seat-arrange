@@ -188,6 +188,11 @@ func (s *Server) headers(next http.Handler) http.Handler {
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		if s.secure {
 			h.Set("Strict-Transport-Security", "max-age=31536000")
+			// Cloudflare tells how the visitor reached it. Without https, nobody can sign in.
+			if strings.Contains(r.Header.Get("Cf-Visitor"), `"scheme":"http"`) {
+				http.Redirect(w, r, s.origin+r.URL.RequestURI(), http.StatusPermanentRedirect)
+				return
+			}
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -211,7 +216,7 @@ func (s *Server) page(name string) http.HandlerFunc {
 }
 
 func (s *Server) html(w http.ResponseWriter, r *http.Request, name string) {
-	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Cache-Control", "no-store, no-transform") // so that Cloudflare adds no scripts to the page
 	http.ServeFile(w, r, filepath.Join(s.webDir, name))
 }
 

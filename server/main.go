@@ -28,6 +28,7 @@ type Server struct {
 	admin    string // email address
 	clientID string // of Google sign-in
 	key      []byte // signs our own tokens
+	origin   string // the site's address, https://…; empty on a developer's computer
 	secure   bool   // the site is reached over https
 	webDir   string // the built website
 	dev      *devClock
@@ -70,7 +71,7 @@ func setup(ctx context.Context, env func(string) string) (*Server, error) {
 		if err != nil || origin.Scheme != "https" || origin.Host == "" {
 			return nil, errors.New("SITE_ORIGIN must be the site's https address")
 		}
-		s.secure = true
+		s.origin, s.secure = "https://"+origin.Host, true
 		if s.key, err = os.ReadFile(env("JWT_KEY_FILE")); err != nil {
 			return nil, fmt.Errorf("JWT_KEY_FILE: %w", err)
 		}

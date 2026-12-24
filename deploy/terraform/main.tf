@@ -1,5 +1,6 @@
-# Everything the site needs in Google Cloud. deploy/setup.sh runs this with the values from deploy/settings.
-# Cloudflare, Google sign-in and the budget are set up by hand; see docs/google-cloud.md.
+# Everything the site needs in Google Cloud and Cloudflare. deploy/setup.sh runs this with the values from
+# deploy/settings. Google sign-in and the budget are set up by hand; see docs/google-cloud.md.
+# Never put a secret in here or in an output: Terraform keeps every value readable in its state file.
 
 terraform {
   required_version = ">= 1.9"
@@ -8,6 +9,10 @@ terraform {
       source  = "hashicorp/google"
       version = "~> 8.12"
     }
+    cloudflare = {
+      source  = "cloudflare/cloudflare"
+      version = "~> 5.30"
+    }
   }
 }
 
@@ -15,6 +20,8 @@ variable "project" { type = string }
 variable "region" { type = string }
 variable "zone" { type = string }
 variable "machine" { type = string }
+variable "domain" { type = string } # on Cloudflare: example.com
+variable "host" { type = string }   # of the site: seats.example.com
 
 provider "google" {
   project = var.project
@@ -27,6 +34,8 @@ resource "google_project_service" "used" {
   service            = "${each.key}.googleapis.com"
   disable_on_destroy = false
 }
+
+provider "cloudflare" {} # reads CLOUDFLARE_API_TOKEN
 
 # --- Database
 
@@ -127,4 +136,44 @@ resource "google_compute_instance" "seats" {
 
   # Debian updates itself. A newer image must not replace a machine that works.
   lifecycle { ignore_changes = [boot_disk[0].initialize_params[0].image] }
+}
+
+# --- Cloudflare Tunnel. Only this site's address: nothing here changes the rest of the domain
+
+data "cloudflare_zone" "domain" {
+  filter = { name = var.domain }
+}
+
+# Cloudflare chooses the secret itself, because one chosen here would end up in the state file.
+# setup.sh passes the token from Cloudflare to the machine.
+resource "cloudflare_zero_trust_tunnel_cloudflared" "seats" {
+  account_id = data.cloudflare_zone.domain.account.id
+  name       = "seats"
+  config_src = "cloudflare"
+}
+
+resource "cloudflare_zero_trust_tunnel_cloudflared_config" "seats" {
+  account_id = data.cloudflare_zone.domain.account.id
+  tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.seats.id
+  config = {
+    ingress = [
+      { hostname = var.host, service = "http://127.0.0.1:8080" },
+      { service = "http_status:404" },
+    ]
+  }
+}
+
+resource "cloudflare_dns_record" "seats" {
+  zone_id = data.cloudflare_zone.domain.zone_id
+  name    = var.host
+  type    = "CNAME"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.seats.id}.cfargotunnel.com"
+  proxied = true
+  ttl     = 1 # automatic
+  comment = "Seating chart site, made by Terraform"
+}
+
+# Where setup.sh asks Cloudflare for the tunnel's token
+output "tunnel" {
+  value = "accounts/${data.cloudflare_zone.domain.account.id}/cfd_tunnel/${cloudflare_zero_trust_tunnel_cloudflared.seats.id}"
 }

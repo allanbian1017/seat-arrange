@@ -223,3 +223,22 @@ func readSource(t *testing.T, name string) string {
 	}
 	return string(text)
 }
+
+func TestVisitorsWithoutHTTPS(t *testing.T) {
+	s := newSite(t)
+	s.origin, s.secure = "https://seats.example", true
+	for scheme, want := range map[string]int{"http": http.StatusPermanentRedirect, "https": http.StatusOK} {
+		r := httptest.NewRequest("GET", "/c/k7m2q9x4w8np?a=1", nil)
+		r.Header.Set("Cf-Visitor", `{"scheme":"`+scheme+`"}`)
+		a := s.browser().request(r)
+		if a.status != want {
+			t.Errorf("%s: %d", scheme, a.status)
+		}
+		if to := a.header.Get("Location"); scheme == "http" && to != "https://seats.example/c/k7m2q9x4w8np?a=1" {
+			t.Errorf("sent on to %q", to)
+		}
+		if scheme == "https" && !strings.Contains(a.header.Get("Cache-Control"), "no-transform") {
+			t.Error("Cloudflare may change the page")
+		}
+	}
+}
