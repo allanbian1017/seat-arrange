@@ -15,9 +15,21 @@ coverage/
 .DS_Store
 
 # Your own settings for deploying
-deploy/settings
+deploy/settings*
+!deploy/settings.example
 
 # Terraform's working files, and its record of what it made
 deploy/terraform/.terraform/
 *.tfstate
 *.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+crash*.log
+
+# Keys and passwords, should any ever be saved here
+.env*
+*.pem
+*.key
+*.token
+*credentials*.json

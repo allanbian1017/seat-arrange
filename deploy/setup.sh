@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makes everything in Google Cloud, then prepares the machine. Running it again is safe: it changes only what
+# Makes everything in Google Cloud and Cloudflare, then prepares the machine. Running it again is safe: it changes only what
 # differs, and brings the settings and the machine's software up to date. Start with docs/google-cloud.md.
 #   bash deploy/setup.sh         shows what will change, asks, and does it
 #   bash deploy/setup.sh plan    only shows it
@@ -8,11 +8,18 @@
 echo "Project: $PROJECT. Site: $SITE_ORIGIN. Admin: $ADMIN_EMAIL."
 echo "Google charges about 3.65 US dollars a month for the machine's internet address."
 
-echo "== Google Cloud"
+if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+  echo "Paste your Cloudflare API token. Nothing appears while you paste, and it is not saved."
+  read -r -s -p "Token: " CLOUDFLARE_API_TOKEN
+  echo
+fi
+export CLOUDFLARE_API_TOKEN
+
+echo "== Google Cloud and Cloudflare"
 # Terraform borrows the sign-in of gcloud for an hour, so there is no key to keep.
 GOOGLE_OAUTH_ACCESS_TOKEN=$(gc auth print-access-token)
 export GOOGLE_OAUTH_ACCESS_TOKEN
-export TF_VAR_project=$PROJECT TF_VAR_region=$REGION TF_VAR_zone=$ZONE TF_VAR_machine=$MACHINE
+export TF_VAR_project=$PROJECT TF_VAR_region=$REGION TF_VAR_zone=$ZONE TF_VAR_machine=$MACHINE TF_VAR_domain=$DOMAIN TF_VAR_host=$HOST
 tf() { terraform -chdir=deploy/terraform "$@"; }
 tf init -input=false >/dev/null
 case ${1:-} in
@@ -20,6 +27,7 @@ case ${1:-} in
   plan) tf plan; exit ;;
   *) echo "Unknown: $1" >&2; exit 1 ;;
 esac
+tunnel=$(tf output -raw tunnel)
 unset GOOGLE_OAUTH_ACCESS_TOKEN
 
 echo "Waiting until the machine answers…"
@@ -48,14 +56,11 @@ END
 COPYFILE_DISABLE=1 tar -C "$new" -cz . | on_machine 'set -e; t=$(mktemp -d); tar -xz -C "$t"; sudo bash "$t/machine.sh"; rm -rf "$t"'
 
 echo "== Cloudflare Tunnel"
-echo "Paste the tunnel's token. Nothing appears while you paste. Leave it empty to keep the one on the machine."
-read -r -s -p "Token: " token
-echo
-if [ -n "$token" ]; then
-  # Through the connection, so that it is never part of a command or a file on this computer.
-  printf '%s' "$token" | on_machine 'sudo sh -c "umask 077; cat > /etc/seats/tunnel.token.new && mv /etc/seats/tunnel.token.new /etc/seats/tunnel.token && systemctl restart cloudflared"'
-fi
-unset token
+# The token goes from Cloudflare through this script to the machine. It is never in a file here, nor part of a command.
+printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN" |
+  curl -fsS --config - "https://api.cloudflare.com/client/v4/$tunnel/token" |
+  node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0, "utf8")).result)' |
+  on_machine 'sudo sh -c "umask 077; cd /etc/seats && cat > token.new && test -s token.new && if cmp -s token.new tunnel.token; then rm token.new; else mv token.new tunnel.token && systemctl restart cloudflared; fi"'
 
 echo
 echo "Done. Now put the site on the machine with: npm run deploy"

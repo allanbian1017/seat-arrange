@@ -39,7 +39,7 @@ Edit the files in `src`, never the ones in `dist`, which each build replaces.
 - `src/_headers`, `src/_redirects`: what browsers may do on each page, and which page an address shows. Cloudflare reads them
 - `vite.config.ts`: how `dist` is built
 - `tests/`: the tests, described below
-- `deploy/`: the scripts and Terraform files for Google Cloud
+- `deploy/`: the scripts and Terraform files for Google Cloud and Cloudflare
 - `docs/`: the approved specs, the plan, the decision records and the hosting guide
 - `package.json`, `package-lock.json`: the packages used and their exact versions
 

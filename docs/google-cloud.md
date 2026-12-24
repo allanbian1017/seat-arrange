@@ -22,29 +22,31 @@ You need: a Google account with a payment card, your domain on Cloudflare, and t
 
 If teachers use school-managed Google accounts, the school's Google administrator may have to allow this app.
 
-### 3. Cloudflare Tunnel
-1. In the Cloudflare dashboard, open **Networking → Tunnels** (in some accounts **Zero Trust → Networks → Tunnels**) and create a tunnel named `seats`.
-2. Cloudflare shows a command to install it. Copy only the **token**, the long text at its end. Whoever has it can receive your visitors, so do not save it in a file or send it to anyone.
-3. Add a **published application** (or **public hostname**) to the tunnel: subdomain `seats`, your domain, service `HTTP`, address `localhost:8080`.
+### 3. Cloudflare
+1. In the Cloudflare dashboard, under **My Profile → API Tokens**, choose **Create Token → Custom token** and give it these permissions:
 
-Then, for this address, or for the whole domain if nothing else needs them, switch these **off**. They add scripts to pages, keep copies of them, or stop students with a puzzle:
-- Rocket Loader, Email Address Obfuscation, Zaraz, and automatic Web Analytics
-- Bot Fight Mode
-- Always Online, and any cache rule that says "cache everything"
+   | | | |
+   |---|---|---|
+   | Account | Cloudflare Tunnel | Edit |
+   | Zone | DNS | Edit |
+   | Zone | Zone | Read |
 
-Switch **Always Use HTTPS** on.
+   Under **Zone Resources**, include only your domain. Keep the token in a password manager: `setup.sh` asks for it on every run and does not save it.
+2. In the domain's settings, check that **Rocket Loader**, **Bot Fight Mode** and **Always Online** are off for this address. They can break the page or stop students with a puzzle. Also check that no cache rule says "cache everything" for it. The script does not touch these, because they can affect your other sites on the same domain.
+
+The script makes the tunnel and the address itself. If `seats` already exists as an address on your domain, it stops and changes nothing there.
 
 ### 4. The machine
 ```sh
 gcloud auth login
-cp deploy/settings.example deploy/settings   # then fill in the four values
-bash deploy/setup.sh                         # asks for the tunnel's token near the end
+cp deploy/settings.example deploy/settings   # then fill in the values
+bash deploy/setup.sh
 npm run deploy
 ```
 
-`setup.sh` first lets Terraform list what it will make: the database, network, server account and machine in Oregon. Type `yes` to go on. Then it prepares the machine. The database cannot be moved later without copying the data. If the script stops halfway, run it again; it carries on with what is missing. Google can take a few minutes to switch on its services the first time.
+`setup.sh` first lets Terraform list what it will make: the database, network, server account and machine in Oregon, and the tunnel and address in Cloudflare. Type `yes` to go on. Then it prepares the machine. The database cannot be moved later without copying the data. If the script stops halfway, run it again; it carries on with what is missing. Google can take a few minutes to switch on its services the first time.
 
-Everything it makes is described in [main.tf](../deploy/terraform/main.tf). Terraform notes what it made in `deploy/terraform/terraform.tfstate`, a file that Git ignores and that holds no secrets. **Keep it**, and run `setup.sh` from the same folder each time. Without the file, Terraform stops with "already exists" errors; see below.
+Everything it makes is described in [main.tf](../deploy/terraform/main.tf). Terraform notes what it made in `deploy/terraform/terraform.tfstate`, a file that Git ignores. It holds no keys or tokens, but it does describe your project, so do not share it. **Keep it**, and run `setup.sh` from the same folder each time. Without the file, Terraform stops with "already exists" errors; see below.
 
 ### 5. First visit
 Open your address and sign in with the admin's Google account. At `/admin`, add the teachers' email addresses.
@@ -73,8 +75,8 @@ gcloud compute instances start seats --zone=us-west1-b --project=my-seats-projec
 | See the versions | `npm run deploy:list`. The last three are kept |
 | Change the admin, the address or the client ID | Change `deploy/settings`, then `bash deploy/setup.sh`. The current admin loses that right |
 | See what differs from the description | `bash deploy/setup.sh plan`. It changes nothing |
-| Change something in Google Cloud | Change `deploy/terraform/main.tf`, then `bash deploy/setup.sh`. Read the list before typing `yes`, above all anything marked "destroyed" or "replaced" |
-| Replace the tunnel's token | Refresh it in Cloudflare, then `bash deploy/setup.sh` and paste the new one |
+| Change something in Google Cloud or Cloudflare | Change `deploy/terraform/main.tf`, then `bash deploy/setup.sh`. Read the list before typing `yes`, above all anything marked "destroyed" or "replaced" |
+| Replace the tunnel's token | Refresh it in Cloudflare, then `bash deploy/setup.sh`. It fetches the new one |
 | Read the server's log | `gcloud compute ssh seats --zone=us-west1-b --tunnel-through-iap --project=my-seats-project --command='sudo journalctl -u seats -n 100'` |
 
 Security updates install by themselves. If one needs a restart, that happens at 04:00 Taiwan time.
@@ -83,7 +85,7 @@ Security updates install by themselves. If one needs a restart, that happens at 
 
 - **The address shows a Cloudflare error.** Check in Cloudflare that the tunnel is "healthy". If it is, the server is the problem: read its log. If not, look at the machine in the Google console, then at the tunnel's log (as above, with `-u cloudflared`).
 - **Students are choosing right now.** Their periods stop while the machine is down, and go on afterwards with a full period for the interrupted student. If only Cloudflare or the internet has trouble, periods keep running. The teacher can end the turns and seat the rest by hand.
-- **The machine is broken.** Delete it, then run `bash deploy/setup.sh` and `npm run deploy`. Paste the tunnel's token again. No charts are lost, because they are in the database. Everyone has to sign in again.
+- **The machine is broken.** Delete it, then run `bash deploy/setup.sh` and `npm run deploy`. The script fetches the tunnel's token again. No charts are lost, because they are in the database. Everyone has to sign in again.
   ```sh
   gcloud compute instances delete seats --zone=us-west1-b --project=my-seats-project
   ```
@@ -93,12 +95,16 @@ Security updates install by themselves. If one needs a restart, that happens at 
 ## Switching the site off
 
 - **For a while:** stop the machine, as above. Its address then costs nothing, and the charts stay. The hourly clean-up also stops, so deleted charts and old codes are erased only after the next start.
-- **For good:** delete the project in the Google Cloud console, under **IAM & Admin → Settings → Shut down**. That deletes every chart and class list, after 30 days in which you can change your mind. Then delete the tunnel and its address in Cloudflare.
+- **For good:** delete the project in the Google Cloud console, under **IAM & Admin → Settings → Shut down**. That deletes every chart and class list, after 30 days in which you can change your mind. Then delete the tunnel, its address and the API token in Cloudflare.
 
 ## What is secret
 
-Only two things, and both stay on the machine in `/etc/seats`, never in Git:
-- **The signing key** for teachers' sessions, made on the machine. To sign everyone out, delete `/etc/seats/jwt.key` there and run `bash deploy/setup.sh`.
-- **The tunnel's token.**
+| What | Where it is |
+|---|---|
+| Signing key for teachers' sessions | Only on the machine, in `/etc/seats`. To sign everyone out, delete `jwt.key` there and run `bash deploy/setup.sh` |
+| The tunnel's token | Only on the machine, in `/etc/seats`, and at Cloudflare |
+| Your Cloudflare API token | In your password manager |
+
+The files `deploy/settings` and `terraform.tfstate` hold no secrets, but they do hold the admin's email address and your project's details. Git ignores both. A test before every commit, and again on GitHub, stops these files and anything that looks like a key or token.
 
 There are no database backups. They would keep deleted student data for longer than promised. Teachers can restore a deleted chart for 30 days.
