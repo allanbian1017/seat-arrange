@@ -25,6 +25,8 @@ await build({
   target: 'es2022',
   charset: 'utf8',
   logLevel: 'warning',
+  // Tells which source file each part came from, so scripts/coverage.ts can record what the tests run.
+  sourcemap: testing && process.env.COVERAGE ? 'inline' : false,
 });
 
 // A version on each link stops browsers from mixing cached files with new ones after an update.

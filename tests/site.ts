@@ -4,7 +4,20 @@ import { test as base, expect, type Page } from '@playwright/test';
 export { expect };
 
 /** Every test fails if the page throws, or contacts anything but its own address (spec constraint 9). */
-export const test = base.extend<{ watched: undefined }>({
+export const test = base.extend<{ recorded: undefined; watched: undefined }>({
+  /** Records which code runs on the page, if COVERAGE says where to; see scripts/coverage.ts. */
+  recorded: [async ({ page }, use) => {
+    const outputDir = process.env.COVERAGE;
+    if (!outputDir) { await use(undefined); return; }
+    await page.coverage.startJSCoverage({ resetOnNavigation: false });
+    await use(undefined);
+    const scripts = (await page.coverage.stopJSCoverage())
+      .filter(({ url }) => /\/app\.js(\?|$)/.test(url)) // the Excel reader is not ours
+      .map((script) => ({ ...script, url: 'http://site/app.js' })); // one test opens it from the folder
+    if (!scripts.length) return;
+    const { MCR } = await import('monocart-coverage-reports');
+    await MCR({ outputDir, logging: 'error' }).add(scripts);
+  }, { auto: true }],
   watched: [async ({ page, baseURL }, use) => {
     const problems: string[] = [];
     page.on('pageerror', (error) => problems.push(`Page error: ${error.message}`));

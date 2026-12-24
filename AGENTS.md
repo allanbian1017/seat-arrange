@@ -18,6 +18,7 @@ Use the `$architecture-decision-records` skill to record **all** architectural, 
 - `src/sheet.ts` — A4 landscape canvas rendering and PDF generation.
 - `src/app.ts`, `src/index.html`, `src/style.css` — Browser UI and persistence.
 - `build.ts` — Bundles `src/` into `upload/seating-chart/` (or `.test-site/` when passed `--test`). Never edit generated output in `upload/` or `.test-site/`.
+- `scripts/coverage.ts` — How much of `src/` the unit and browser tests together run.
 - `docs/` — Approved product specifications (`docs/*-spec.md`), implementation plans (`docs/*-plan.md`), and ADRs (`docs/adr/`).
 - `tests/` — Unit (`tests/unit`), page (`tests/page`), and end-to-end (`tests/e2e`) suites.
 
@@ -37,6 +38,7 @@ Run relevant checks before finishing a change:
 - `npm run build` — Type check + build `upload/seating-chart/`
 - `npm run test:unit` — Fast Node unit tests (`tests/unit/*.test.ts`)
 - `npm run test:smoke` — Playwright `@smoke` browser tests
+- `npm run test:coverage` — Runs all tests while recording what they use, then writes `coverage/summary.md`
 - `npm test` — Full unit + Playwright (`page` and `e2e`) test suite
 
 Note: `.husky/pre-commit` runs `lint`, `check`, `test:unit`, and `test:smoke` automatically for any commit touching non-doc files (commits touching only `docs/` or `*.md` skip it).

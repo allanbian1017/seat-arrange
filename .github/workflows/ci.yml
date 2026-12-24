@@ -18,8 +18,6 @@ jobs:
     name: Lint, unit tests, build
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    outputs:
-      coverage: ${{ steps.coverage_summary.outputs.coverage }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -28,37 +26,79 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - name: Run unit tests with coverage
-        id: unit_tests
-        env:
-          NODE_OPTIONS: >-
-            --test-reporter=spec --test-reporter-destination=stdout
-            --test-reporter=./tests/coverage-reporter.ts
-            --test-reporter-destination="${{ runner.temp }}/unit-coverage.md"
-        run: npm run test:coverage
-      - name: Publish unit coverage summary
-        id: coverage_summary
-        if: ${{ !cancelled() && steps.unit_tests.outcome != 'skipped' }}
-        run: |
-          report="$RUNNER_TEMP/unit-coverage.md"
-          if [[ -s "$report" ]]; then
-            cat "$report" >> "$GITHUB_STEP_SUMMARY"
-            {
-              echo 'coverage<<COVERAGE_END'
-              cat "$report"
-              echo 'COVERAGE_END'
-            } >> "$GITHUB_OUTPUT"
-          fi
+      - run: node scripts/coverage.ts unit
       - run: npm run build # includes the type check
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-unit
+          path: coverage/
+          if-no-files-found: error
+          retention-days: 1
+
+  browser:
+    name: Page and end-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: node scripts/coverage.ts browser
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-browser
+          path: coverage/
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
+
+  # Runs only when all the tests above passed, because half of them would give numbers that are too low.
+  coverage:
+    name: Test coverage
+    needs: [checks, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      coverage: ${{ steps.summary.outputs.coverage }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+          path: coverage
+      - run: node scripts/coverage.ts report
+      - id: summary
+        run: |
+          cat coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo 'coverage<<COVERAGE_END'
+            cat coverage/summary.md
+            echo 'COVERAGE_END'
+          } >> "$GITHUB_OUTPUT"
 
   coverage-comment:
-    name: Comment with unit coverage
-    needs: checks
+    name: Comment with test coverage
+    needs: coverage
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
-      needs.checks.outputs.coverage != ''
+      needs.coverage.outputs.coverage != ''
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -67,7 +107,7 @@ jobs:
       - uses: actions/github-script@v9
         continue-on-error: true
         env:
-          COVERAGE_REPORT: ${{ needs.checks.outputs.coverage }}
+          COVERAGE_REPORT: ${{ needs.coverage.outputs.coverage }}
         with:
           script: |
             const marker = '<!-- seat-arrange:unit-coverage -->';
@@ -83,23 +123,3 @@ jobs:
             } else {
               await github.rest.issues.createComment({ ...issue, body });
             }
-
-  browser:
-    name: Page and end-to-end tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps --only-shell chromium
-      - run: npx playwright test
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: playwright-traces
-          path: test-results/
-          retention-days: 7
