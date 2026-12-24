@@ -279,42 +279,44 @@ func TestStolenCode(t *testing.T) { // R6, R43: s1's code was stolen; s3 is choo
 }
 
 func TestAtTheSameMoment(t *testing.T) {
-	t.Parallel()
-	for range 3 {
-		g := play(t, 0, 80*minutes, "s1", "s2", "s3")
-		// Two browsers with the same code confirm different seats: only one seat is taken.
-		answers := make([]answer, 2)
-		both := func(jobs ...func()) {
-			var wait sync.WaitGroup
-			for _, job := range jobs {
-				wait.Go(job)
+	for i := range 3 { // side by side, because the emulator needs seconds to sort out two transactions
+		t.Run(fmt.Sprint(i), func(t *testing.T) {
+			t.Parallel()
+			g := play(t, 0, 80*minutes, "s1", "s2", "s3")
+			// Two browsers with the same code confirm different seats: only one seat is taken.
+			answers := make([]answer, 2)
+			both := func(jobs ...func()) {
+				var wait sync.WaitGroup
+				for _, job := range jobs {
+					wait.Go(job)
+				}
+				wait.Wait()
 			}
-			wait.Wait()
-		}
-		both(func() { answers[0] = g.confirm("s1", 1, 1) }, func() { answers[1] = g.confirm("s1", 1, 2) })
-		seat := func(a answer) string { return fmt.Sprint(a.body["seat"]) }
-		if answers[0].body["state"] != "seated" || seat(answers[0]) != seat(answers[1]) {
-			t.Error("different answers:", answers[0].text, answers[1].text)
-		}
-		if got := g.seats(); strings.Count(got, "s1") != 1 {
-			t.Error("seats:", got)
-		}
+			both(func() { answers[0] = g.confirm("s1", 1, 1) }, func() { answers[1] = g.confirm("s1", 1, 2) })
+			seat := func(a answer) string { return fmt.Sprint(a.body["seat"]) }
+			if answers[0].body["state"] != "seated" || seat(answers[0]) != seat(answers[1]) {
+				t.Error("different answers:", answers[0].text, answers[1].text)
+			}
+			if got := g.seats(); strings.Count(got, "s1") != 1 {
+				t.Error("seats:", got)
+			}
 
-		// s2 confirms while the teacher cancels s1's pick. Either order is fine, but not half of each.
-		g.at(10 * minutes)
-		both(func() { answers[0] = g.confirm("s2", 2, 1) },
-			func() { g.teacher.ok("POST", g.path+"/turns/cancel", obj{"studentId": "s1"}) })
-		g.refresh()
-		if g.round["status"] != "running" {
-			t.Fatal("the round ended with a student still waiting")
-		}
-		has := strings.Contains(g.seats(), "s2")
-		if (answers[0].body["state"] == "seated") != has || (g.student("s2")["pick"] != nil) != has || strings.Contains(g.seats(), "s1") {
-			t.Error("half done:", answers[0].text, g.seats())
-		}
-		if !has {
-			g.expect("s2", "waiting", 20*minutes, 30*minutes)
-		}
+			// s2 confirms while the teacher cancels s1's pick. Either order is fine, but not half of each.
+			g.at(10 * minutes)
+			both(func() { answers[0] = g.confirm("s2", 2, 1) },
+				func() { g.teacher.ok("POST", g.path+"/turns/cancel", obj{"studentId": "s1"}) })
+			g.refresh()
+			if g.round["status"] != "running" {
+				t.Fatal("the round ended with a student still waiting")
+			}
+			has := strings.Contains(g.seats(), "s2")
+			if (answers[0].body["state"] == "seated") != has || (g.student("s2")["pick"] != nil) != has || strings.Contains(g.seats(), "s1") {
+				t.Error("half done:", answers[0].text, g.seats())
+			}
+			if !has {
+				g.expect("s2", "waiting", 20*minutes, 30*minutes)
+			}
+		})
 	}
 }
 

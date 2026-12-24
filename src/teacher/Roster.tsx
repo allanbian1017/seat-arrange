@@ -5,9 +5,16 @@ import type { Student } from '../core.ts';
 import { useWords } from '../language.tsx';
 import type { Chart } from './useChart.ts';
 
-interface Props { chart: Chart; onEdit: () => void; onAdd: () => void; onDelete: () => void }
+interface Props {
+  chart: Chart;
+  /** Students chosen for student turns, in order. */
+  order: readonly string[];
+  onEdit: () => void;
+  onAdd: () => void;
+  onDelete: () => void;
+}
 
-export function Roster({ chart, onEdit, onAdd, onDelete }: Props) {
+export function Roster({ chart, order, onEdit, onAdd, onDelete }: Props) {
   const { T, t } = useWords();
   const { plan, picked } = chart;
   const seatOf = new Map<string, number>();
@@ -23,7 +30,8 @@ export function Roster({ chart, onEdit, onAdd, onDelete }: Props) {
 
   const person = (s: Student) => {
     const seat = seatOf.get(s.id);
-    const isPicked = picked?.student === s.id;
+    const place = order.indexOf(s.id) + 1;
+    const isPicked = picked?.student === s.id || place > 0;
     return (
       <li key={s.id}>
         <button
@@ -32,6 +40,7 @@ export function Roster({ chart, onEdit, onAdd, onDelete }: Props) {
           onFocus={() => { focused.current = s.id; }} onBlur={() => { focused.current = null; }}
         >
           <span className="no">{s.no}</span><span className="name">{s.name}</span>
+          {place > 0 && <span className="place">{place}</span>}
           {seat !== undefined && (
             <span className="where">
               <span aria-hidden="true">{T.seatShort(Math.floor(seat / plan.cols) + 1, (seat % plan.cols) + 1)}</span>

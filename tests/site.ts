@@ -2,6 +2,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { test as base, type BrowserContext, type BrowserContextOptions, expect, type Page } from '@playwright/test';
+import type { ChartAnswer } from '../src/api.ts';
 import { newPlan } from '../src/core.ts';
 import { answers, freePort } from '../scripts/firestore.ts';
 
@@ -182,4 +183,19 @@ export async function room(page: Page) {
 export async function seatAt(page: Page, row: number, col: number) {
   const cols = Number(await page.locator('#cols').inputValue());
   return page.locator('#grid [data-seat]').nth(row * cols + col);
+}
+
+/** The chart and its round as the server has them now, codes included. */
+export async function fromServer(page: Page): Promise<ChartAnswer> {
+  const answer = await page.request.get(`/api/charts/${page.url().split('#')[1]}`);
+  expect(answer.ok()).toBe(true);
+  return await answer.json() as ChartAnswer;
+}
+
+/** The page asks the server again when it comes back into view. */
+export const comeBack = (page: Page) => page.evaluate(() => { window.dispatchEvent(new Event('focus')); });
+
+/** Confirms a seat with a student's code, as the student page does. */
+export async function confirmSeat(site: Site, { link }: { link: string }, code: string, row: number, col: number) {
+  return (await site.post(`/api/c/${link}/confirm`, { code, row, col })).body;
 }

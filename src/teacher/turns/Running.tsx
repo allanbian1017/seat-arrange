@@ -1,0 +1,105 @@
+/* While students choose: who is choosing, who has chosen or missed, and what the teacher can do about it. */
+import { useState } from 'react';
+import type { Round, RoundStudent } from '../../api.ts';
+import { useWords } from '../../language.tsx';
+import { fromBox, periodText, toBox, toDate, upToMinute } from '../../time.ts';
+import { useAsk } from '../Ask.tsx';
+import { type Chart, label } from '../useChart.ts';
+import type { Saving } from '../useSaving.ts';
+import { classLink, printSlips, slipText } from './slips.tsx';
+
+export function Running({ chart, saving, round }: { chart: Chart; saving: Saving; round: Round }) {
+  const { T, t } = useWords();
+  const ask = useAsk();
+  const [copied, setCopied] = useState<string | null>(null); // what was copied last, or 'failed'
+  const [closing, setClosing] = useState('');
+  const [fresh, setFresh] = useState<string | null>(null); // the student whose code was just replaced
+
+  const when = (seconds: number) => T.dateTime(toDate(seconds));
+  const nameOf = (s: RoundStudent) => { const who = chart.person(s.studentId); return who ? label(who) : '?'; };
+  const send = (to: string, body?: unknown) => saving.send('POST', `/turns${to}`, body, chart.news);
+  const slips = (students: RoundStudent[]) => students.map((student) => ({ student, who: chart.person(student.studentId) }));
+
+  async function copy(key: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(key);
+    } catch { setCopied('failed'); }
+  }
+  async function cancel(s: RoundStudent) {
+    if (!await ask({ text: T.cancelPickAsk(nameOf(s)), yes: T.cancelPick })) return;
+    await saving.send('POST', '/turns/cancel', { studentId: s.studentId }, (answer) => { chart.news(answer); setFresh(s.studentId); });
+  }
+  async function end() {
+    if (await ask({ text: T.endTurnsAsk, yes: T.endTurns })) send('/end');
+  }
+
+  function news(s: RoundStudent) {
+    if (s.pick) return T.hasChosen(T.seatName(s.pick.row, s.pick.col));
+    if (s.start === null || s.end === null) return T.lostChance;
+    if (round.choosing === s.studentId) return T.choosingNow(when(Math.min(s.end, round.closeAt)));
+    const period = periodText(T, s.start, s.end);
+    return s.misses ? T.secondChance(period) : T.waitsFor(period);
+  }
+  const link = classLink(round);
+  const later = fromBox(closing);
+  const needed = upToMinute(round.needsUntil);
+  const freshOne = round.students.find((s) => s.studentId === fresh && !s.pick);
+
+  return (
+    <aside className="turns" id="turns" aria-label={T.turnsNow}>
+      <h2 {...t('turnsNow')} />
+      <p>{T.openFrom(periodText(T, round.openAt, round.closeAt))}</p>
+      <div className="field">
+        <span {...t('classLink')} />
+        <span className="pair">
+          <a href={link} id="class-link" target="_blank" rel="noreferrer">{link.replace(/^https?:\/\//, '')}</a>
+          <button type="button" onClick={() => copy('link', link)}>{copied === 'link' ? T.copied : T.copy}</button>
+        </span>
+      </div>
+      <button type="button" id="print-slips" className="primary" onClick={() => printSlips(chart.plan, round, slips(round.students), T)} {...t('printSlips')} />
+      {copied === 'failed' && <p className="issue" role="alert" {...t('copyFailed')} />}
+
+      {round.needsUntil > round.closeAt && (
+        <div className="notice" role="alert" id="not-enough-time">
+          <span>{T.notEnoughTime(when(needed))}</span>
+          <button type="button" disabled={saving.busy} onClick={() => send('/closing', { closeAt: needed })}>{T.extendTo(when(needed))}</button>
+        </div>
+      )}
+      {freshOne && <div className="notice" role="alert" id="new-code">{T.newCode(nameOf(freshOne))}</div>}
+
+      <ol className="order" id="order">
+        {round.students.map((s) => {
+          const who = nameOf(s);
+          return (
+            <li key={s.studentId} className={round.choosing === s.studentId ? 'now' : undefined}>
+              <span className="who">{who}</span>
+              <span className="when">{news(s)}</span>
+              <span className="buttons">
+                {s.pick ? <button type="button" className="quiet" disabled={saving.busy} aria-label={T.cancelPickFor(who)} onClick={() => cancel(s)}>{T.cancelPick}</button>
+                  : s.start !== null && (
+                    <>
+                      <button type="button" className="quiet" aria-label={T.copyFor(who)} onClick={() => copy(s.studentId, slipText(chart.plan, round, s, T))}>
+                        {copied === s.studentId ? T.copied : T.copy}
+                      </button>
+                      <button type="button" className="quiet" aria-label={T.printFor(who)} onClick={() => printSlips(chart.plan, round, slips([s]), T)}>{T.print}</button>
+                    </>
+                  )}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="field"><label htmlFor="closing" data-t="laterClosing">{T.laterClosing}</label>
+        <span className="pair">
+          <input id="closing" type="datetime-local" min={toBox(round.closeAt)} value={closing} onChange={(e) => setClosing(e.target.value)} />
+          <button
+            type="button" id="set-closing" disabled={saving.busy || later === null || later <= round.closeAt}
+            onClick={() => { send('/closing', { closeAt: later }); setClosing(''); }} {...t('setClosing')}
+          />
+        </span></div>
+      <button type="button" id="turns-end" disabled={saving.busy} onClick={end} {...t('endTurns')} />
+    </aside>
+  );
+}
