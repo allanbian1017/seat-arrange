@@ -16,7 +16,8 @@ function run(command: string, args: string[]) {
 }
 
 export default async function setup() {
-  const web = ['vite', 'build', '--outDir', '../.test-site/web', '--logLevel', 'warn'];
+  // Vite allows one build at a time. This one has a folder of its own, so `npm run dev` may go on meanwhile.
+  const web = ['vite', 'build', '--bypass-lock', '--outDir', '../.test-site/web', '--logLevel', 'warn'];
   await rm(`${root}.test-site/web`, { recursive: true, force: true });
   const [{ host, stop }] = await Promise.all([
     startFirestore(),
