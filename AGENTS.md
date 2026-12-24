@@ -1,0 +1,42 @@
+# AGENTS.md
+
+Instructions for AI coding agents working in this repository.
+
+## Recording Decisions (ADRs)
+
+Use the `$architecture-decision-records` skill to record **all** architectural, technical, and design decisions made in this repository.
+
+- Store ADRs under `docs/adr/` using the next sequential number and kebab-case filenames (`docs/adr/NNNN-short-title.md`), matching the existing ADR headings and keeping the table in `docs/adr/README.md` up to date.
+- Before implementing a change that introduces a new pattern, technology, data model, API/storage contract, security choice, or meaningful trade-off, check existing ADRs in `docs/adr/README.md` and create a new ADR following the `$architecture-decision-records` skill.
+- Never silently rewrite an `Accepted` ADR. When a decision changes, write a new ADR that supersedes the previous one, mark the old one `Superseded by` it, and update `docs/adr/README.md`.
+- Record context, `Decided by`, considered/rejected options, rationale, and honest trade-offs/consequences.
+
+## Repository Layout
+
+- `src/core.ts` — Pure class-list parsing and seating rules. Keep it free of DOM access so it stays runnable under Node unit tests.
+- `src/i18n.ts` — All user-facing strings in Traditional Chinese (default) and English. Keep Chinese terminology consistent (`學號` for student number, `直排` for columns, `橫排` for rows).
+- `src/sheet.ts` — A4 landscape canvas rendering and PDF generation.
+- `src/app.ts`, `src/index.html`, `src/style.css` — Browser UI and persistence.
+- `build.ts` — Bundles `src/` into `upload/seating-chart/` (or `.test-site/` when passed `--test`). Never edit generated output in `upload/` or `.test-site/`.
+- `docs/` — Approved product specifications (`docs/*-spec.md`), implementation plans (`docs/*-plan.md`), and ADRs (`docs/adr/`).
+- `tests/` — Unit (`tests/unit`), page (`tests/page`), and end-to-end (`tests/e2e`) suites.
+
+## Coding Conventions
+
+- Runtime/toolchain: Node 24+, TypeScript (`strict`, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `allowImportingTsExtensions` — include `.ts` extensions on relative imports).
+- Keep all UI wording in `src/i18n.ts` in both Traditional Chinese and English.
+- Consult `docs/` specs before changing user-facing behavior.
+- Follow Biome lint rules in `biome.json` (`npm run lint` treats warnings as errors).
+
+## Verification
+
+Run relevant checks before finishing a change:
+
+- `npm run lint` — Biome linter (`--error-on-warnings`)
+- `npm run check` — TypeScript type check (`tsc`)
+- `npm run build` — Type check + build `upload/seating-chart/`
+- `npm run test:unit` — Fast Node unit tests (`tests/unit/*.test.ts`)
+- `npm run test:smoke` — Playwright `@smoke` browser tests
+- `npm test` — Full unit + Playwright (`page` and `e2e`) test suite
+
+Note: `.husky/pre-commit` runs `lint`, `check`, `test:unit`, and `test:smoke` automatically for any commit touching non-doc files (commits touching only `docs/` or `*.md` skip it).
