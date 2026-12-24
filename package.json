@@ -19,6 +19,9 @@
     "dev": "node scripts/dev.ts",
     "build": "tsc && npm run build:web",
     "build:web": "vite build --emptyOutDir && vite build --mode student",
+    "deploy": "bash deploy/deploy.sh",
+    "deploy:back": "bash deploy/deploy.sh back",
+    "deploy:list": "bash deploy/deploy.sh list",
     "prepare": "husky"
   },
   "devDependencies": {

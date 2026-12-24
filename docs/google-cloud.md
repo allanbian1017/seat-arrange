@@ -1,0 +1,98 @@
+# Putting the site online
+
+One small Google machine runs the site. Cloudflare passes visitors on to it. Expect **about US$3.65 a month**; the [plan](student-seat-choice-plan.md#monthly-cost) shows why.
+
+You need: a Google account with a payment card, your domain on Cloudflare, and this folder on a computer with Node 24, Go and [`gcloud`](https://cloud.google.com/sdk/docs/install). The commands are for macOS or Linux. Allow about an hour. `seats.example.com` stands for your own address below.
+
+## Setting up, once
+
+### 1. Google Cloud project
+1. In the [Google Cloud console](https://console.cloud.google.com/projectcreate), create a project. Note its **project ID**.
+2. Under **Billing**, connect the project to a billing account. The free machine is one per billing account, so use an account that does not run one already.
+3. Under **Billing → Budgets & alerts**, create a budget of $10 for this project, with email alerts. It warns you; it does not stop the spending.
+
+### 2. Google sign-in
+1. In the console, open **Google Auth Platform** and fill in the app's name and your email address. Choose **External** as the audience.
+2. Add no scopes. The site asks only for the email address.
+3. Under **Audience**, press **Publish app**. While it is in testing, only people you list there can sign in.
+4. Under **Clients**, create a client of the type **Web application**:
+   - Authorized JavaScript origin: `https://seats.example.com`
+   - Authorized redirect URI: `https://seats.example.com/auth/google`
+5. Note the **client ID**. The site does not use the client secret.
+
+If teachers use school-managed Google accounts, the school's Google administrator may have to allow this app.
+
+### 3. Cloudflare Tunnel
+1. In the Cloudflare dashboard, open **Networking → Tunnels** (in some accounts **Zero Trust → Networks → Tunnels**) and create a tunnel named `seats`.
+2. Cloudflare shows a command to install it. Copy only the **token**, the long text at its end. Whoever has it can receive your visitors, so do not save it in a file or send it to anyone.
+3. Add a **published application** (or **public hostname**) to the tunnel: subdomain `seats`, your domain, service `HTTP`, address `localhost:8080`.
+
+Then, for this address, or for the whole domain if nothing else needs them, switch these **off**. They add scripts to pages, keep copies of them, or stop students with a puzzle:
+- Rocket Loader, Email Address Obfuscation, Zaraz, and automatic Web Analytics
+- Bot Fight Mode
+- Always Online, and any cache rule that says "cache everything"
+
+Switch **Always Use HTTPS** on.
+
+### 4. The machine
+```sh
+gcloud auth login
+cp deploy/settings.example deploy/settings   # then fill in the four values
+bash deploy/setup.sh                         # asks for the tunnel's token near the end
+npm run deploy
+```
+
+`setup.sh` makes the database and the machine in Oregon. The database cannot be moved later without copying the data. If the script stops halfway, run it again; it carries on with what is missing.
+
+### 5. First visit
+Open your address and sign in with the admin's Google account. At `/admin`, add the teachers' email addresses.
+
+## Before the first real class list
+
+- [ ] The address opens, and Google sign-in works
+- [ ] It works on the school's network, on a school computer, and on an iPhone and an Android phone using mobile data
+- [ ] A school-managed Google account can sign in, if teachers will use one
+- [ ] Someone who is not on the list is refused
+- [ ] A rehearsal with a made-up class and at least three students, one of them on a computer. One student misses their period, one pick is cancelled, and the machine is stopped for five minutes
+- [ ] Google's billing page agrees with the estimate afterwards
+
+To stop the machine for the rehearsal, and start it again (put your own project ID in place of `my-seats-project`, here and below):
+```sh
+gcloud compute instances stop seats --zone=us-west1-b --project=my-seats-project
+gcloud compute instances start seats --zone=us-west1-b --project=my-seats-project
+```
+
+## Every day
+
+| To | Do |
+|---|---|
+| Put a new version online | Commit it, then `npm run deploy`. The site stops for a few seconds. If the new version does not answer, the old one comes back by itself |
+| Go back a version | `npm run deploy:back`. Saved charts stay |
+| See the versions | `npm run deploy:list`. The last three are kept |
+| Change the admin, the address or the client ID | Change `deploy/settings`, then `bash deploy/setup.sh`. The current admin loses that right |
+| Replace the tunnel's token | Refresh it in Cloudflare, then `bash deploy/setup.sh` and paste the new one |
+| Read the server's log | `gcloud compute ssh seats --zone=us-west1-b --tunnel-through-iap --project=my-seats-project --command='sudo journalctl -u seats -n 100'` |
+
+Security updates install by themselves. If one needs a restart, that happens at 04:00 Taiwan time.
+
+## When something is wrong
+
+- **The address shows a Cloudflare error.** Check in Cloudflare that the tunnel is "healthy". If it is, the server is the problem: read its log. If not, look at the machine in the Google console, then at the tunnel's log (as above, with `-u cloudflared`).
+- **Students are choosing right now.** Their periods stop while the machine is down, and go on afterwards with a full period for the interrupted student. If only Cloudflare or the internet has trouble, periods keep running. The teacher can end the turns and seat the rest by hand.
+- **The machine is broken.** Delete it, then run `bash deploy/setup.sh` and `npm run deploy`. Paste the tunnel's token again. No charts are lost, because they are in the database. Everyone has to sign in again.
+  ```sh
+  gcloud compute instances delete seats --zone=us-west1-b --project=my-seats-project
+  ```
+
+## Switching the site off
+
+- **For a while:** stop the machine, as above. Its address then costs nothing, and the charts stay. The hourly clean-up also stops, so deleted charts and old codes are erased only after the next start.
+- **For good:** delete the project in the Google Cloud console, under **IAM & Admin → Settings → Shut down**. That deletes every chart and class list, after 30 days in which you can change your mind. Then delete the tunnel and its address in Cloudflare.
+
+## What is secret
+
+Only two things, and both stay on the machine in `/etc/seats`, never in Git:
+- **The signing key** for teachers' sessions, made on the machine. To sign everyone out, delete `/etc/seats/jwt.key` there and run `bash deploy/setup.sh`.
+- **The tunnel's token.**
+
+There are no database backups. They would keep deleted student data for longer than promised. Teachers can restore a deleted chart for 30 days.

@@ -13,3 +13,6 @@ playwright-report/
 coverage/
 
 .DS_Store
+
+# Your own settings for deploying
+deploy/settings

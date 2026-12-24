@@ -1,6 +1,6 @@
 # Student seat choice — implementation plan
 
-Plan for [Spec v9 · 482f88f1](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Nothing here is built yet.
+Plan for [Spec v9 · 482f88f1](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Everything here is built and tested on this computer. The Google Cloud and Cloudflare parts have not been run yet; [google-cloud.md](google-cloud.md) is the guide for that.
 
 **In short:** a Go server on one small, always-on Google machine keeps its data in Firestore, a NoSQL database. The React website is separate: only files, which Cloudflare serves for free. The machine and database fit Google's free tier, but the machine's internet address does not, so expect **about US$3.65 a month**. The work is seven pull requests. The first six can be built and tested on this computer without a Google Cloud account, but an early trial at the school after step 3 is worth doing.
 
@@ -320,6 +320,9 @@ All at `https://api-seat.…`. Only the website above may use them from a browse
 | Who | Address | Does |
 |---|---|---|
 | Anyone | `GET /auth/config`, `POST /auth/google`, `POST /auth/sign-out` | What Google's button needs, signing in and out |
+| Anyone | `GET /healthz` | Which version is running |
+| Tests on this computer | `POST /dev/sign-in` · `POST /dev/clock` | Exist only with the local test database |
+| Teacher | `GET /me` | Who is signed in |
 | Teacher | `GET, POST /charts` · `GET, PUT, DELETE /charts/{id}` · `POST …/restore` | List, create, open, save, delete, restore |
 | Teacher | `POST /charts/{id}/lock` · `…/unlock` | Save and lock or unlock all seats |
 | Teacher | `POST /charts/{id}/turns/check` | Every student's period and whatever is missing, without starting (R30) |
