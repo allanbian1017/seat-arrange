@@ -9,6 +9,42 @@ export interface SavedChart extends Plan {
   revision: number;
   updatedAt: number;
 }
+/** A round of student turns, as its teacher sees it. Every time is in seconds; see time.ts. */
+export interface Round {
+  link: string;
+  status: 'running' | 'ended';
+  endReason: 'finished' | 'closed' | 'teacher' | 'locked' | 'teacher_removed' | null;
+  openAt: number;
+  closeAt: number;
+  limitSeconds: number;
+  /** The closing time that leaves every waiting student the chances they have left. */
+  needsUntil: number;
+  /** The student whose period it is, or ''. */
+  choosing: string;
+  students: RoundStudent[];
+}
+export interface RoundStudent {
+  studentId: string;
+  code: string;
+  misses: number;
+  pick: { row: number; col: number; at: number } | null;
+  start: number | null;
+  end: number | null;
+}
+/** What the server answers about a chart. */
+export interface ChartAnswer { chart: SavedChart; round: Round | null; now: number }
+
+export interface Problem {
+  code: 'all_locked' | 'unknown_student' | 'seated_student' | 'no_students' | 'seats_missing' | 'limit' | 'open_past' | 'too_far' | 'too_short';
+  n?: number;
+}
+export interface TurnsCheck {
+  periods: { studentId: string; start: number; end: number }[];
+  problems: Problem[];
+  needsUntil: number;
+  now: number;
+}
+
 export interface ChartSummary { id: string; title: string; updatedAt: number; deletedAt: number | null; deleteAt: number | null }
 export interface Teacher { email: string; addedAt: number; removedAt: number | null; deleteAt: number | null }
 export interface Me { email: string; admin: boolean }
