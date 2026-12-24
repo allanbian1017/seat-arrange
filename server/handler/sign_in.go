@@ -54,6 +54,9 @@ func (h *Handler) signedIn(c *gin.Context) (string, error) {
 // teacherOnly lets in only signed-in teachers who are still on the allowed list.
 func (h *Handler) teacherOnly(c *gin.Context) {
 	email, err := h.signedIn(c)
+	if err == nil {
+		err = h.use.Uptime.Awake(c.Request.Context(), now(c))
+	}
 	if err != nil {
 		refuse(c, err)
 		return

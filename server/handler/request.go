@@ -40,7 +40,8 @@ var errBadRequest = &domain.Error{Kind: domain.Invalid, Code: "bad_request"}
 type emptyResp struct{}
 
 // read decodes the request, or answers that it cannot. Gin's own binding would let two things pass
-// that are refused here: fields nobody expects, and anything after the end.
+// that are refused here: fields nobody expects, so a page cannot slip in a time or a student, and
+// anything after the end.
 func read(c *gin.Context, into any) bool {
 	d := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20))
 	d.DisallowUnknownFields()

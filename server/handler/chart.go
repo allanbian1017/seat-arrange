@@ -25,7 +25,9 @@ type chartResp struct {
 }
 
 type chartStateResp struct {
-	Chart chartResp `json:"chart"`
+	Chart chartResp  `json:"chart"`
+	Round *roundResp `json:"round"` // the latest one, or null
+	Now   int64      `json:"now"`
 }
 
 func newChartStateResp(s *domain.ChartState) *chartStateResp {
@@ -38,6 +40,8 @@ func newChartStateResp(s *domain.ChartState) *chartStateResp {
 			Revision:  s.Chart.Revision,
 			UpdatedAt: s.Chart.UpdatedAt,
 		},
+		Round: newRoundResp(s.Round, s.Now),
+		Now:   s.Now,
 	}
 }
 

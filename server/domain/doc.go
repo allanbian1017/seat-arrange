@@ -6,7 +6,7 @@
 // told the moment its request arrived, and never looks at the clock. This package knows no web and
 // no database, and imports no other layer.
 //
-// Charts and teachers are also the documents in Firestore, which enforces none of this. See
-// docs/student-seat-choice-plan.md, "Database schema". Every time is a UNIX timestamp in whole
+// Charts, rounds and teachers are also the documents in Firestore, which enforces none of this.
+// See docs/student-seat-choice-plan.md, "Database schema". Every time is a UNIX timestamp in whole
 // seconds. A nil pointer is stored as null.
 package domain

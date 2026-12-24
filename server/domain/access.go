@@ -37,7 +37,7 @@ type AccessUsecase interface {
 	// AddTeacher also brings back a teacher who was removed less than 30 days ago, with their
 	// charts.
 	AddTeacher(ctx context.Context, address string, now int64) error
-	// RemoveTeacher signs the teacher out at once. Their charts wait 30 days.
+	// RemoveTeacher signs the teacher out at once. Their turns end, and their charts wait 30 days.
 	RemoveTeacher(ctx context.Context, address string, now int64) error
 }
 

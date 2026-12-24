@@ -8,6 +8,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"seats/domain"
+	"seats/domain/turns"
 	"seats/repo"
 	"seats/service"
 )
@@ -147,6 +148,18 @@ func (a *Access) RemoveTeacher(ctx context.Context, address string, now int64) e
 		}
 		if teacher.RemovedAt != nil {
 			return nil
+		}
+		// R52: the turns they are running end. Confirmed seats stay.
+		running, err := tx.RunningRoundsOf(email)
+		if err != nil {
+			return err
+		}
+		for i := range running {
+			running[i].Settle(now)
+			running[i].End(turns.TeacherRemoved)
+			if err := tx.SaveRound(&running[i]); err != nil {
+				return err
+			}
 		}
 		teacher.RemovedAt = new(now)
 		teacher.DeleteAt = new(now + domain.KeepDeleted)

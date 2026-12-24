@@ -13,7 +13,7 @@ type healthResp struct {
 // Routes lists every address of the server. The website has an address of its own, so there are no
 // pages here.
 //
-// Gin's logger is left out on purpose: it would write down every class link, once there are any. A
+// Gin's logger is left out on purpose: it would write down every class link. A
 // panic needs nothing from Gin either, because Go's own server stops just that request, and names
 // no address when it logs it.
 func (h *Handler) Routes() *gin.Engine {
@@ -35,6 +35,10 @@ func (h *Handler) Routes() *gin.Engine {
 	auth.POST("/google", h.googleSignIn)
 	auth.POST("/sign-out", h.signOut)
 
+	student := r.Group("/c/:link", h.begin, h.visitor)
+	student.POST("/status", h.studentStatus)
+	student.POST("/confirm", h.confirmSeat)
+
 	teacher := r.Group("", h.begin, h.teacherOnly)
 	get(teacher, "/me", h.me)
 	get(teacher, "/charts", h.listCharts)
@@ -45,6 +49,11 @@ func (h *Handler) Routes() *gin.Engine {
 	teacher.POST("/charts/:id/restore", h.restoreChart)
 	teacher.POST("/charts/:id/lock", h.lockChart)
 	teacher.POST("/charts/:id/unlock", h.unlockChart)
+	teacher.POST("/charts/:id/turns", h.startTurns)
+	teacher.POST("/charts/:id/turns/check", h.checkTurns)
+	teacher.POST("/charts/:id/turns/cancel", h.cancelPick)
+	teacher.POST("/charts/:id/turns/closing", h.setClosing)
+	teacher.POST("/charts/:id/turns/end", h.endTurns)
 
 	admin := teacher.Group("/teachers", h.adminOnly)
 	get(admin, "", h.listTeachers)
