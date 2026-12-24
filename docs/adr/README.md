@@ -20,6 +20,7 @@ Why the site is built the way it is. Each record covers one decision, the choice
 | [0014](0014-student-page-built-on-its-own.md) | The student page is a build of its own | Accepted | 2026-12-24 |
 | [0015](0015-deploying-over-googles-gateway.md) | Two shell scripts, copying over Google's gateway | Accepted; `setup.sh` part superseded by 0016 | 2026-12-24 |
 | [0016](0016-google-cloud-in-terraform.md) | Google Cloud described in Terraform | Accepted | 2026-12-24 |
+| [0017](0017-website-served-from-the-machine.md) | The website is served from the same machine | Accepted | 2026-12-24 |
 | [0020](0020-gin-and-layered-packages.md) | Gin, and the server divided into layers | Accepted; `model` and place of the interfaces superseded by 0021 | 2026-12-24 |
 | [0021](0021-domain-package-first.md) | Interfaces and models are defined first, in `domain` | Accepted; place of the database and Google interfaces superseded by 0024 | 2026-12-24 |
 | [0022](0022-each-layer-tested-alone.md) | Each layer of the server is tested alone, with mocks | Accepted | 2026-12-24 |
