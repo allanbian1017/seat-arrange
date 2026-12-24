@@ -1,4 +1,4 @@
-# Student seat choice in priority order — Spec v8 · d062150a
+# Student seat choice in priority order — Spec v9 · 482f88f1
 
 ## Spec
 
@@ -78,6 +78,7 @@
 65. [Proposed] When a student closes or reloads the page → the code has to be entered again, because the browser does not keep it. On a shared computer, a button clears the page for the next student
 66. When the server was stopped for longer than 1 minute → the student whose turn was interrupted gets a full time limit, and later periods move back. A shorter stop changes no periods (source: Q22)
 67. [Proposed] When a teacher has been signed in for 12 hours → they have to sign in again. Unsaved changes stay on the open page meanwhile
+68. When a student changes the time on their own device → it makes no difference. Only the server's clock decides whose period it is, and a seat chosen outside the student's period is refused (source: answer "User, PR #5 review 2026-12-24")
 
 **Constraints**
 1. The site has no server today. Each chart is saved only in the browser that made it (source: file "README.md", file "src/app.ts")
@@ -117,6 +118,7 @@
 - Student A1016 enters their code on a school computer → the page shows A1016 and their period, no names, and no other student's number
 - The teacher clears the list by mistake → undo brings everyone back. If they saved and closed the page, the list has to be imported again
 - The server restarts for 10 seconds during student 2's period → nothing moves. After a stop of 5 minutes, student 2 gets a full new period and later periods move back
+- Student 2 sets their device's clock from 10:02 to 10:10 → the page still says "not your turn yet". If they send a seat to the server anyway, it is refused and the seat stays empty
 
 **External contracts** — changed: a new server interface for student turns; your Cloudflare domain; Google sign-in for teachers and the admin; an admin page; the whole site is hosted on GCP; the folder version ends; charts move from the browser to the teacher's account, are saved with a button instead of automatically, and also record locks and turns · protected: charts in folder copies already handed out; Excel and CSV import; the PDF
 
@@ -156,6 +158,7 @@ Flow:
 | Failures, timing and repeats | A short server stop cannot be told apart from a normal restart | Q22 |
 | Other people or systems | An allowed email address is later given to another person | Q24, C18 |
 | Other people or systems | The site depends on one machine and on Cloudflare | Q25 |
+| Failures, timing and repeats | A student changes the clock on their device to choose early or late | R24, R68 |
 
 **Open questions / undefined cases**
 - Q1 [Decided] Students choose on their own phones, by opening a class link and entering a private code. A server checks codes and turns. Q21 later added tablets and computers (source: answer "User, chat 2026-12-24")

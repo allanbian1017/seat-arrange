@@ -1,6 +1,6 @@
 # Student seat choice — implementation plan
 
-Plan for [Spec v8 · d062150a](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Nothing here is built yet.
+Plan for [Spec v9 · 482f88f1](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Nothing here is built yet.
 
 **In short:** a Go server on one small, always-on Google machine serves a React website and keeps its data in Firestore, a NoSQL database. The machine and database fit Google's free tier, but the machine's internet address does not, so expect **about US$3.65 a month**. The work is seven pull requests. The first six can be built and tested on this computer without a Google Cloud account, but an early trial at the school after step 3 is worth doing.
 
@@ -70,7 +70,7 @@ I tried these rules in a throwaway script against timing examples from the spec 
 
 One transaction reads the round and the chart, settles the clock, checks everything, and saves both. It checks that the code is valid, that it is this student's period, and that the seat exists and is empty.
 
-- The time that counts is when the request reached the server, never the student's clock.
+- The time that counts is when the request reached the server. The student's device never sends a time, so changing its clock gains nothing (R68).
 - If the student already has a seat, the answer is that seat, whatever was sent. Confirming twice is therefore harmless (R46).
 - The request holds only a code and a seat. The student comes from the code, so it cannot name anyone else (R23).
 
@@ -400,7 +400,7 @@ Nothing changes for teachers, except that this is where the folder version ends 
 - After a round ends, students with a seat can still see it until the closing time (R40).
 - `server/heartbeat.go` (new): the server records every 20 seconds that it works. After a gap of more than 1 minute, from a stopped server or an unreachable database, it moves the periods of every running round back before it answers anyone. Doing this twice for the same stop must change nothing.
 
-**Done when** tests cover each decisive edge example that involves the server, plus: a student code refused by every teacher address, two confirmations at the same moment, a confirmation while the teacher cancels, a cancelled code used again, and a stop of 20 minutes.
+**Done when** tests cover each decisive edge example that involves the server, plus: a student code refused by every teacher address, two confirmations at the same moment, a confirmation while the teacher cancels, a cancelled code used again, a request that adds its own time, and a stop of 20 minutes.
 
 ### 5. Teacher's side of turns
 
@@ -425,10 +425,10 @@ For phones, tablets and computers.
 - The code box accepts pasting, ignores spaces, and fills itself from the slip's QR code (R63, R64).
 - **Shared computers** (R65): the code is kept only while the page is open, never saved in the browser. A "use another code" button clears the screen for the next student. Reloading asks for the code again. A teacher signed in on the same computer makes no difference to this page (R27).
 - The class link is short enough to type from a slip, for students at a computer.
-- The time left follows the server's clock, so a wrong clock on the student's device does not matter.
+- The time left and the opening of the seats follow the time the server sends, not the device's clock. A page changed to show the seats early still cannot choose, because the server refuses it (R68).
 - Tests run at phone, tablet and computer size, in Chromium and in WebKit, the engine iPhone browsers use, with the accessibility check.
 
-**Done when** one test with a teacher, a phone and a computer goes from start to PDF, including a missed period, a lost connection while confirming, and a page left open past closing. Another checks that no student answer contains a name or anyone else's number.
+**Done when** one test with a teacher, a phone and a computer goes from start to PDF, including a missed period, a lost connection while confirming, and a page left open past closing. Another sets the device's clock forward and back, and the student still cannot choose outside their period. A third checks that no student answer contains a name or anyone else's number.
 
 ### 7. Google Cloud and launch
 
@@ -456,9 +456,9 @@ For phones, tablets and computers.
 | 1 React | None new. Everything teachers can do today keeps working |
 | 2 Server and database | R17, R20, R26, R28, R49, R50 (deletion), R52 (sign-out, charts), R53, R67 |
 | 3 Accounts, saving, locks | R8, R9, R18, R19, R25, R31, R32 (locks), R33, R50, R51, R54, R56 to R59, R67 (unsaved changes) |
-| 4 Turns on the server | R1 to R7, R10 to R13, R21, R23, R24, R27, R32 (turns), R34, R35, R38, R40 to R48, R52 (turns), R62, R66 |
+| 4 Turns on the server | R1 to R7, R10 to R13, R21, R23, R24, R27, R32 (turns), R34, R35, R38, R40 to R48, R52 (turns), R62, R66, R68 |
 | 5 Teacher's side of turns | R14 to R16, R22 (slips), R29, R30, R36, R37, R39, R55, R64 (slips) |
-| 6 Student page | R3, R13, R22 (period), R24, R35, R40, R46 as the student sees them, R60, R61, R63 to R65 |
+| 6 Student page | R3, R13, R22 (period), R24, R35, R40, R46 as the student sees them, R60, R61, R63 to R65, R68 |
 
 ## Good to know
 
@@ -469,6 +469,6 @@ For phones, tablets and computers.
 - **Cloudflare or internet trouble:** if students cannot reach a server that is still working, it cannot tell, and periods keep running. The teacher can end the turns and start a new round.
 - **Distance:** each request travels to Oregon and back, so expect a short delay of a fraction of a second. The trial will show how it feels.
 - **Commits:** the checks before each commit will also start the Go server and the local database, so they need Go and Java and take a little longer.
-- **The seating chart spec** still says charts stay in the browser and are saved automatically. Spec v8 replaces those points. I suggest a new version of it after launch.
+- **The seating chart spec** still says charts stay in the browser and are saved automatically. Spec v9 replaces those points. I suggest a new version of it after launch.
 
 Sources: [Google sign-in and email addresses](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) · [shortuuid](https://github.com/lithammer/shortuuid) · [Google free tier](https://docs.cloud.google.com/free/docs/free-cloud-features) · [internet addresses and traffic](https://cloud.google.com/vpc/network-pricing) · [Firestore prices](https://cloud.google.com/firestore/pricing) · [Cloud Run prices](https://cloud.google.com/run/pricing) · [Firestore data model](https://firebase.google.com/docs/firestore/data-model) · [Firestore document size](https://docs.cloud.google.com/firestore/native/docs/storage-size) · [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/)
