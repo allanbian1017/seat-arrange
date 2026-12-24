@@ -37,7 +37,7 @@ Edit the files in `src`, never the ones in `dist`, which each build replaces.
 - `src/teacher/`, `src/student/`, `src/signin/`, `src/language.tsx`, `src/index.html`, `src/style.css`: the page itself
 - `vite.config.ts`: how `dist` is built
 - `tests/`: the tests, described below
-- `deploy/`: the scripts for Google Cloud
+- `deploy/`: the scripts and Terraform files for Google Cloud
 - `docs/`: the approved specs, the plan, the decision records and the hosting guide
 - `package.json`, `package-lock.json`: the packages used and their exact versions
 

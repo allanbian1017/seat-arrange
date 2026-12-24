@@ -443,7 +443,7 @@ For phones, tablets and computers.
 
 ### 7. Google Cloud and launch
 
-- `deploy/setup.sh`, which you run once. It creates the database, the `e2-micro` machine with a standard disk and Standard network tier, and a service account that may only use the database. No web port is open, and maintenance goes through Google's sign-in.
+- `deploy/setup.sh`, which you run once. With Terraform ([0016](adr/0016-google-cloud-in-terraform.md)) it creates the database, the `e2-micro` machine with a standard disk and Standard network tier, and a service account that may only use the database. No web port is open, and maintenance goes through Google's sign-in.
 - The Go server and Cloudflare's `cloudflared` run as system services. Security updates install by themselves and restart the machine at 04:00 Taiwan time when needed.
 - `npm run deploy` builds on this computer, copies the new version over, restarts the server and checks that it answers. If it does not, the previous version comes back. The last three versions are kept. An update stops the site for a few seconds.
 - `docs/google-cloud.md`: the parts done by hand, which are billing, the Google sign-in client, the admin email address, the budget alert, how to go back a version, and how to switch the site off.

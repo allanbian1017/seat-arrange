@@ -16,3 +16,8 @@ coverage/
 
 # Your own settings for deploying
 deploy/settings
+
+# Terraform's working files, and its record of what it made
+deploy/terraform/.terraform/
+*.tfstate
+*.tfstate.*
