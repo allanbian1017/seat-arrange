@@ -14,6 +14,10 @@ func (s *Server) clean(ctx context.Context, now int64) error {
 	return errors.Join(
 		s.cleanEach(ctx, "teachers", "deleteAt", now, s.eraseTeacher),
 		s.cleanEach(ctx, "charts", "deleteAt", now, s.eraseChart),
+		s.cleanEach(ctx, "rounds", "deleteAt", now, func(tx *firestore.Transaction, doc *firestore.DocumentSnapshot) error {
+			return tx.Delete(doc.Ref)
+		}),
+		s.cleanEach(ctx, "rounds", "codesDeleteAt", now, s.eraseCodes),
 	)
 }
 
@@ -47,20 +51,47 @@ func (s *Server) cleanEach(ctx context.Context, collection, field string, now in
 	return nil
 }
 
+// eraseChart deletes a chart with its rounds, which hold student numbers.
 func (s *Server) eraseChart(tx *firestore.Transaction, doc *firestore.DocumentSnapshot) error {
-	return tx.Delete(doc.Ref)
+	return s.eraseWith(tx, doc, s.db.Collection("rounds").Where("chartId", "==", doc.Ref.ID))
+}
+
+// eraseCodes also settles the round, so it can no longer be running.
+func (s *Server) eraseCodes(tx *firestore.Transaction, doc *firestore.DocumentSnapshot) error {
+	var round Round
+	if err := doc.DataTo(&round); err != nil {
+		return err
+	}
+	round.Settle(round.CloseAt)
+	for i := range round.Students {
+		round.Students[i].Code = ""
+	}
+	round.CodesDeleteAt = nil
+	return tx.Set(doc.Ref, round)
 }
 
 // eraseTeacher deletes a removed teacher with everything they owned.
 func (s *Server) eraseTeacher(tx *firestore.Transaction, doc *firestore.DocumentSnapshot) error {
-	owned, err := tx.Documents(s.db.Collection("charts").Where("owner", "==", doc.Ref.ID)).GetAll()
-	if err != nil {
-		return err
+	return s.eraseWith(tx, doc, s.db.Collection("charts").Where("owner", "==", doc.Ref.ID),
+		s.db.Collection("rounds").Where("owner", "==", doc.Ref.ID))
+}
+
+// eraseWith deletes a document and everything the queries find.
+func (s *Server) eraseWith(tx *firestore.Transaction, doc *firestore.DocumentSnapshot, queries ...firestore.Query) error {
+	refs := []*firestore.DocumentRef{doc.Ref}
+	for _, query := range queries { // all reads before the first write
+		found, err := tx.Documents(query).GetAll()
+		if err != nil {
+			return err
+		}
+		for _, d := range found {
+			refs = append(refs, d.Ref)
+		}
 	}
-	for _, d := range owned {
-		if err := tx.Delete(d.Ref); err != nil {
+	for _, ref := range refs {
+		if err := tx.Delete(ref); err != nil {
 			return err
 		}
 	}
-	return tx.Delete(doc.Ref)
+	return nil
 }

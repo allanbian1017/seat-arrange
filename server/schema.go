@@ -6,6 +6,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/lithammer/shortuuid/v4"
+
+	"seats/turns"
 )
 
 // The documents in Firestore, which enforces none of this. See docs/student-seat-choice-plan.md, "Database schema".
@@ -59,6 +61,20 @@ type Chart struct {
 	UpdatedAt int64   `firestore:"updatedAt"`
 	DeletedAt *int64  `firestore:"deletedAt"`
 	DeleteAt  *int64  `firestore:"deleteAt"`
+}
+
+// Round is one round of student turns. The document name is the last part of its class link.
+type Round struct {
+	turns.Round
+	ChartID       string `firestore:"chartId"`
+	Owner         string `firestore:"owner"`
+	CodesDeleteAt *int64 `firestore:"codesDeleteAt"` // the closing time; nil once the codes are gone
+	DeleteAt      int64  `firestore:"deleteAt"`      // until then, an old link says that choosing is closed
+}
+
+// closeAt sets the closing time and everything that follows from it.
+func (r *Round) closeAt(at int64) {
+	r.CloseAt, r.CodesDeleteAt, r.DeleteAt = at, pointer(at), at+keepDeleted
 }
 
 // problem says what is wrong with a chart sent by a page, or nothing if it can be stored.
@@ -164,6 +180,21 @@ func validID(id string) bool {
 		return false
 	}
 	return strings.Trim(id, shortuuid.DefaultAlphabet) == ""
+}
+
+// Small letters and digits, without those that look alike. Students may have to type a link from a slip.
+const linkAlphabet = "23456789abcdefghjkmnpqrstuvwxyz"
+
+const linkLength = 12
+
+// newLink uses the last characters, because the first ones of a shortuuid are not evenly random.
+func newLink() string {
+	id := shortuuid.NewWithAlphabet(linkAlphabet)
+	return id[len(id)-linkLength:]
+}
+
+func validLink(link string) bool {
+	return len(link) == linkLength && strings.Trim(link, linkAlphabet) == ""
 }
 
 func value[T any](p *T) T {

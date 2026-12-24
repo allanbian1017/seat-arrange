@@ -8,6 +8,8 @@ import (
 	"cloud.google.com/go/firestore"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+
+	"seats/turns"
 )
 
 func (s *Server) chartRef(id string) *firestore.DocumentRef {
@@ -57,30 +59,6 @@ func (s *Server) getChart(get getter, id, owner string) (*Chart, error) {
 	return &chart, nil
 }
 
-// changeChart reads a chart, changes it and stores it as the next revision, all or nothing.
-func (s *Server) changeChart(c *call, change func(chart *Chart) error) (chartView, error) {
-	id := c.r.PathValue("id")
-	var after *Chart
-	err := s.db.RunTransaction(c.ctx(), func(ctx context.Context, tx *firestore.Transaction) error {
-		chart, err := s.getChart(tx.Get, id, c.email)
-		if err != nil {
-			return err
-		}
-		if err := change(chart); err != nil {
-			return err
-		}
-		chart.Revision++
-		chart.UpdatedAt = c.now
-		chart.normalize()
-		after = chart
-		return tx.Set(s.chartRef(id), chart)
-	})
-	if err != nil {
-		return chartView{}, err
-	}
-	return viewChart(id, after), nil
-}
-
 type chartSummary struct {
 	ID        string `json:"id"`
 	Title     string `json:"title"`
@@ -124,7 +102,7 @@ func (s *Server) createChart(c *call) error {
 	if _, err := s.chartRef(id).Create(c.ctx(), chart); err != nil {
 		return err
 	}
-	return c.send(map[string]any{"chart": viewChart(id, chart)})
+	return c.send((&work{c: c, id: id, chart: chart}).answer())
 }
 
 func refuse(problem string) *failure {
@@ -132,15 +110,14 @@ func refuse(problem string) *failure {
 }
 
 func (s *Server) openChart(c *call) error {
-	id := c.r.PathValue("id")
-	chart, err := s.getChart(plain(c.ctx()), id, c.email)
+	w, err := s.load(c, nil)
 	if err != nil {
 		return err
 	}
-	if chart.DeletedAt != nil {
+	if w.chart.DeletedAt != nil {
 		return errNotFound
 	}
-	return c.send(map[string]any{"chart": viewChart(id, chart)})
+	return c.send(w.answer())
 }
 
 // savedChart is a whole chart sent by a page, with the revision it was made from.
@@ -150,74 +127,99 @@ type savedChart struct {
 }
 
 // adopt puts a chart sent by a page in place of the stored one, unless the stored one has moved on.
-func adopt(id string, chart *Chart, in *savedChart) error {
-	if chart.DeletedAt != nil {
+func (w *work) adopt(in *savedChart) error {
+	if w.chart.DeletedAt != nil {
 		return errNotFound
 	}
-	if in.Revision != chart.Revision {
-		return &failure{http.StatusConflict, "stale", map[string]any{"chart": viewChart(id, chart)}}
+	if w.running() {
+		return w.refuse("turns_running")
+	}
+	if in.Revision != w.chart.Revision {
+		return w.refuse("stale") // R26
 	}
 	if problem := in.problem(); problem != "" {
 		return refuse(problem)
 	}
-	if chart.AllLocked && !in.sameSeating(&chart.Content) {
-		return fail(http.StatusConflict, "all_locked")
+	if w.chart.AllLocked && !in.sameSeating(&w.chart.Content) {
+		return w.refuse("all_locked")
 	}
-	chart.Content = in.Content
+	w.chart.Content = in.Content
 	return nil
 }
 
-func (s *Server) save(c *call, then func(chart *Chart)) error {
+// unseat frees a student's seat, and with it the lock.
+func (c *Content) unseat(id string) {
+	for i, other := range c.Seats {
+		if other != nil && *other == id {
+			c.Seats[i] = nil
+		}
+	}
+	c.Locked = slices.DeleteFunc(c.Locked, func(other string) bool { return other == id })
+}
+
+func (s *Server) save(c *call, then func(w *work)) error {
 	var in savedChart
 	if err := c.read(&in); err != nil {
 		return err
 	}
-	view, err := s.changeChart(c, func(chart *Chart) error {
-		if err := adopt(c.r.PathValue("id"), chart, &in); err != nil {
+	return s.changeChart(c, func(w *work) error {
+		if err := w.adopt(&in); err != nil {
 			return err
 		}
-		then(chart)
+		then(w)
 		return nil
 	})
-	if err != nil {
-		return err
-	}
-	return c.send(map[string]any{"chart": view})
 }
 
-func (s *Server) saveChart(c *call) error { return s.save(c, func(*Chart) {}) }
+func (s *Server) saveChart(c *call) error { return s.save(c, func(*work) {}) }
 
+// lockChart also ends student turns (R42). The page's own copy is then not saved: it could only be older.
 func (s *Server) lockChart(c *call) error {
-	return s.save(c, func(chart *Chart) { chart.AllLocked = true })
+	var in savedChart
+	if err := c.read(&in); err != nil {
+		return err
+	}
+	return s.changeChart(c, func(w *work) error {
+		if w.running() {
+			w.round.End(turns.Locked)
+		} else if err := w.adopt(&in); err != nil {
+			return err
+		}
+		w.chart.AllLocked = true
+		return nil
+	})
 }
 
 func (s *Server) unlockChart(c *call) error {
-	return s.save(c, func(chart *Chart) { chart.AllLocked = false })
+	return s.save(c, func(w *work) { w.chart.AllLocked = false })
 }
 
 func (s *Server) deleteChart(c *call) error {
-	_, err := s.changeChart(c, func(chart *Chart) error {
-		if chart.DeletedAt == nil {
-			chart.DeletedAt = pointer(c.now)
-			chart.DeleteAt = pointer(c.now + keepDeleted)
+	return s.changeAndList(c, func(w *work) error {
+		if w.running() {
+			return w.refuse("turns_running")
+		}
+		if w.chart.DeletedAt == nil {
+			w.chart.DeletedAt = pointer(c.now)
+			w.chart.DeleteAt = pointer(c.now + keepDeleted)
 		}
 		return nil
 	})
-	if err != nil {
-		return err
-	}
-	return s.listCharts(c)
 }
 
 func (s *Server) restoreChart(c *call) error {
-	_, err := s.changeChart(c, func(chart *Chart) error {
-		if chart.DeleteAt != nil && *chart.DeleteAt <= c.now {
+	return s.changeAndList(c, func(w *work) error {
+		if w.chart.DeleteAt != nil && *w.chart.DeleteAt <= c.now {
 			return errNotFound
 		}
-		chart.DeletedAt, chart.DeleteAt = nil, nil
+		w.chart.DeletedAt, w.chart.DeleteAt = nil, nil
 		return nil
 	})
-	if err != nil {
+}
+
+// changeAndList answers with the list of charts, because that is the screen this happens on.
+func (s *Server) changeAndList(c *call, change func(w *work) error) error {
+	if _, err := s.changeInOneStep(c, change); err != nil {
 		return err
 	}
 	return s.listCharts(c)

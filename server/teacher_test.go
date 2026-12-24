@@ -18,6 +18,8 @@ var teacherAddresses = []string{
 	"GET /api/charts", "POST /api/charts",
 	"GET /api/charts/{id}", "PUT /api/charts/{id}", "DELETE /api/charts/{id}",
 	"POST /api/charts/{id}/restore", "POST /api/charts/{id}/lock", "POST /api/charts/{id}/unlock",
+	"POST /api/charts/{id}/turns/check", "POST /api/charts/{id}/turns", "POST /api/charts/{id}/turns/cancel",
+	"POST /api/charts/{id}/turns/closing", "POST /api/charts/{id}/turns/end",
 	"GET /api/teachers", "POST /api/teachers", "DELETE /api/teachers",
 }
 
@@ -54,8 +56,11 @@ func TestOnlyAllowedTeachersGetIn(t *testing.T) {
 	for _, address := range teacherAddresses {
 		method, at, _ := strings.Cut(address, " ")
 		if strings.Contains(at, "{id}") {
-			other.refused(method, strings.Replace(at, "/api/charts/{id}", path, 1), edit(class(3, 2, 5, 1), map[string]any{"revision": 1}),
-				http.StatusNotFound, "not_found") // R49
+			var body any = edit(class(3, 2, 5, 1), map[string]any{"revision": 1})
+			if strings.Contains(at, "turns") {
+				body = map[string]any{}
+			}
+			other.refused(method, strings.Replace(at, "/api/charts/{id}", path, 1), body, http.StatusNotFound, "not_found") // R49
 		}
 		if strings.Contains(at, "teachers") {
 			other.refused(method, at, map[string]any{"email": chen}, http.StatusForbidden, "not_admin") // R28

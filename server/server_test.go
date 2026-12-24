@@ -40,7 +40,8 @@ func newSite(t *testing.T) *site {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
 		t.Fatal("these tests need the local test database: npm run test:server")
 	}
-	db, err := firestore.NewClient(context.Background(), fmt.Sprintf("test-%d-%d", os.Getpid(), sites.Add(1)))
+	project := fmt.Sprintf("test-%d-%d", os.Getpid(), sites.Add(1))
+	db, err := firestore.NewClient(context.Background(), project)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,8 +66,24 @@ func newSite(t *testing.T) *site {
 }
 
 // at sets the clock to so many seconds after start.
-func (s *site) at(seconds int64) { s.seconds.Store(start + seconds) }
-func (s *site) later(by int64)   { s.seconds.Add(by) }
+func (s *site) at(seconds int64) { s.move(start + seconds) }
+func (s *site) later(by int64)   { s.move(s.seconds.Load() + by) }
+
+// move changes only the clock. The server counts as having worked all along; see stopped for the opposite.
+func (s *site) move(to int64) {
+	if err := s.record(context.Background(), to); err != nil {
+		s.t.Fatal(err)
+	}
+	s.seconds.Store(to)
+}
+
+// stopped is a server that last worked at one moment and starts again at another. Its memory is empty.
+func (s *site) stopped(from, to int64) {
+	s.at(from)
+	s.heart.last.Store(0)
+	s.guard = guard{visitors: map[string]*visitor{}, links: map[string]bool{}}
+	s.seconds.Store(start + to)
+}
 
 // browser keeps cookies, as a real one does.
 type browser struct {

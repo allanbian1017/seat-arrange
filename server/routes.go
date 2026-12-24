@@ -103,6 +103,9 @@ func (s *Server) teacher(h handler) http.HandlerFunc {
 			return err
 		}
 		c.email = email
+		if err := s.awake(c.ctx(), c.now); err != nil {
+			return err
+		}
 		return h(c)
 	})
 }
@@ -138,6 +141,16 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/charts/{id}/restore", s.teacher(s.restoreChart))
 	mux.HandleFunc("POST /api/charts/{id}/lock", s.teacher(s.lockChart))
 	mux.HandleFunc("POST /api/charts/{id}/unlock", s.teacher(s.unlockChart))
+
+	mux.HandleFunc("POST /api/charts/{id}/turns/check", s.teacher(s.checkTurns))
+	mux.HandleFunc("POST /api/charts/{id}/turns", s.teacher(s.startTurns))
+	mux.HandleFunc("POST /api/charts/{id}/turns/cancel", s.teacher(s.cancelPick))
+	mux.HandleFunc("POST /api/charts/{id}/turns/closing", s.teacher(s.setClosing))
+	mux.HandleFunc("POST /api/charts/{id}/turns/end", s.teacher(s.endTurns))
+
+	mux.HandleFunc("GET /c/{link}", func(w http.ResponseWriter, r *http.Request) { s.html(w, r, "student.html") })
+	mux.HandleFunc("POST /api/c/{link}/status", s.student(s.studentStatus))
+	mux.HandleFunc("POST /api/c/{link}/confirm", s.student(s.confirmSeat))
 
 	mux.HandleFunc("GET /api/teachers", s.adminOnly(s.listTeachers))
 	mux.HandleFunc("POST /api/teachers", s.adminOnly(s.addTeacher))

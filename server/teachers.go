@@ -7,6 +7,8 @@ import (
 	"cloud.google.com/go/firestore"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+
+	"seats/turns"
 )
 
 func (s *Server) teacherRef(email string) *firestore.DocumentRef {
@@ -101,6 +103,23 @@ func (s *Server) removeTeacher(c *call) error {
 		}
 		if t.RemovedAt != nil {
 			return nil
+		}
+		// R52: the turns they are running end. Confirmed seats stay.
+		running, err := tx.Documents(s.db.Collection("rounds").
+			Where("owner", "==", email).Where("status", "==", turns.Running)).GetAll()
+		if err != nil {
+			return err
+		}
+		for _, doc := range running {
+			var round Round
+			if err := doc.DataTo(&round); err != nil {
+				return err
+			}
+			round.Settle(c.now)
+			round.End(turns.TeacherRemoved)
+			if err := tx.Set(doc.Ref, round); err != nil {
+				return err
+			}
 		}
 		t.RemovedAt = pointer(c.now)
 		t.DeleteAt = pointer(c.now + keepDeleted)

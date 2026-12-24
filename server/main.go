@@ -32,11 +32,14 @@ type Server struct {
 	webDir   string // the built website
 	dev      *devClock
 
+	heart heartbeat
+	guard guard
+
 	verifyGoogle func(ctx context.Context, token string) (email string, err error)
 }
 
 func newServer(db *firestore.Client, now func() time.Time) *Server {
-	return &Server{db: db, now: now}
+	return &Server{db: db, now: now, guard: guard{visitors: map[string]*visitor{}, links: map[string]bool{}}}
 }
 
 func setup(ctx context.Context, env func(string) string) (*Server, error) {
@@ -131,13 +134,24 @@ func run() error {
 
 // work does what nobody asks for, until ctx ends.
 func (s *Server) work(ctx context.Context) {
-	clean := time.NewTicker(time.Hour)
+	beat, settle, clean := time.NewTicker(beatEvery), time.NewTicker(time.Minute), time.NewTicker(time.Hour)
+	defer beat.Stop()
+	defer settle.Stop()
 	defer clean.Stop()
+	s.try(ctx, "heartbeat", s.beat)
 	s.try(ctx, "clean-up", s.clean)
 	for {
 		select {
 		case <-ctx.Done():
+			// So that a planned restart is known to the second.
+			last, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			s.try(last, "last heartbeat", s.beat)
 			return
+		case <-beat.C:
+			s.try(ctx, "heartbeat", s.beat)
+		case <-settle.C:
+			s.try(ctx, "turns", s.settleAll)
 		case <-clean.C:
 			s.try(ctx, "clean-up", s.clean)
 		}
@@ -145,7 +159,7 @@ func (s *Server) work(ctx context.Context) {
 }
 
 func (s *Server) try(ctx context.Context, name string, job func(context.Context, int64) error) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	if err := job(ctx, s.now().Unix()); err != nil && ctx.Err() == nil {
 		log.Printf("%s: %v", name, err)

@@ -195,6 +195,10 @@ func (s *Server) devSetClock(c *call) error {
 		return err
 	}
 	if in.Seconds > 0 {
+		// Only the clock moves; the server did not stop. So the heartbeat goes ahead first.
+		if err := s.record(c.ctx(), s.now().Unix()+in.Seconds); err != nil {
+			return err
+		}
 		s.dev.ahead.Add(int64(time.Duration(in.Seconds) * time.Second))
 	}
 	return c.send(map[string]any{"now": s.now().Unix()})
