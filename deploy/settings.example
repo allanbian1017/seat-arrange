@@ -6,6 +6,10 @@ PROJECT=my-seats-project
 # Your domain on Cloudflare
 DOMAIN=example.com
 
+# yes: turn off Rocket Loader, Always Online and Bot Fight Mode for the whole domain, because they break this site.
+# no: leave them alone, if another site on the domain needs them. Then see docs/google-cloud.md.
+DOMAIN_SETTINGS=yes
+
 # The address of the site, on that domain, exactly as in the Google sign-in client
 SITE_ORIGIN=https://seats.example.com
 

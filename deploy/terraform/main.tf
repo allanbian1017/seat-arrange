@@ -20,8 +20,9 @@ variable "project" { type = string }
 variable "region" { type = string }
 variable "zone" { type = string }
 variable "machine" { type = string }
-variable "domain" { type = string } # on Cloudflare: example.com
-variable "host" { type = string }   # of the site: seats.example.com
+variable "domain" { type = string }        # on Cloudflare: example.com
+variable "host" { type = string }          # of the site: seats.example.com
+variable "domain_settings" { type = bool } # may this change settings of the whole domain?
 
 provider "google" {
   project = var.project
@@ -138,11 +139,35 @@ resource "google_compute_instance" "seats" {
   lifecycle { ignore_changes = [boot_disk[0].initialize_params[0].image] }
 }
 
-# --- Cloudflare Tunnel. Only this site's address: nothing here changes the rest of the domain
+# --- Domain. It has to be on Cloudflare already. This only reads it, so Terraform can never delete it
 
 data "cloudflare_zone" "domain" {
   filter = { name = var.domain }
+  lifecycle {
+    postcondition {
+      condition     = self.status == "active"
+      error_message = "The domain is not active on Cloudflare yet (its state is ${self.status}). Finish that in the Cloudflare dashboard first."
+    }
+  }
 }
+
+# Settings of the whole domain. These features break the site: they change its pages, show old copies of them, or
+# stop students with a puzzle. Turning DOMAIN_SETTINGS off later leaves them as they are.
+resource "cloudflare_zone_setting" "off" {
+  for_each   = var.domain_settings ? toset(["rocket_loader", "always_online"]) : []
+  zone_id    = data.cloudflare_zone.domain.zone_id
+  setting_id = each.key
+  value      = "off"
+}
+
+resource "cloudflare_bot_management" "off" {
+  count      = var.domain_settings ? 1 : 0
+  zone_id    = data.cloudflare_zone.domain.zone_id
+  fight_mode = false
+  enable_js  = false
+}
+
+# --- Cloudflare Tunnel and the site's address
 
 # Cloudflare chooses the secret itself, because one chosen here would end up in the state file.
 # setup.sh passes the token from Cloudflare to the machine.

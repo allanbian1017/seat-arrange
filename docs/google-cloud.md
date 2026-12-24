@@ -22,19 +22,26 @@ You need: a Google account with a payment card, your domain on Cloudflare, and t
 
 If teachers use school-managed Google accounts, the school's Google administrator may have to allow this app.
 
-### 3. Cloudflare
-1. In the Cloudflare dashboard, under **My Profile → API Tokens**, choose **Create Token → Custom token** and give it these permissions:
+### 3. Domain and Cloudflare
+Your domain has to be **Active** in the Cloudflare dashboard. A domain bought from Cloudflare is active from the start.
+
+1. Under **My Profile → API Tokens**, choose **Create Token → Custom token** and give it these permissions:
 
    | | | |
    |---|---|---|
    | Account | Cloudflare Tunnel | Edit |
-   | Zone | DNS | Edit |
    | Zone | Zone | Read |
+   | Zone | DNS | Edit |
+   | Zone | Zone Settings | Edit |
+   | Zone | Bot Management | Edit |
 
    Under **Zone Resources**, include only your domain. Keep the token in a password manager: `setup.sh` asks for it on every run and does not save it.
-2. In the domain's settings, check that **Rocket Loader**, **Bot Fight Mode** and **Always Online** are off for this address. They can break the page or stop students with a puzzle. Also check that no cache rule says "cache everything" for it. The script does not touch these, because they can affect your other sites on the same domain.
+2. Decide on `DOMAIN_SETTINGS` in the next step. **Rocket Loader, Always Online and Bot Fight Mode** can break the page or stop students with a puzzle, and they work for a whole domain at once.
+   - `yes` turns them off for the whole domain. Choose this if the domain has no other site, or none that needs them.
+   - `no` leaves them alone, and the token does not need the last two permissions. Make sure yourself that they do not affect this address.
+3. If you ever made a cache rule that says "cache everything", exclude this address from it.
 
-The script makes the tunnel and the address itself. If `seats` already exists as an address on your domain, it stops and changes nothing there.
+The script makes the tunnel and the address. Cloudflare provides the `https` certificate by itself. If the address already exists on your domain, it stops and does not change it. It never touches other addresses, and it cannot delete or move the domain.
 
 ### 4. The machine
 ```sh

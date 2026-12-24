@@ -1,7 +1,11 @@
 # What must stay true whatever changes here. Runs without a Google or Cloudflare account: terraform test
 
 mock_provider "google" {}
-mock_provider "cloudflare" {}
+mock_provider "cloudflare" {
+  mock_data "cloudflare_zone" {
+    defaults = { status = "active" }
+  }
+}
 
 variables {
   project = "test"
@@ -10,6 +14,8 @@ variables {
   machine = "seats"
   domain  = "example.com"
   host    = "seats.example.com"
+
+  domain_settings = true
 }
 
 run "free_and_closed" {
@@ -43,4 +49,23 @@ run "free_and_closed" {
     condition     = cloudflare_dns_record.seats.name == "seats.example.com" && cloudflare_dns_record.seats.proxied && cloudflare_zero_trust_tunnel_cloudflared_config.seats.config.ingress[0].hostname == "seats.example.com"
     error_message = "Only the site's own address may lead to the tunnel."
   }
+}
+
+run "domain_left_alone" {
+  command = plan
+  variables { domain_settings = false }
+
+  assert {
+    condition     = length(cloudflare_zone_setting.off) == 0 && length(cloudflare_bot_management.off) == 0
+    error_message = "With DOMAIN_SETTINGS=no, nothing may change for the whole domain."
+  }
+}
+
+run "domain_not_ready" {
+  command = plan
+  override_data {
+    target = data.cloudflare_zone.domain
+    values = { status = "pending" }
+  }
+  expect_failures = [data.cloudflare_zone.domain]
 }
