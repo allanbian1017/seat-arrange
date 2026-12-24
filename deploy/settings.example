@@ -1,0 +1,13 @@
+# Copy this file to deploy/settings and fill it in. Git ignores the copy. Nothing in it is a secret.
+
+# The Google Cloud project, which must have billing switched on
+PROJECT=my-seats-project
+
+# The address of the site, exactly as in Cloudflare and in the Google sign-in client
+SITE_ORIGIN=https://seats.example.com
+
+# The one person who may change the list of teachers
+ADMIN_EMAIL=admin@example.com
+
+# From the Google sign-in client; ends in .apps.googleusercontent.com
+GOOGLE_CLIENT_ID=

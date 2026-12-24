@@ -26,6 +26,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: shellcheck -x -S warning deploy/*.sh
       - run: node scripts/coverage.ts unit
       - run: npm run build # includes the type check
       - uses: actions/upload-artifact@v7

@@ -16,3 +16,6 @@ coverage/
 server/.bin/
 
 .DS_Store
+
+# Your own settings for deploying
+deploy/settings
