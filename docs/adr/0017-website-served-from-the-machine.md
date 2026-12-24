@@ -1,6 +1,6 @@
 # 0017: The website is served from the same machine
 
-- **Status:** Accepted, 2026-12-24, for the first version
+- **Status:** Superseded by [0026](0026-website-on-cloudflare.md). Accepted, 2026-12-24, for the first version
 - **Decided by:** The user, in chat, after comparing the cost
 
 ## Context

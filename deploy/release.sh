@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs on the machine as root, and changes which version of the site is running.
+# Runs on the machine as root, and changes which version of the server is running.
 #   release.sh install <version>   installs the files next to this script; goes back if they do not work
 #   release.sh back                goes back to the version before the current one
 #   release.sh list

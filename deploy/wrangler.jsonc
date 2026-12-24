@@ -1,0 +1,10 @@
+// The website on Cloudflare: only the files in dist/. deploy.sh adds the address and the version.
+{
+  "name": "seats-website",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "../dist" },
+  // Only at our own address, not at one of Cloudflare's as well
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false
+}

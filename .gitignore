@@ -17,6 +17,9 @@ server/.bin/
 
 .DS_Store
 
+# Made by Cloudflare's program while deploying
+.wrangler/
+
 # Your own settings for deploying
 deploy/settings*
 !deploy/settings.example
