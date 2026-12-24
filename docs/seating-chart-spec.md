@@ -98,5 +98,3 @@ A first version is already built. All six questions are answered and recorded be
 - [Proposed] items to remove:
 - Anything missing or wrong:
 - Approve Spec v3 (yes or no): yes, approved in chat on 2026-12-23
-
-Previous versions: [v1](seating-chart-spec-v1.md), [v2](seating-chart-spec-v2.md).
