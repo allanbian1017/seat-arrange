@@ -1,0 +1,173 @@
+/* What can go wrong for a student, and a whole round with everyone in it. R numbers are in docs/student-seat-choice-spec.md. */
+import { readFileSync } from 'node:fs';
+import { devices, type Page } from '@playwright/test';
+import { api, comeBack, confirmSeat, enterCode, expect, fromServer, listOf, openChart, pasteList, room, startTurns, test } from '../site.ts';
+
+const state = (page: Page, name: string) => expect(page.locator('main')).toHaveAttribute('data-state', name);
+
+test('wrong codes, and a link that does not exist', async ({ page, teacher, site }) => { // R40, R41
+  const { round } = await startTurns(site, teacher);
+  const code = round!.students[0]!.code;
+  await enterCode(page, round!.link, code.toLowerCase());
+  await expect(page.locator('#trouble')).toContainText('代碼不正確');
+  for (let i = 0; i < 4; i++) {
+    await page.locator('#code').fill(`wrong${i}`);
+    const answer = page.waitForResponse(/status$/);
+    await page.locator('#enter').click();
+    await answer;
+  }
+  await expect(page.locator('#trouble')).toContainText(/請等 (30|2\d) 秒/);
+  await expect(page.locator('#enter')).toBeDisabled();
+
+  await page.context().clearCookies();
+  await enterCode(page, 'k7m2q9x4w8np', code);
+  await expect(page.locator('#trouble')).toContainText('找不到這個連結');
+});
+
+test('a cancelled code stops working on an open page', async ({ page, teacher, site }) => { // R6
+  const { round, cookie, path } = await startTurns(site, teacher);
+  const { studentId, code } = round!.students[0]!;
+  await confirmSeat(site, round!, code, 3, 3);
+  await enterCode(page, round!.link, code);
+  await state(page, 'seated');
+  await site.post(`${path}/turns/cancel`, { studentId }, cookie);
+  await comeBack(page);
+  await state(page, 'code');
+  await expect(page.locator('#trouble')).toContainText('這個代碼已失效');
+  let asked = 0;
+  page.on('request', () => { asked++; });
+  await comeBack(page);
+  await page.waitForTimeout(300);
+  expect(asked).toBe(0); // an old page must not use up the browser's five wrong codes
+});
+
+test('a seat taken in the meantime', async ({ page, teacher, site }) => {
+  const { round } = await startTurns(site, teacher);
+  await enterCode(page, round!.link, round!.students[0]!.code);
+  await state(page, 'choosing');
+  // Only the server can see this happen, so its answer is made up here.
+  await page.route('**/confirm', async (route) => {
+    const status = await (await page.request.post(route.request().url().replace('confirm', 'status'), {
+      data: { code: round!.students[0]!.code },
+    })).json();
+    status.room.taken[9] = true;
+    await route.fulfill({
+      status: 409, json: { error: 'taken', status },
+      headers: { 'Access-Control-Allow-Origin': site.url, 'Access-Control-Allow-Credentials': 'true' },
+    });
+  }, { times: 1 });
+  await page.locator('[data-seat="9"]').click();
+  await page.locator('#confirm').click();
+  await expect(page.locator('#trouble')).toContainText('已經有人了');
+  await expect(page.locator('[data-seat="9"]')).toHaveClass(/full/);
+  await expect(page.locator('#confirm')).toBeDisabled();
+  await page.locator('[data-seat="10"]').click();
+  await expect(page.locator('#trouble')).toHaveCount(0);
+  await page.locator('#confirm').click();
+  await state(page, 'seated');
+});
+
+test('no answer to a student holds a name or anyone else\'s number', async ({ page, teacher, site }) => { // R13, R60
+  const answers: string[] = [];
+  page.on('response', async (r) => { if (r.url().startsWith(`${api}/c/`)) answers.push(await r.text()); });
+  const { round } = await startTurns(site, teacher);
+  const code = round!.students[1]!.code; // 102
+  await enterCode(page, round!.link, 'wrong');
+  await expect(page.locator('#trouble')).toBeVisible();
+  await enterCode(page, round!.link, code);
+  await state(page, 'waiting');
+  await site.later(600);
+  await comeBack(page);
+  await state(page, 'choosing');
+  await page.locator('[data-seat="9"]').click();
+  await page.locator('#confirm').click();
+  await state(page, 'seated');
+  await site.later(4 * 1200);
+  await comeBack(page);
+  await state(page, 'closed');
+  await expect.poll(() => answers.length).toBe(5);
+  const all = answers.join('\n');
+  expect(all).toContain('"102"');
+  expect(all).not.toContain('王小');
+  for (const no of ['101', '103', '104', '105', '106']) expect(all).not.toContain(`"${no}"`);
+  for (const id of ['s1', 's2', 's3', 's5']) expect(all).not.toContain(`"${id}"`);
+  for (const other of round!.students) if (other.code !== code) expect(all).not.toContain(other.code);
+});
+
+test('a whole round: a teacher, a phone and a computer', { tag: '@smoke' }, async ({ page, teacher, site, someoneElse }) => {
+  test.setTimeout(30_000);
+  await openChart(page, teacher);
+  await pasteList(page, listOf(4));
+  await page.locator('#choose-students').click();
+  for (const no of ['1', '2', '3', '4']) await page.locator('.person', { hasText: `S${no}` }).click();
+  await expect(page.locator('#turns-start')).toBeEnabled();
+  await page.locator('#turns-start').click();
+  await expect(page.locator('#print-slips')).toBeVisible();
+  const { round } = await fromServer(page);
+  /** To so many minutes after the opening. The periods of 10 minutes stay where they are, however early anyone chooses (R2). */
+  const to = async (minutes: number) => site.later(round!.openAt + minutes * 60 + 1 - await site.later(0));
+  const [one, two, three, four] = round!.students.map((s) => s.code) as [string, string, string, string];
+  const phone = await someoneElse(devices['Pixel 7']);
+  const computer = await someoneElse();
+  const pick = async (on: Page, seat: number) => {
+    await state(on, 'choosing');
+    await on.locator(`[data-seat="${seat}"]`).click();
+    await on.locator('#confirm').click();
+  };
+
+  // Student 1 opens the page before the round and leaves it open. The seats appear by themselves.
+  await phone.goto(`/c/${round!.link}#${one}`);
+  await phone.locator('#enter').click();
+  await state(phone, 'waiting');
+  await to(0);
+  await comeBack(phone);
+  // The connection drops after the server has the seat, before the phone hears about it (R46)
+  await phone.route('**/confirm', async (route) => { await route.fetch(); await route.abort(); }, { times: 1 });
+  await phone.route('**/status', (route) => route.abort());
+  await pick(phone, 0);
+  await expect(phone.locator('#trouble')).toContainText('還不確定座位是否已儲存');
+  await phone.locator('#confirm').click();
+  await state(phone, 'seated');
+  await expect(phone.locator('#my-seat')).toHaveText('第 1 橫排第 1 直排');
+  await phone.unroute('**/status');
+  await comeBack(page);
+  await expect(page.locator('#order li').first()).toContainText('已選第 1 橫排第 1 直排');
+
+  // Student 2 misses the first period, student 3 chooses, and student 4 misses both
+  await to(10);
+  await enterCode(computer, round!.link, two);
+  await state(computer, 'choosing');
+  await to(20);
+  await comeBack(computer);
+  await expect(computer.locator('h2')).toHaveText('你錯過了第一次的時段'); // R3
+  await expect(computer.locator('#period')).toContainText('–');
+  await phone.locator('#another').click();
+  await phone.locator('#code').fill(three);
+  await phone.locator('#enter').click();
+  await pick(phone, 1);
+  await state(phone, 'seated');
+  await to(40); // the second chances start after the last student
+  await comeBack(computer);
+  await pick(computer, 7);
+  await expect(computer.locator('#my-seat')).toHaveText('第 2 橫排第 1 直排');
+
+  // Student 4 picks a seat, but leaves the page open past the closing time
+  await to(50);
+  await enterCode(phone, round!.link, four);
+  await state(phone, 'choosing');
+  await phone.locator('[data-seat="8"]').click();
+  await to(80);
+  await phone.locator('#confirm').click();
+  await state(phone, 'closed'); // R24, R35
+
+  await page.bringToFront();
+  await comeBack(page);
+  await expect(page.locator('#status')).toContainText('學生選位已結束。1 位學生沒有選位');
+  const seats = (await room(page)).slice(-2);
+  expect(seats).toEqual([['2', '', '', '', '', '', ''], ['1', '3', '', '', '', '', '']]);
+  await page.locator('.waiting .person').click();
+  await page.locator('[data-seat="8"]').click();
+  const download = page.waitForEvent('download');
+  await page.locator('#pdf').click();
+  expect(readFileSync(await (await download).path()).toString('latin1')).toMatch(/^%PDF-/);
+});
