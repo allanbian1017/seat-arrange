@@ -16,8 +16,10 @@ Use the `$architecture-decision-records` skill to record **all** architectural, 
 - `src/core.ts` — Pure class-list parsing and seating rules. Keep it free of DOM access so it stays runnable under Node unit tests.
 - `src/i18n.ts` — All user-facing strings in Traditional Chinese (default) and English. Keep Chinese terminology consistent (`學號` for student number, `直排` for columns, `橫排` for rows).
 - `src/sheet.ts` — A4 landscape canvas rendering and PDF generation.
-- `src/app.ts`, `src/index.html`, `src/style.css` — Browser UI and persistence.
-- `build.ts` — Bundles `src/` into `upload/seating-chart/` (or `.test-site/` when passed `--test`). Never edit generated output in `upload/` or `.test-site/`.
+- `src/language.tsx` — The language in use. Components take wording from `useWords()`: `T.key`, or `{...t('key')}` for an element holding only that text.
+- `src/teacher/` — The teacher's screens in React. `useChart.ts` holds the chart being edited, with undo and selection.
+- `src/index.html`, `src/style.css` — The page itself and its look.
+- `vite.config.ts` — Builds `src/` into `dist/` (or `.test-site/` for the browser tests). Never edit generated output in either.
 - `scripts/coverage.ts` — How much of `src/` the unit and browser tests together run.
 - `docs/` — Approved product specifications (`docs/*-spec.md`), implementation plans (`docs/*-plan.md`), and ADRs (`docs/adr/`).
 - `tests/` — Unit (`tests/unit`), page (`tests/page`), and end-to-end (`tests/e2e`) suites.
@@ -35,7 +37,7 @@ Run relevant checks before finishing a change:
 
 - `npm run lint` — Biome linter (`--error-on-warnings`)
 - `npm run check` — TypeScript type check (`tsc`)
-- `npm run build` — Type check + build `upload/seating-chart/`
+- `npm run build` — Type check + build `dist/`
 - `npm run test:unit` — Fast Node unit tests (`tests/unit/*.test.ts`)
 - `npm run test:smoke` — Playwright `@smoke` browser tests
 - `npm run test:coverage` — Runs all tests while recording what they use, then writes `coverage/summary.md`

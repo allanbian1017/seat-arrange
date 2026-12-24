@@ -16,10 +16,12 @@
   color: var(--ink);
 }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); }
+body { margin: 0; background: var(--paper); }
+#root { min-height: 100dvh; display: flex; flex-direction: column; }
 h1, h2, h3, p { margin: 0; }
 h2 { font-size: 17px; }
 [hidden] { display: none !important; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* for screen readers */
 
 button, input, textarea { font: inherit; color: inherit; }
 button {
@@ -49,7 +51,7 @@ button.primary:disabled { background: var(--floor); border-color: var(--line); c
 
 main { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 272px minmax(0, 1fr); }
 @media (min-width: 861px) {
-  body { height: 100dvh; min-height: 460px; }
+  #root { height: 100dvh; min-height: 460px; }
 }
 
 /* Class list */
@@ -141,14 +143,14 @@ main { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 27
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex: 1; min-height: 36px; }
 #status-actions { display: flex; gap: 8px; }
 
-/* Class list dialog */
+/* Dialogs */
 dialog {
   width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 24px; color: inherit;
   border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 20px 60px rgb(23 33 29 / .3);
 }
 dialog::backdrop { background: rgb(23 33 29 / .45); }
-#list-form { display: grid; gap: 14px; }
-#list-form p { color: var(--muted); }
+.dialog-form { display: grid; gap: 14px; }
+.dialog-form p { color: var(--muted); }
 .file-row { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px dashed #93a099; border-radius: var(--radius); }
 #file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 dialog.drop .file-row { background: var(--pick-soft); border-color: var(--ink); }
@@ -180,7 +182,6 @@ dialog.drop .file-row { background: var(--pick-soft); border-color: var(--ink); 
 #print-page { display: none; }
 @page { size: A4 landscape; margin: 0; }
 @media print {
-  body { display: block; min-height: 0; }
   body > * { display: none !important; }
   #print-page { display: block !important; }
   #print-page img { display: block; width: 100vw; height: 99.5vh; object-fit: contain; }

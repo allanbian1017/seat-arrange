@@ -1,8 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { languages } from '../../src/i18n.ts';
+import { DEFAULT, languages } from '../../src/i18n.ts';
 
 const { en, 'zh-Hant': zh } = languages;
+
+test('Chinese is the default, and nothing in it is left empty or in English only', () => {
+  assert.equal(DEFAULT, 'zh-Hant');
+  const same = (Object.keys(en) as (keyof typeof en)[]).filter((key) => en[key] === '' || zh[key] === '' || en[key] === zh[key]);
+  assert.deepEqual(same, []);
+});
 
 test('English uses singular and plural', () => {
   assert.equal(en.found(1), '1 student found');

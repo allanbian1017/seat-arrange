@@ -12,8 +12,7 @@ export const test = base.extend<{ recorded: undefined; watched: undefined }>({
     await page.coverage.startJSCoverage({ resetOnNavigation: false });
     await use(undefined);
     const scripts = (await page.coverage.stopJSCoverage())
-      .filter(({ url }) => /\/app\.js(\?|$)/.test(url)) // the Excel reader is not ours
-      .map((script) => ({ ...script, url: 'http://site/app.js' })); // one test opens it from the folder
+      .filter(({ url }) => /\/assets\/(?!xlsx|cpexcel)/.test(url)); // the Excel reader is not ours
     if (!scripts.length) return;
     const { MCR } = await import('monocart-coverage-reports');
     await MCR({ outputDir, logging: 'error' }).add(scripts);

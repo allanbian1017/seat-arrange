@@ -1,9 +1,8 @@
 # Third-party packages: restored by npm install
 node_modules/
-vendor/
 
 # Made by npm run build
-upload/
+dist/
 
 # Made by the browser tests
 .test-site/

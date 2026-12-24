@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import * as C from '../../src/core.ts';
 import type { ClassList, Plan } from '../../src/core.ts';
-import * as Text from '../../src/i18n.ts';
 import { pdfFromJpeg } from '../../src/sheet.ts';
 
 const pairs = (r: ClassList) => r.students.map((s) => [s.no, s.name]);
@@ -61,16 +59,6 @@ test('reads UTF-8, Big5 and GBK files', () => {
   const gbk = [0xd1, 0xa7, 0xba, 0xc5, 0x2c, 0xd0, 0xd5, 0xc3, 0xfb, 0x0a, 0x31, 0x2c, 0xc0, 0xee, 0xbb, 0xaa];
   assert.equal(C.decodeText(Uint8Array.from(gbk)), '学号,姓名\n1,李华');
   assert.equal(C.decodeText(new TextEncoder().encode('\uFEFF學號')), '學號');
-});
-
-test('every label named in index.html exists as fixed text in both languages', () => {
-  assert.equal(Text.DEFAULT, 'zh-Hant');
-  const html = readFileSync(new URL('../../src/index.html', import.meta.url), 'utf8');
-  const keys = [...html.matchAll(/data-t(?:-label|-placeholder)?="(\w+)"/g)].map((m) => m[1]!);
-  assert.ok(keys.length > 20);
-  for (const words of Object.values(Text.languages)) {
-    for (const key of keys) assert.equal(typeof (words as Record<string, unknown>)[key], 'string', key);
-  }
 });
 
 test('names alone get numbers', () => {

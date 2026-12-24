@@ -47,6 +47,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:smoke # on the website as teachers get it; the next run is not minified
       - run: node scripts/coverage.ts browser
       - uses: actions/upload-artifact@v7
         with:
