@@ -7,10 +7,10 @@ if [ ! -f deploy/settings ]; then
   echo "Copy deploy/settings.example to deploy/settings and fill it in first. See docs/google-cloud.md." >&2
   exit 1
 fi
-PROJECT='' DOMAIN='' SITE_ORIGIN='' ADMIN_EMAIL='' GOOGLE_CLIENT_ID=''
+PROJECT='' DOMAIN='' DOMAIN_SETTINGS='' SITE_ORIGIN='' ADMIN_EMAIL='' GOOGLE_CLIENT_ID=''
 # shellcheck source=deploy/settings.example
 . deploy/settings
-for name in PROJECT DOMAIN SITE_ORIGIN ADMIN_EMAIL GOOGLE_CLIENT_ID; do
+for name in PROJECT DOMAIN DOMAIN_SETTINGS SITE_ORIGIN ADMIN_EMAIL GOOGLE_CLIENT_ID; do
   [ -n "${!name}" ] || { echo "$name is empty in deploy/settings." >&2; exit 1; }
 done
 case $SITE_ORIGIN in
@@ -20,8 +20,14 @@ case $SITE_ORIGIN in
 esac
 HOST=${SITE_ORIGIN#https://}
 case $HOST in
+  *.*."$DOMAIN") echo "Use an address right under $DOMAIN, such as seats.$DOMAIN. Cloudflare's free certificate covers no deeper ones." >&2; exit 1 ;;
   "$DOMAIN" | *."$DOMAIN") ;;
   *) echo "SITE_ORIGIN is not on the domain in DOMAIN." >&2; exit 1 ;;
+esac
+
+case $DOMAIN_SETTINGS in
+  yes | no) ;;
+  *) echo "DOMAIN_SETTINGS must be yes or no." >&2; exit 1 ;;
 esac
 
 # shellcheck disable=SC2034 # used by setup.sh

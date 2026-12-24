@@ -20,6 +20,8 @@ echo "== Google Cloud and Cloudflare"
 GOOGLE_OAUTH_ACCESS_TOKEN=$(gc auth print-access-token)
 export GOOGLE_OAUTH_ACCESS_TOKEN
 export TF_VAR_project=$PROJECT TF_VAR_region=$REGION TF_VAR_zone=$ZONE TF_VAR_machine=$MACHINE TF_VAR_domain=$DOMAIN TF_VAR_host=$HOST
+TF_VAR_domain_settings=$([ "$DOMAIN_SETTINGS" = yes ] && echo true || echo false)
+export TF_VAR_domain_settings
 tf() { terraform -chdir=deploy/terraform "$@"; }
 tf init -input=false >/dev/null
 case ${1:-} in
