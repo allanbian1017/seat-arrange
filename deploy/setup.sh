@@ -5,7 +5,7 @@
 #   bash deploy/setup.sh plan    only shows it
 . "$(dirname "$0")/common.sh"
 
-echo "Project: $PROJECT. Site: $SITE_ORIGIN. Admin: $ADMIN_EMAIL."
+echo "Project: $PROJECT. Website: $WEB_ORIGIN. Server: $API_ORIGIN. Admin: $ADMIN_EMAIL."
 echo "Google charges about 3.65 US dollars a month for the machine's internet address."
 
 if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
@@ -19,7 +19,7 @@ echo "== Google Cloud and Cloudflare"
 # Terraform borrows the sign-in of gcloud for an hour, so there is no key to keep.
 GOOGLE_OAUTH_ACCESS_TOKEN=$(gc auth print-access-token)
 export GOOGLE_OAUTH_ACCESS_TOKEN
-export TF_VAR_project=$PROJECT TF_VAR_region=$REGION TF_VAR_zone=$ZONE TF_VAR_machine=$MACHINE TF_VAR_domain=$DOMAIN TF_VAR_host=$HOST
+export TF_VAR_project=$PROJECT TF_VAR_region=$REGION TF_VAR_zone=$ZONE TF_VAR_machine=$MACHINE TF_VAR_domain=$DOMAIN TF_VAR_host=${API_ORIGIN#https://}
 TF_VAR_domain_settings=$([ "$DOMAIN_SETTINGS" = yes ] && echo true || echo false)
 export TF_VAR_domain_settings
 tf() { terraform -chdir=deploy/terraform "$@"; }
@@ -48,10 +48,9 @@ trap 'rm -rf "$new"' EXIT
 cp deploy/machine.sh deploy/seats.service deploy/cloudflared.service "$new/"
 cat > "$new/server.env" <<END
 GOOGLE_CLOUD_PROJECT=$PROJECT
-SITE_ORIGIN=$SITE_ORIGIN
+WEB_ORIGIN=$WEB_ORIGIN
 ADMIN_EMAIL=$ADMIN_EMAIL
 GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID
-WEB_DIR=/opt/seats/current/web
 ADDRESS=127.0.0.1:8080
 END
 # shellcheck disable=SC2016 # for the shell on the machine
@@ -65,4 +64,4 @@ printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN" |
   on_machine 'sudo sh -c "umask 077; cd /etc/seats && cat > token.new && test -s token.new && if cmp -s token.new tunnel.token; then rm token.new; else mv token.new tunnel.token && systemctl restart cloudflared; fi"'
 
 echo
-echo "Done. Now put the site on the machine with: npm run deploy"
+echo "Done. Now put the server and the website online with: npm run deploy"

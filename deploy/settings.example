@@ -6,12 +6,16 @@ PROJECT=my-seats-project
 # Your domain on Cloudflare
 DOMAIN=example.com
 
-# yes: turn off Rocket Loader, Always Online and Bot Fight Mode for the whole domain, because they break this site.
-# no: leave them alone, if another site on the domain needs them. Then see docs/google-cloud.md.
+# yes: for the whole domain, turn off Rocket Loader, Always Online and Bot Fight Mode, which break this site, and
+#      always use https.
+# no: leave all four alone, if another site on the domain needs them. Then see docs/google-cloud.md.
 DOMAIN_SETTINGS=yes
 
-# The address of the site, on that domain, exactly as in the Google sign-in client
-SITE_ORIGIN=https://seats.example.com
+# The address people open, exactly as in the Google sign-in client. Cloudflare serves the website there.
+WEB_ORIGIN=https://seat.example.com
+
+# The address of the server, which the website asks for everything. Both addresses are on the domain above.
+API_ORIGIN=https://api-seat.example.com
 
 # The one person who may change the list of teachers
 ADMIN_EMAIL=admin@example.com

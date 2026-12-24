@@ -1,9 +1,10 @@
-/* Changing versions on the machine, tried in a temporary folder. `systemctl` and `curl` are made-up programs: the
- * "server" answers with the version it was started with, unless that version has a file named "broken". */
+/* Putting versions online, tried in temporary folders. First release.sh, which changes versions on the machine.
+ * `systemctl` and `curl` are made-up programs: the "server" answers with the version it was started with, unless that
+ * version has a file named "broken". */
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -75,4 +76,117 @@ test('going back, step by step, until there is nothing older', (t) => {
   assert.equal(last.status, 1);
   assert.match(last.stderr, /no version before/);
   assert.equal(m.up(), '20270101-a');
+});
+
+/* deploy.sh on this computer, with made-up programs for everything outside it. They write
+ * down what was asked of them, in `log`. */
+function computer(t: TestContext, settings: Record<string, string> = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'seats-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  mkdirSync(join(dir, 'deploy'));
+  mkdirSync(join(dir, 'bin'));
+  for (const name of ['common.sh', 'deploy.sh', 'release.sh']) copyFileSync(new URL(`../../deploy/${name}`, import.meta.url), join(dir, 'deploy', name));
+  const all = {
+    PROJECT: 'test', DOMAIN: 'example.com', DOMAIN_SETTINGS: 'no', WEB_ORIGIN: 'https://seat.example.com',
+    API_ORIGIN: 'https://api-seat.example.com', ADMIN_EMAIL: 'admin@example.com', GOOGLE_CLIENT_ID: 'x', ...settings,
+  };
+  writeFileSync(join(dir, 'deploy/settings'), Object.entries(all).map(([name, value]) => `${name}=${value}\n`).join(''));
+  const program = (name: string, text: string) => {
+    writeFileSync(join(dir, 'bin', name), `#!/bin/bash\n${text}\n`);
+    chmodSync(join(dir, 'bin', name), 0o755);
+  };
+  const log = (text: string) => `echo "${text}" >> "${dir}/log"`;
+  program('git', '[ "$1" = status ] || echo abc1234');
+  program('go', ':');
+  program('sleep', ':');
+  program('npm', log('build for $VITE_API_ORIGIN'));
+  program('curl', `echo "$*" | grep -q https://api-seat.example.com/healthz && printf '{"version":"%s"}' "$(cat "${dir}/up")"`);
+  program('gcloud', `cat >/dev/null
+    case "$*" in
+      *" install "*) ${log('server install')}; echo "$*" | sed 's/.* install \\([^ ]*\\) .*/\\1/' > "${dir}/up" ;;
+      *"release.sh list") printf '20270103-c\\n20270102-b  (running)\\n20270101-a\\n' ;;
+      *"release.sh back") ${log('server back')} ;;
+    esac`);
+  program('npx', `case "$3" in
+      whoami) [ ! -e "${dir}/signed-out" ] ;;
+      versions) cat "${dir}/websites" ;;
+      rollback) ${log('website back to $4')} ;;
+      deploy) ${log('website $5')}; [ ! -e "${dir}/website-broken" ] ;;
+    esac`);
+  const websites = (...versions: string[]) => writeFileSync(join(dir, 'websites'), JSON.stringify(versions.map((tag) => ({ id: `id-of-${tag}`, annotations: { 'workers/tag': tag } }))));
+  websites('20270101-a', '20270102-b', '20270103-c');
+  return {
+    websites,
+    set: (name: 'signed-out' | 'website-broken') => writeFileSync(join(dir, name), ''),
+    noTunnel: () => program('curl', 'exit 1'),
+    run(...args: string[]) {
+      const { status, stderr } = spawnSync('bash', [join(dir, 'deploy/deploy.sh'), ...args], { encoding: 'utf8', env: { ...process.env, PATH: `${dir}/bin:${process.env.PATH}` } });
+      return { status, stderr, log: existsSync(join(dir, 'log')) ? readFileSync(join(dir, 'log'), 'utf8').trim().split('\n') : [] };
+    },
+  };
+}
+
+test('the server goes online first, then the website that belongs to it', (t) => {
+  const { status, log } = computer(t).run();
+  assert.equal(status, 0);
+  assert.deepEqual(log, ['build for https://api-seat.example.com', 'server install', 'website seat.example.com']);
+});
+
+test('the website stays as it is while the new server cannot be reached', (t) => {
+  const c = computer(t);
+  c.noTunnel();
+  const { status, stderr, log } = c.run();
+  assert.equal(status, 1);
+  assert.match(stderr, /The website was not changed/);
+  assert.equal(log.at(-1), 'server install');
+});
+
+test('a website that fails is said clearly', (t) => {
+  const c = computer(t);
+  c.set('website-broken');
+  const { status, stderr } = c.run();
+  assert.equal(status, 1);
+  assert.match(stderr, /still the one before/);
+});
+
+test('nothing starts without a sign-in at Cloudflare', (t) => {
+  const c = computer(t);
+  c.set('signed-out');
+  for (const args of [[], ['back']]) {
+    const { status, stderr, log } = c.run(...args);
+    assert.equal(status, 1);
+    assert.match(stderr, /Sign in to Cloudflare/);
+    assert.deepEqual(log, []);
+  }
+});
+
+test('going back takes the website first, then the server, both to the same version', (t) => {
+  const { status, log } = computer(t).run('back');
+  assert.equal(status, 0);
+  assert.deepEqual(log, ['website back to id-of-20270101-a', 'server back']);
+});
+
+test('without the older website, going back changes nothing', (t) => {
+  const c = computer(t);
+  c.websites('20270102-b', '20270103-c');
+  const { status, stderr, log } = c.run('back');
+  assert.equal(status, 1);
+  assert.match(stderr, /nothing was changed/);
+  assert.deepEqual(log, []);
+});
+
+test('addresses that cannot work are refused', (t) => {
+  for (const [settings, message] of [
+    [{ WEB_ORIGIN: 'http://seat.example.com' }, /must start with https/],
+    [{ WEB_ORIGIN: 'https://seat.example.com/' }, /without a slash/],
+    [{ API_ORIGIN: 'https://seat.other.com' }, /be on example\.com/],
+    [{ API_ORIGIN: 'https://api.seat.example.com' }, /right under example\.com/],
+    [{ API_ORIGIN: 'https://seat.example.com' }, /must be different/],
+    [{ API_ORIGIN: '' }, /API_ORIGIN is empty/],
+  ] as const) {
+    const { status, stderr } = computer(t, settings).run('list');
+    assert.equal(status, 1);
+    assert.match(stderr, message);
+  }
+  assert.equal(computer(t, { WEB_ORIGIN: 'https://example.com' }).run('list').status, 0);
 });

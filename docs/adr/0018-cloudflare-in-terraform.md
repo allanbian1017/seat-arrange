@@ -1,6 +1,6 @@
 # 0018: Cloudflare described in Terraform, without its secrets
 
-- **Status:** Accepted, 2026-12-24. Supersedes the part of [0016](0016-google-cloud-in-terraform.md) that left Cloudflare out. Superseded by [0019](0019-domain-settings-in-terraform.md) for settings of the whole domain
+- **Status:** Accepted, 2026-12-24. Supersedes the part of [0016](0016-google-cloud-in-terraform.md) that left Cloudflare out. Superseded by [0019](0019-domain-settings-in-terraform.md) for settings of the whole domain, and by [0026](0026-website-on-cloudflare.md) for what the server does with pages and `http`
 - **Decided by:** The user, in chat, for using Terraform and for keeping private information out of Git. How, by Claude while building it
 
 ## Context

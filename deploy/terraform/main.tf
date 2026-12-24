@@ -1,4 +1,4 @@
-# Everything the site needs in Google Cloud and Cloudflare. deploy/setup.sh runs this with the values from
+# Everything the server needs in Google Cloud and Cloudflare. The website is put on Cloudflare by deploy.sh. deploy/setup.sh runs this with the values from
 # deploy/settings. Google sign-in and the budget are set up by hand; see docs/google-cloud.md.
 # Never put a secret in here or in an output: Terraform keeps every value readable in its state file.
 
@@ -21,7 +21,7 @@ variable "region" { type = string }
 variable "zone" { type = string }
 variable "machine" { type = string }
 variable "domain" { type = string }        # on Cloudflare: example.com
-variable "host" { type = string }          # of the site: seats.example.com
+variable "host" { type = string }          # of the server: api-seat.example.com
 variable "domain_settings" { type = bool } # may this change settings of the whole domain?
 
 provider "google" {
@@ -151,13 +151,14 @@ data "cloudflare_zone" "domain" {
   }
 }
 
-# Settings of the whole domain. These features break the site: they change its pages, show old copies of them, or
-# stop students with a puzzle. Turning DOMAIN_SETTINGS off later leaves them as they are.
-resource "cloudflare_zone_setting" "off" {
-  for_each   = var.domain_settings ? toset(["rocket_loader", "always_online"]) : []
+# Settings of the whole domain. Three features break the site: they change its pages, show old copies of them, or
+# stop students with a puzzle. Visitors who type an address without https are sent on to the one with it.
+# Turning DOMAIN_SETTINGS off later leaves all of them as they are.
+resource "cloudflare_zone_setting" "domain" {
+  for_each   = var.domain_settings ? { rocket_loader = "off", always_online = "off", always_use_https = "on" } : {}
   zone_id    = data.cloudflare_zone.domain.zone_id
   setting_id = each.key
-  value      = "off"
+  value      = each.value
 }
 
 resource "cloudflare_bot_management" "off" {
@@ -167,7 +168,7 @@ resource "cloudflare_bot_management" "off" {
   enable_js  = false
 }
 
-# --- Cloudflare Tunnel and the site's address
+# --- Cloudflare Tunnel and the server's address
 
 # Cloudflare chooses the secret itself, because one chosen here would end up in the state file.
 # setup.sh passes the token from Cloudflare to the machine.
@@ -195,7 +196,7 @@ resource "cloudflare_dns_record" "seats" {
   content = "${cloudflare_zero_trust_tunnel_cloudflared.seats.id}.cfargotunnel.com"
   proxied = true
   ttl     = 1 # automatic
-  comment = "Seating chart site, made by Terraform"
+  comment = "Seating chart server, made by Terraform"
 }
 
 # Where setup.sh asks Cloudflare for the tunnel's token

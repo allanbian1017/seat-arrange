@@ -13,7 +13,7 @@ variables {
   zone    = "us-west1-b"
   machine = "seats"
   domain  = "example.com"
-  host    = "seats.example.com"
+  host    = "api-seat.example.com"
 
   domain_settings = true
 }
@@ -46,8 +46,12 @@ run "free_and_closed" {
     error_message = "The tunnel's secret must not be set here. It would be readable in the state file."
   }
   assert {
-    condition     = cloudflare_dns_record.seats.name == "seats.example.com" && cloudflare_dns_record.seats.proxied && cloudflare_zero_trust_tunnel_cloudflared_config.seats.config.ingress[0].hostname == "seats.example.com"
-    error_message = "Only the site's own address may lead to the tunnel."
+    condition     = cloudflare_dns_record.seats.name == "api-seat.example.com" && cloudflare_dns_record.seats.proxied && cloudflare_zero_trust_tunnel_cloudflared_config.seats.config.ingress[0].hostname == "api-seat.example.com"
+    error_message = "Only the server's own address may lead to the tunnel."
+  }
+  assert {
+    condition     = { for name, setting in cloudflare_zone_setting.domain : name => setting.value } == { rocket_loader = "off", always_online = "off", always_use_https = "on" }
+    error_message = "These are the only settings of the whole domain that may change."
   }
 }
 
@@ -56,7 +60,7 @@ run "domain_left_alone" {
   variables { domain_settings = false }
 
   assert {
-    condition     = length(cloudflare_zone_setting.off) == 0 && length(cloudflare_bot_management.off) == 0
+    condition     = length(cloudflare_zone_setting.domain) == 0 && length(cloudflare_bot_management.off) == 0
     error_message = "With DOMAIN_SETTINGS=no, nothing may change for the whole domain."
   }
 }

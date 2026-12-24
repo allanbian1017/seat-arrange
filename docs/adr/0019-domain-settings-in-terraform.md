@@ -1,6 +1,6 @@
 # 0019: Terraform may change three settings of the whole domain
 
-- **Status:** Accepted, 2026-12-24. Supersedes the part of [0018](0018-cloudflare-in-terraform.md) that left every setting of the whole domain to be checked by hand
+- **Status:** Accepted, 2026-12-24. Supersedes the part of [0018](0018-cloudflare-in-terraform.md) that left every setting of the whole domain to be checked by hand. [0026](0026-website-on-cloudflare.md) adds a fourth setting: always using `https`
 - **Decided by:** The user, in chat, for including the domain. Which settings, and the switch, by Claude while building it
 
 ## Context

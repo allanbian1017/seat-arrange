@@ -461,9 +461,9 @@ For phones, tablets and computers.
 
 - `deploy/setup.sh`, which you run once. With Terraform ([0016](adr/0016-google-cloud-in-terraform.md)) it creates the database, the `e2-micro` machine with a standard disk and Standard network tier, and a service account that may only use the database. No web port is open, and maintenance goes through Google's sign-in.
 - The Go server and Cloudflare's `cloudflared` run as system services. Security updates install by themselves and restart the machine at 04:00 Taiwan time when needed.
-- `npm run deploy` builds on this computer, copies the new server over, restarts it and checks that it answers. Then it puts the website on Cloudflare. If it does not, the previous version comes back. The last three versions are kept. An update stops the site for a few seconds.
+- `npm run deploy` builds on this computer, copies the new server over, restarts it and checks that it answers. If it does not, the previous version comes back. Otherwise the website goes to Cloudflare ([0026](adr/0026-website-on-cloudflare.md)). The last three versions are kept. An update stops the server for a few seconds.
 - `docs/google-cloud.md`: the parts done by hand, which are billing, the Google sign-in client, the admin email address, the budget alert, how to go back a version, and how to switch the site off.
-- Terraform also makes the Cloudflare tunnel and points your subdomain at it ([0018](adr/0018-cloudflare-in-terraform.md)). The guide says which Cloudflare features must be off. The tunnel's token and the JWT signing key are the only secrets. Both stay on the machine and never go into Git.
+- Terraform also makes the Cloudflare tunnel and points the server's address at it ([0018](adr/0018-cloudflare-in-terraform.md)). The guide says which Cloudflare features must be off. The tunnel's token and the JWT signing key are the only secrets. Both stay on the machine and never go into Git.
 - `README.md`: rewritten for the hosted site, Go and React.
 
 **Before the first real class list**

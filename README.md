@@ -25,7 +25,7 @@ You need Node 24 or later, Go, and Java 21 or later for the local test database.
 - `npm run dev` runs the whole site on this computer: the website at `http://localhost:5173`, the server at `http://localhost:8080`, and an empty test database. Sign in as `admin@school.example`
 - `npm run build` checks the types and remakes `dist`. `VITE_API_ORIGIN` says which server the pages use
 - `npm test` runs all the tests
-- `npm run deploy` puts the site online; see [docs/google-cloud.md](docs/google-cloud.md)
+- `npm run deploy` puts the server and the website online; see [docs/google-cloud.md](docs/google-cloud.md)
 - `npm run lint` looks for likely mistakes in the code, and `npm run check` checks the types
 - `npm run lint:server` does both for the server, and checks its style. The first run builds the linter, which takes about half a minute
 
