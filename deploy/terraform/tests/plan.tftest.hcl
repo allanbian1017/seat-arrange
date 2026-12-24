@@ -1,12 +1,15 @@
-# What must stay true whatever changes here. Runs without a Google account: terraform test
+# What must stay true whatever changes here. Runs without a Google or Cloudflare account: terraform test
 
 mock_provider "google" {}
+mock_provider "cloudflare" {}
 
 variables {
   project = "test"
   region  = "us-west1"
   zone    = "us-west1-b"
   machine = "seats"
+  domain  = "example.com"
+  host    = "seats.example.com"
 }
 
 run "free_and_closed" {
@@ -31,5 +34,13 @@ run "free_and_closed" {
   assert {
     condition     = google_firestore_database.charts.point_in_time_recovery_enablement == "POINT_IN_TIME_RECOVERY_DISABLED" && google_firestore_database.charts.delete_protection_state == "DELETE_PROTECTION_ENABLED"
     error_message = "The database keeps no old copies, and cannot be deleted by mistake."
+  }
+  assert {
+    condition     = cloudflare_zero_trust_tunnel_cloudflared.seats.tunnel_secret == null
+    error_message = "The tunnel's secret must not be set here. It would be readable in the state file."
+  }
+  assert {
+    condition     = cloudflare_dns_record.seats.name == "seats.example.com" && cloudflare_dns_record.seats.proxied && cloudflare_zero_trust_tunnel_cloudflared_config.seats.config.ingress[0].hostname == "seats.example.com"
+    error_message = "Only the site's own address may lead to the tunnel."
   }
 }

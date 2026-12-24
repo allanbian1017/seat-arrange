@@ -1,6 +1,6 @@
 # 0016: Google Cloud described in Terraform
 
-- **Status:** Accepted, 2026-12-24. Supersedes the part of [0015](0015-deploying-over-googles-gateway.md) about how `setup.sh` makes things in Google Cloud
+- **Status:** Accepted, 2026-12-24. Supersedes the part of [0015](0015-deploying-over-googles-gateway.md) about how `setup.sh` makes things in Google Cloud. Superseded by [0018](0018-cloudflare-in-terraform.md) for leaving Cloudflare out
 - **Decided by:** The user, in chat, for Terraform. How, by Claude while building it
 
 ## Context
