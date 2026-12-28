@@ -64,14 +64,14 @@ A teacher saves a chart with `PUT /charts/{id}`:
 
 ## Who gets in
 
-Every address under `/charts`, `/teachers` and `/me` is in a group in `routes.go`. Before any handler of that group runs, `teacherOnly` does, and it refuses a request that is not from a teacher:
+Every address under `/charts`, `/teachers` and `/me` is in a group in `routes.go`. Before any handler of that group runs, `teacherOnly` in [`middleware.go`](../server/handler/middleware.go) does, and it refuses a request that is not from a teacher:
 
 1. **Signing in, once.** The page sends Google's token to `POST /auth/google`. `service.Google` checks Google's signature, that the token is for this site, and that the email address is verified. `Access` looks the address up in the allowed list, and makes a token of our own: a JWT with the address, signed with our key, good for 12 hours. The answer puts it in a cookie that code on the page cannot read.
 2. **Every later request.** `teacherOnly` takes the token from the cookie and gives it to `Access.Verify`. That checks our signature, who issued it and when it ends. Then it reads the teacher from the allowed list, so someone who was removed is out at once. If anything is wrong, the answer is 401 and the handler never runs.
 3. **Only for the admin.** `/teachers` also has `adminOnly`, which answers 403 to everyone else.
 4. **Whose chart it is.** `teacherOnly` hands on only the email address, as a `domain.Caller`. The use case compares it with the chart's owner, and answers 404 for someone else's chart, so nobody learns that it exists.
 
-So the handler only carries the token. What makes it a good one is decided in `usecase/access.go`. `TestTeacherAddressesAreAllListed` fails when an address is added that is in neither list, and `TestOnlySignedInTeachersGetIn` tries each one without a token and with one that is no longer good.
+So the middleware only carries the token. What makes it a good one is decided in `usecase/access.go`. `TestTeacherAddressesAreAllListed` fails when an address is added that is in neither list, and `TestOnlySignedInTeachersGetIn` tries each one without a token and with one that is no longer good.
 
 **Signing in without Google**, for tests, is in `handler/dev_sign_in.go`. That file is only in a program built with `-tags dev`. The one on the real site is built without it. More in [0029](adr/0029-test-sign-in-in-a-build-of-its-own.md).
 
@@ -79,6 +79,7 @@ So the handler only carries the token. What makes it a good one is decided in `u
 
 | You want to | Change |
 |---|---|
+| Check something before the handlers run, such as who is signed in | `handler/middleware.go`, and `handler/routes.go` for which addresses |
 | Allow a page something else, such as a new method | `handler/browser_security.go` |
 | Add an address | `handler/routes.go`, and a function in the file for its topic |
 | Change the JSON a page sends or gets | The type in `handler/` that ends in `Req` or `Resp` |

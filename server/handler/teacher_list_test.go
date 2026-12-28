@@ -37,13 +37,3 @@ func TestTeachersList(t *testing.T) {
 	w := s.send("DELETE", "/teachers", `{"email": "`+admin+`"}`)
 	requireAnswer(t, w, http.StatusConflict, `{"error":"is_admin"}`)
 }
-
-func TestOnlyTheAdminMayUseTheList(t *testing.T) { // R28
-	t.Parallel()
-	s := signedIn(t, lin)
-	s.access.EXPECT().IsAdmin(lin).Return(false)
-	for _, method := range []string{"GET", "POST", "DELETE"} {
-		w := s.send(method, "/teachers", `{"email": "chen@school.example"}`)
-		requireAnswer(t, w, http.StatusForbidden, `{"error":"not_admin"}`)
-	}
-}

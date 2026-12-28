@@ -1,31 +1,14 @@
 package handler
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"seats/domain"
 )
-
-const emailKey = "email"
-
-// begin limits how long an answer may take.
-func begin(c *gin.Context) {
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
-	defer cancel()
-	c.Request = c.Request.WithContext(ctx)
-	c.Header("Cache-Control", "no-store")
-	c.Next()
-}
-
-func caller(c *gin.Context) domain.Caller {
-	return domain.Caller{Email: c.GetString(emailKey)}
-}
 
 var errBadRequest = &domain.Error{Kind: domain.Invalid, Code: "bad_request"}
 

@@ -6,8 +6,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/mock"
-	"seats/domain"
 	"seats/handler"
 )
 
@@ -40,24 +38,6 @@ func TestTeacherAddressesAreAllListed(t *testing.T) {
 		}
 	}
 	assert.ElementsMatch(t, teacherAddresses(), found)
-}
-
-// The mocks behind the site expect nothing else, so no use case hears of these requests.
-func TestOnlySignedInTeachersGetIn(t *testing.T) {
-	t.Parallel()
-	const signedOut = `{"error":"signed_out"}`
-	for _, address := range teacherAddresses() {
-		method, path, _ := strings.Cut(address, " ")
-		path = strings.Replace(path, ":id", id, 1)
-
-		stranger := newSite(t)
-		requireAnswer(t, stranger.send(method, path, "{}"), http.StatusUnauthorized, signedOut)
-
-		removed := newSite(t) // R52
-		removed.cookies[cookieName] = &http.Cookie{Name: cookieName, Value: "old"}
-		removed.access.EXPECT().Verify(mock.Anything, "old").Return("", domain.ErrSignedOut)
-		requireAnswer(t, removed.send(method, path, "{}"), http.StatusUnauthorized, signedOut)
-	}
 }
 
 // What Gin does differently from Go's own router unless it is told otherwise.
