@@ -47,7 +47,7 @@ func (c *Charts) change(
 ) (*domain.ChartState, error) {
 	now := c.clock.now()
 	var done *domain.ChartState
-	err := c.repo.InOneStep(ctx, func(tx repo.Tx) error {
+	err := c.repo.Transaction(ctx, func(tx repo.Tx) error {
 		chart, err := ownChart(tx, id, by.Email)
 		if err != nil {
 			return err

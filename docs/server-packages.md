@@ -58,7 +58,7 @@ A test (`TestPackagesKeepToTheirLayer` in [`packages_test.go`](../server/package
 A teacher saves a chart with `PUT /charts/{id}`:
 
 1. **`handler`**: `routes.go` finds the address. `begin` allows 15 seconds for the answer. `teacherOnly` checks who is signed in. `saveChart` reads the chart from the JSON.
-2. **`usecase`**: `Charts.Save` opens one step (a transaction). In it, `adopt` checks that the chart is valid and that nobody saved a newer one in the meantime.
+2. **`usecase`**: `Charts.Save` runs one `Transaction`. In it, `adopt` checks that the chart is valid and that nobody saved a newer one in the meantime.
 3. **`repo`**: reads the stored chart, and stores the new one.
 4. **`handler`**: `newChartStateResp` turns the result into JSON. If something was refused, `refuse` turns the reason into an HTTP status.
 
@@ -86,7 +86,7 @@ So the middleware only carries the token. What makes it a good one is decided in
 | Change what a use case takes or returns | `domain/`, then the package that implements it, then `make mocks` |
 | Change a rule, such as who may save | `usecase/` |
 | Store a new field | The type in `domain/` |
-| Add a database query | A method on `Repo` or `Tx` in `repo/repo.go`, then in `repo/firestore.go` or `repo/firestore_step.go` |
+| Add a database query | A method on `Repo` or `Tx` in `repo/repo.go`, then in `repo/firestore.go` or `repo/firestore_transaction.go` |
 | Call another company's service | A new file in `service/`, with the interface first, and one line in `main.go` |
 | Add a setting | `settings.go` |
 
@@ -102,7 +102,7 @@ So the middleware only carries the token. What makes it a good one is decided in
 - **Use cases do not know HTTP.** They refuse with a `domain.Error`, which has a kind such as `Conflict` and a code such as `stale`. Only `handler` knows that this means status 409.
 - **The repo decides nothing either.** It reads and writes what it is told. It may say "not found", but not "not allowed".
 - **Nothing is erased.** Deleting saves the record again with the time it was deleted, so it can be restored. Every use case has to look at that field: `Open` answers "not found" for a deleted chart. More in [0030](adr/0030-deleting-only-marks-a-record.md).
-- **All or nothing.** Changes that belong together go in one `Repo.InOneStep`. Do all the reading before the first write, because Firestore requires it. The function may run more than once, so it must not change anything outside itself except its result.
+- **All or nothing.** Changes that belong together go in one `Repo.Transaction`. Do all the reading before the first write, because Firestore requires it. The function may run more than once, so it must not change anything outside itself except its result.
 - **A use case asks its own clock, once, when it begins.** It gets the clock when it is made, and calls `clock.now()`. No interface in `domain/` takes the time from its caller, and nothing calls `time.Now()` directly, so tests can set the clock. `repo` and the rules in `domain/` are still told what time it is. More in [0028](adr/0028-use-cases-have-a-clock.md).
 - **Never log a name, nor later a class link or a code.** This is why Gin's own logger is left out. When logging an address, use `c.FullPath()`, which says `:id` instead of the real one.
 - **Read JSON with `read`, not with Gin's `ShouldBindJSON`.** Ours refuses unknown fields and anything after the end.

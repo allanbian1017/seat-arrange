@@ -216,7 +216,7 @@ func TestAddTeacher(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			access, repo, _ := newAccess(t)
-			tx := expectStep(t, repo)
+			tx := expectTransaction(t, repo)
 			tx.EXPECT().Teacher(lin).Return(tt.stored, tt.err)
 			if tt.saved {
 				tx.EXPECT().SaveTeacher(&domain.Teacher{Email: lin, CreatedAt: now}).Return(nil)
@@ -244,7 +244,7 @@ func TestRemoveTeacher(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			access, repo, _ := newAccess(t)
-			tx := expectStep(t, repo)
+			tx := expectTransaction(t, repo)
 			tx.EXPECT().Teacher(lin).Return(tt.stored, tt.err)
 			if tt.saved {
 				tx.EXPECT().SaveTeacher(removed).Return(nil)

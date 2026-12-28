@@ -1,0 +1,31 @@
+package repo
+
+import (
+	"context"
+
+	"cloud.google.com/go/firestore"
+	"seats/domain"
+)
+
+// transaction is one Firestore transaction, while it runs.
+type transaction struct {
+	reader
+
+	tx *firestore.Transaction
+}
+
+var _ Tx = transaction{}
+
+func (r *Firestore) Transaction(ctx context.Context, change func(Tx) error) error {
+	return r.db.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		return change(transaction{reader{r, tx.Get}, tx})
+	})
+}
+
+func (t transaction) SaveChart(chart *domain.Chart) error {
+	return t.tx.Set(t.chart(chart.ID), chart)
+}
+
+func (t transaction) SaveTeacher(teacher *domain.Teacher) error {
+	return t.tx.Set(t.teacher(teacher.Email), teacher)
+}

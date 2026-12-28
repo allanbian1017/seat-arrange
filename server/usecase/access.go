@@ -128,7 +128,7 @@ func (a *Access) AddTeacher(ctx context.Context, address string) error {
 	if err != nil {
 		return err
 	}
-	return a.repo.InOneStep(ctx, func(tx repo.Tx) error {
+	return a.repo.Transaction(ctx, func(tx repo.Tx) error {
 		teacher, err := tx.Teacher(email)
 		if err != nil && !errors.Is(err, domain.ErrNotFound) {
 			return err
@@ -146,7 +146,7 @@ func (a *Access) RemoveTeacher(ctx context.Context, address string) error {
 	if err != nil {
 		return err
 	}
-	return a.repo.InOneStep(ctx, func(tx repo.Tx) error {
+	return a.repo.Transaction(ctx, func(tx repo.Tx) error {
 		teacher, err := tx.Teacher(email)
 		if err != nil {
 			return err

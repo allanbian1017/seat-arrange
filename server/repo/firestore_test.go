@@ -61,7 +61,7 @@ func create(t *testing.T, r *repo.Firestore, charts ...*domain.Chart) {
 
 func saveTeachers(t *testing.T, r *repo.Firestore, teachers ...*domain.Teacher) {
 	t.Helper()
-	require.NoError(t, r.InOneStep(t.Context(), func(tx repo.Tx) error {
+	require.NoError(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
 		for _, teacher := range teachers {
 			if err := tx.SaveTeacher(teacher); err != nil {
 				return err
@@ -121,12 +121,12 @@ func TestChartsOf(t *testing.T) {
 	}}, list)
 }
 
-func TestAStepIsStoredAsAWholeOrNotAtAll(t *testing.T) {
+func TestATransactionIsStoredAsAWholeOrNotAtAll(t *testing.T) {
 	t.Parallel()
 	r := newRepo(t)
 	chart, stop := chartOf(lin), errors.New("stop")
 	create(t, r, chart)
-	err := r.InOneStep(t.Context(), func(tx repo.Tx) error {
+	err := r.Transaction(t.Context(), func(tx repo.Tx) error {
 		if err := tx.SaveTeacher(&domain.Teacher{Email: lin}); err != nil {
 			return err
 		}
@@ -144,16 +144,16 @@ func TestAStepIsStoredAsAWholeOrNotAtAll(t *testing.T) {
 }
 
 // Without this, one of two teachers' devices that save at the same moment would silently win.
-func TestStepsAtTheSameMomentDoNotMix(t *testing.T) {
+func TestTransactionsAtTheSameMomentDoNotMix(t *testing.T) {
 	t.Parallel()
 	r := newRepo(t)
 	chart := chartOf(lin)
 	create(t, r, chart)
-	const steps = 3
+	const times = 3
 	var wait sync.WaitGroup
-	for range steps {
+	for range times {
 		wait.Go(func() {
-			assert.NoError(t, r.InOneStep(t.Context(), func(tx repo.Tx) error {
+			assert.NoError(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
 				found, err := tx.Chart(chart.ID)
 				if err != nil {
 					return err
@@ -166,5 +166,5 @@ func TestStepsAtTheSameMomentDoNotMix(t *testing.T) {
 	wait.Wait()
 	got, err := r.Read(t.Context()).Chart(chart.ID)
 	require.NoError(t, err)
-	assert.Equal(t, int64(1+steps), got.Revision)
+	assert.Equal(t, int64(1+times), got.Revision)
 }

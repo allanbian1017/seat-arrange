@@ -132,7 +132,7 @@ func TestSave(t *testing.T) {
 			if tt.stored != nil {
 				tt.stored(chart)
 			}
-			tx := expectStep(t, repo)
+			tx := expectTransaction(t, repo)
 			tx.EXPECT().Chart(chart.ID).Return(chart, nil)
 			if tt.code == "" {
 				tx.EXPECT().SaveChart(chart).Return(nil)
@@ -158,7 +158,7 @@ func TestLockAndUnlock(t *testing.T) {
 	t.Parallel()
 	charts, repo, _ := newCharts(t)
 	chart := stored()
-	tx := expectStep(t, repo)
+	tx := expectTransaction(t, repo)
 	tx.EXPECT().Chart(chart.ID).Return(chart, nil)
 	tx.EXPECT().SaveChart(chart).Return(nil)
 
@@ -180,7 +180,7 @@ func TestDeleteAndRestore(t *testing.T) {
 	t.Parallel()
 	charts, repo, clock := newCharts(t)
 	chart := stored()
-	tx := expectStep(t, repo)
+	tx := expectTransaction(t, repo)
 	tx.EXPECT().Chart(chart.ID).Return(chart, nil)
 	tx.EXPECT().SaveChart(chart).Return(nil)
 	reader := expectRead(t, repo)
@@ -209,7 +209,7 @@ func TestSomeoneElsesChartIsNotFound(t *testing.T) { // R49
 	t.Parallel()
 	charts, repo, _ := newCharts(t)
 	chart := stored()
-	expectStep(t, repo).EXPECT().Chart(chart.ID).Return(chart, nil)
+	expectTransaction(t, repo).EXPECT().Chart(chart.ID).Return(chart, nil)
 	expectRead(t, repo).EXPECT().Chart(chart.ID).Return(chart, nil)
 	in := &domain.SavedChart{Content: content(), Revision: 7}
 	by := domain.Caller{Email: chen}
@@ -222,7 +222,7 @@ func TestSomeoneElsesChartIsNotFound(t *testing.T) { // R49
 func TestBadChartNames(t *testing.T) {
 	t.Parallel()
 	charts, repo, _ := newCharts(t)
-	expectStep(t, repo)
+	expectTransaction(t, repo)
 	expectRead(t, repo)
 	for name, try := range chartFunctions(charts, byLin(), &domain.SavedChart{}) {
 		require.ErrorIs(t, try(t.Context(), "../teachers"), domain.ErrNotFound, name)
@@ -284,7 +284,7 @@ func TestNothingIsReportedAsStoredWhenItWasNot(t *testing.T) {
 	t.Parallel()
 	charts, repo, _ := newCharts(t)
 	chart := stored()
-	tx := expectStep(t, repo)
+	tx := expectTransaction(t, repo)
 	tx.EXPECT().Chart(chart.ID).Return(chart, nil)
 	tx.EXPECT().SaveChart(chart).Return(errBroken)
 	repo.EXPECT().CreateChart(mock.Anything, mock.Anything).Return(errBroken)

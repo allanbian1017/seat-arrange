@@ -173,63 +173,6 @@ func (_c *MockRepo_CreateChart_Call) RunAndReturn(run func(ctx context.Context, 
 	return _c
 }
 
-// InOneStep provides a mock function for the type MockRepo
-func (_mock *MockRepo) InOneStep(ctx context.Context, change func(tx repo.Tx) error) error {
-	ret := _mock.Called(ctx, change)
-
-	if len(ret) == 0 {
-		panic("no return value specified for InOneStep")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, func(tx repo.Tx) error) error); ok {
-		r0 = returnFunc(ctx, change)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockRepo_InOneStep_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'InOneStep'
-type MockRepo_InOneStep_Call struct {
-	*mock.Call
-}
-
-// InOneStep is a helper method to define mock.On call
-//   - ctx context.Context
-//   - change func(tx repo.Tx) error
-func (_e *MockRepo_Expecter) InOneStep(ctx any, change any) *MockRepo_InOneStep_Call {
-	return &MockRepo_InOneStep_Call{Call: _e.mock.On("InOneStep", ctx, change)}
-}
-
-func (_c *MockRepo_InOneStep_Call) Run(run func(ctx context.Context, change func(tx repo.Tx) error)) *MockRepo_InOneStep_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 func(tx repo.Tx) error
-		if args[1] != nil {
-			arg1 = args[1].(func(tx repo.Tx) error)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockRepo_InOneStep_Call) Return(err error) *MockRepo_InOneStep_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockRepo_InOneStep_Call) RunAndReturn(run func(ctx context.Context, change func(tx repo.Tx) error) error) *MockRepo_InOneStep_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // Read provides a mock function for the type MockRepo
 func (_mock *MockRepo) Read(ctx context.Context) repo.Reader {
 	ret := _mock.Called(ctx)
@@ -341,6 +284,63 @@ func (_c *MockRepo_Teachers_Call) Return(teachers []domain.Teacher, err error) *
 }
 
 func (_c *MockRepo_Teachers_Call) RunAndReturn(run func(ctx context.Context) ([]domain.Teacher, error)) *MockRepo_Teachers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Transaction provides a mock function for the type MockRepo
+func (_mock *MockRepo) Transaction(ctx context.Context, change func(tx repo.Tx) error) error {
+	ret := _mock.Called(ctx, change)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Transaction")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, func(tx repo.Tx) error) error); ok {
+		r0 = returnFunc(ctx, change)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepo_Transaction_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Transaction'
+type MockRepo_Transaction_Call struct {
+	*mock.Call
+}
+
+// Transaction is a helper method to define mock.On call
+//   - ctx context.Context
+//   - change func(tx repo.Tx) error
+func (_e *MockRepo_Expecter) Transaction(ctx any, change any) *MockRepo_Transaction_Call {
+	return &MockRepo_Transaction_Call{Call: _e.mock.On("Transaction", ctx, change)}
+}
+
+func (_c *MockRepo_Transaction_Call) Run(run func(ctx context.Context, change func(tx repo.Tx) error)) *MockRepo_Transaction_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 func(tx repo.Tx) error
+		if args[1] != nil {
+			arg1 = args[1].(func(tx repo.Tx) error)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepo_Transaction_Call) Return(err error) *MockRepo_Transaction_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepo_Transaction_Call) RunAndReturn(run func(ctx context.Context, change func(tx repo.Tx) error) error) *MockRepo_Transaction_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -33,11 +33,11 @@ func expectRead(t *testing.T, stored *mocks.MockRepo) *mocks.MockReader {
 	return reader
 }
 
-// expectStep lets the use case change documents in one step.
-func expectStep(t *testing.T, stored *mocks.MockRepo) *mocks.MockTx {
+// expectTransaction lets the use case change documents in one transaction.
+func expectTransaction(t *testing.T, stored *mocks.MockRepo) *mocks.MockTx {
 	t.Helper()
 	tx := mocks.NewMockTx(t)
-	stored.EXPECT().InOneStep(mock.Anything, mock.Anything).
+	stored.EXPECT().Transaction(mock.Anything, mock.Anything).
 		RunAndReturn(func(_ context.Context, change func(repo.Tx) error) error {
 			return change(tx)
 		})

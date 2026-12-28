@@ -13,10 +13,10 @@ import (
 type Repo interface {
 	// Read reads documents one by one, as they are now.
 	Read(ctx context.Context) Reader
-	// InOneStep stores everything that change does, or nothing if it fails. It may run change more
-	// than once, when someone else changes the same documents. All reading has to come before the
-	// first write.
-	InOneStep(ctx context.Context, change func(tx Tx) error) error
+	// Transaction stores everything that change does, or nothing if it fails. It may run change
+	// more than once, when someone else changes the same documents. All reading has to come before
+	// the first write.
+	Transaction(ctx context.Context, change func(tx Tx) error) error
 
 	// ChartsOf leaves out the students and seats.
 	ChartsOf(ctx context.Context, owner string) ([]domain.Chart, error)
@@ -30,7 +30,7 @@ type Reader interface {
 	Teacher(email string) (*domain.Teacher, error)
 }
 
-// Tx is one step that is stored as a whole. It cannot erase anything: what is deleted is saved
+// Tx is one transaction, while it runs. It cannot erase anything: what is deleted is saved
 // again, with the time it was deleted.
 type Tx interface {
 	Reader
