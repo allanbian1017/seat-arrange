@@ -26,8 +26,8 @@ func TestCleanDeletesWhatIsDue(t *testing.T) {
 
 	tx.EXPECT().DeleteTeacher(lin).Return(nil)
 	tx.EXPECT().DeleteChart("due").Return(nil)
-	cleaning := usecase.NewCleaning(repo)
-	require.NoError(t, cleaning.Clean(t.Context(), now))
+	cleaning := usecase.NewCleaning(repo, newWall().now)
+	require.NoError(t, cleaning.Clean(t.Context()))
 }
 
 func TestCleanGoesOnAfterAnError(t *testing.T) {
@@ -38,6 +38,6 @@ func TestCleanGoesOnAfterAnError(t *testing.T) {
 	tx := expectStep(t, repo)
 	tx.EXPECT().Chart("due").Return(&domain.Chart{DeleteAt: new(now)}, nil)
 	tx.EXPECT().DeleteChart("due").Return(nil)
-	cleaning := usecase.NewCleaning(repo)
-	require.ErrorIs(t, cleaning.Clean(t.Context(), now), errBroken)
+	cleaning := usecase.NewCleaning(repo, newWall().now)
+	require.ErrorIs(t, cleaning.Clean(t.Context()), errBroken)
 }

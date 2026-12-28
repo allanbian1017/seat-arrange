@@ -12,13 +12,13 @@ import (
 	"seats/usecase"
 )
 
-func newCharts(t *testing.T) (*usecase.Charts, *mocks.MockRepo) {
+func newCharts(t *testing.T) (*usecase.Charts, *mocks.MockRepo, *wall) {
 	t.Helper()
-	repo := mocks.NewMockRepo(t)
-	return usecase.NewCharts(repo), repo
+	repo, clock := mocks.NewMockRepo(t), newWall()
+	return usecase.NewCharts(repo, clock.now), repo, clock
 }
 
-func byLin() domain.Caller { return domain.Caller{Email: lin, Now: now} }
+func byLin() domain.Caller { return domain.Caller{Email: lin} }
 
 // content is a room of 3 × 2 with the students s1 to s3, of whom s1 has the first seat.
 func content() domain.Content {
@@ -52,7 +52,7 @@ func stored() *domain.Chart {
 
 func TestCreate(t *testing.T) {
 	t.Parallel()
-	charts, repo := newCharts(t)
+	charts, repo, _ := newCharts(t)
 	var kept *domain.Chart
 	repo.EXPECT().CreateChart(mock.Anything, mock.Anything).Return(nil).
 		Run(func(_ context.Context, chart *domain.Chart) { kept = chart })
@@ -69,7 +69,7 @@ func TestCreate(t *testing.T) {
 
 func TestCreateRefusesABadChart(t *testing.T) {
 	t.Parallel()
-	charts, _ := newCharts(t)
+	charts, _, _ := newCharts(t)
 	in := content()
 	in.Cols = 13
 	_, err := charts.Create(t.Context(), byLin(), in)
@@ -127,7 +127,7 @@ func TestSave(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			charts, repo := newCharts(t)
+			charts, repo, _ := newCharts(t)
 			chart := stored()
 			if tt.stored != nil {
 				tt.stored(chart)
@@ -156,7 +156,7 @@ func TestSave(t *testing.T) {
 
 func TestLockAndUnlock(t *testing.T) {
 	t.Parallel()
-	charts, repo := newCharts(t)
+	charts, repo, _ := newCharts(t)
 	chart := stored()
 	tx := expectStep(t, repo)
 	tx.EXPECT().Chart(chart.ID).Return(chart, nil)
@@ -178,14 +178,17 @@ func TestLockAndUnlock(t *testing.T) {
 
 func TestDeleteAndRestore(t *testing.T) {
 	t.Parallel()
-	charts, repo := newCharts(t)
+	charts, repo, clock := newCharts(t)
 	chart := stored()
 	tx := expectStep(t, repo)
 	tx.EXPECT().Chart(chart.ID).Return(chart, nil)
 	tx.EXPECT().SaveChart(chart).Return(nil)
 	reader := expectRead(t, repo)
 	reader.EXPECT().Chart(chart.ID).Return(chart, nil)
-	at := func(later int64) domain.Caller { return domain.Caller{Email: lin, Now: now + later} }
+	at := func(later int64) domain.Caller {
+		clock.seconds = now + later
+		return byLin()
+	}
 
 	require.NoError(t, charts.Delete(t.Context(), at(0), chart.ID))
 	assert.Equal(t, new(now), chart.DeletedAt)
@@ -209,12 +212,12 @@ func TestDeleteAndRestore(t *testing.T) {
 
 func TestSomeoneElsesChartIsNotFound(t *testing.T) { // R49
 	t.Parallel()
-	charts, repo := newCharts(t)
+	charts, repo, _ := newCharts(t)
 	chart := stored()
 	expectStep(t, repo).EXPECT().Chart(chart.ID).Return(chart, nil)
 	expectRead(t, repo).EXPECT().Chart(chart.ID).Return(chart, nil)
 	in := &domain.SavedChart{Content: content(), Revision: 7}
-	by := domain.Caller{Email: chen, Now: now}
+	by := domain.Caller{Email: chen}
 	for name, try := range chartFunctions(charts, by, in) {
 		require.ErrorIs(t, try(t.Context(), chart.ID), domain.ErrNotFound, name)
 	}
@@ -223,7 +226,7 @@ func TestSomeoneElsesChartIsNotFound(t *testing.T) { // R49
 // What cannot be one of our names is refused without looking it up.
 func TestBadChartNames(t *testing.T) {
 	t.Parallel()
-	charts, repo := newCharts(t)
+	charts, repo, _ := newCharts(t)
 	expectStep(t, repo)
 	expectRead(t, repo)
 	for name, try := range chartFunctions(charts, byLin(), &domain.SavedChart{}) {
@@ -263,7 +266,7 @@ func chartFunctions(
 
 func TestList(t *testing.T) {
 	t.Parallel()
-	charts, repo := newCharts(t)
+	charts, repo, _ := newCharts(t)
 	repo.EXPECT().ChartsOf(mock.Anything, lin).Return([]domain.Chart{
 		{ID: "old", UpdatedAt: now - 9},
 		{ID: "new", UpdatedAt: now - 1},
@@ -285,7 +288,7 @@ func TestList(t *testing.T) {
 
 func TestNothingIsReportedAsStoredWhenItWasNot(t *testing.T) {
 	t.Parallel()
-	charts, repo := newCharts(t)
+	charts, repo, _ := newCharts(t)
 	chart := stored()
 	tx := expectStep(t, repo)
 	tx.EXPECT().Chart(chart.ID).Return(chart, nil)

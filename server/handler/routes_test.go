@@ -55,7 +55,7 @@ func TestOnlySignedInTeachersGetIn(t *testing.T) {
 
 		removed := newSite(t) // R52
 		removed.cookies[cookieName] = &http.Cookie{Name: cookieName, Value: "old"}
-		removed.access.EXPECT().SignedIn(mock.Anything, "old", now).Return("", domain.ErrSignedOut)
+		removed.access.EXPECT().Verify(mock.Anything, "old").Return("", domain.ErrSignedOut)
 		requireAnswer(t, removed.send(method, path, "{}"), http.StatusUnauthorized, signedOut)
 	}
 }
@@ -70,9 +70,6 @@ func TestAddressesAreExact(t *testing.T) {
 		"PATCH /me":         http.StatusMethodNotAllowed,
 		"GET /":             http.StatusNotFound, // the website is elsewhere
 		"GET /charts/":      http.StatusNotFound,
-		// Only with DEV_SIGN_IN.
-		"POST /dev/clock":   http.StatusNotFound,
-		"POST /dev/sign-in": http.StatusNotFound,
 	} {
 		method, path, _ := strings.Cut(address, " ")
 		w := newSite(t).send(method, path, "")

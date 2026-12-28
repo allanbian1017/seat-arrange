@@ -42,13 +42,14 @@ func (h *Handler) setSignIn(c *gin.Context, token string, maxAge int) {
 	h.setCookie(c, "seats", token, maxAge)
 }
 
-// signedIn returns the email address of the teacher who sent this request.
+// signedIn returns the email address of the teacher who sent this request. Whether the token in
+// their cookie is good is for the use case to say.
 func (h *Handler) signedIn(c *gin.Context) (string, error) {
 	cookie, err := c.Request.Cookie(h.secureName("seats"))
 	if err != nil {
 		return "", domain.ErrSignedOut
 	}
-	return h.use.Access.SignedIn(c.Request.Context(), cookie.Value, now(c))
+	return h.use.Access.Verify(c.Request.Context(), cookie.Value)
 }
 
 // teacherOnly lets in only signed-in teachers who are still on the allowed list.
@@ -73,7 +74,7 @@ func (h *Handler) googleSignIn(c *gin.Context) {
 	if !read(c, &in) {
 		return
 	}
-	token, err := h.use.Access.SignInWithGoogle(c.Request.Context(), in.Credential, now(c))
+	token, err := h.use.Access.SignInWithGoogle(c.Request.Context(), in.Credential)
 	if err != nil {
 		refuse(c, err)
 		return

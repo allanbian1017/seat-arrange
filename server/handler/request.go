@@ -12,26 +12,19 @@ import (
 	"seats/domain"
 )
 
-const (
-	nowKey   = "now"
-	emailKey = "email"
-)
+const emailKey = "email"
 
-// begin notes the moment a request arrived, and limits how long an answer may take. Rules use that
-// moment and never look at the clock again.
-func (h *Handler) begin(c *gin.Context) {
+// begin limits how long an answer may take.
+func begin(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
 	defer cancel()
 	c.Request = c.Request.WithContext(ctx)
-	c.Set(nowKey, h.set.Now().Unix())
 	c.Header("Cache-Control", "no-store")
 	c.Next()
 }
 
-func now(c *gin.Context) int64 { return c.GetInt64(nowKey) }
-
 func caller(c *gin.Context) domain.Caller {
-	return domain.Caller{Email: c.GetString(emailKey), Now: now(c)}
+	return domain.Caller{Email: c.GetString(emailKey)}
 }
 
 var errBadRequest = &domain.Error{Kind: domain.Invalid, Code: "bad_request"}

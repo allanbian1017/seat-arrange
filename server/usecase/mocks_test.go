@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -52,3 +53,10 @@ func requireRefusal(t *testing.T, err error, kind domain.Kind, code string) any 
 	require.Equal(t, kind, refusal.Kind)
 	return refusal.Detail
 }
+
+// wall is a clock that shows what the test sets.
+type wall struct{ seconds int64 }
+
+func newWall() *wall { return &wall{now} }
+
+func (w *wall) now() time.Time { return time.Unix(w.seconds, 0) }

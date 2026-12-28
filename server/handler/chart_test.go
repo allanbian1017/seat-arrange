@@ -39,7 +39,7 @@ const stateJSON = `{"chart": {
 	"students": [{"id": "s1", "no": "1", "name": "Ann"}], "seats": [null, "s1"], "locked": ["s1"]
 }}`
 
-func byLin() domain.Caller { return domain.Caller{Email: lin, Now: now} }
+func byLin() domain.Caller { return domain.Caller{Email: lin} }
 
 func TestCreateChart(t *testing.T) {
 	t.Parallel()

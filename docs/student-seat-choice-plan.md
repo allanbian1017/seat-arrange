@@ -74,7 +74,7 @@ I tried these rules in a throwaway script against timing examples from the spec 
 
 One transaction reads the round and the chart, settles the clock, checks everything, and saves both. It checks that the code is valid, that it is this student's period, and that the seat exists and is empty.
 
-- The time that counts is when the request reached the server. The student's device never sends a time, so changing its clock gains nothing (R68).
+- The time that counts is when the server begins to work on the request, by its own clock. Waiting for the database does not move it. The student's device never sends a time, so changing its clock gains nothing (R68).
 - If the student already has a seat, the answer is that seat, whatever was sent. Confirming twice is therefore harmless (R46).
 - The request holds only a code and a seat. The student comes from the code, so it cannot name anyone else (R23).
 
@@ -87,7 +87,7 @@ Why: decision record [0005](adr/0005-google-email-and-jwt.md).
 3. The server makes its own JWT with the email address, issue time and expiry, and puts it in a cookie that page code cannot read. The browser sends that cookie only to the server.
 4. Every later request checks the JWT, then reads the teacher's document.
 
-Step 4 is why no session collection is needed. A JWT alone would keep a removed teacher signed in for up to 12 hours, but R52 wants them out at once. A JWT issued before the teacher's `addedAt` is refused too, so removing and adding someone again does not bring an old sign-in back.
+Step 4 is why no session collection is needed. A JWT alone would keep a removed teacher signed in for up to 12 hours, but R52 wants them out at once. A JWT issued before the teacher's `createdAt` is refused too, so removing and adding someone again does not bring an old sign-in back.
 
 Two effects of having no session collection:
 - Signing out deletes the cookie on that computer. A copy of the cookie stolen earlier would work until its 12 hours are over, unless the admin removes the teacher.
@@ -249,7 +249,7 @@ system                                  stands alone
 
 | Field | Type | Meaning |
 |---|---|---|
-| `addedAt` | time | Set again when a removed teacher is added back. Older sign-ins stop working |
+| `createdAt` | time | Set again when a removed teacher is added back. Older sign-ins stop working |
 | `removedAt` | time? | Set when the admin removes the teacher |
 | `deleteAt` | time? | `removedAt` + 30 days. The teacher and all their charts and rounds are then deleted |
 
@@ -389,10 +389,10 @@ Nothing changes for teachers, except that this is where the folder version ends 
 - `server/`: `main.go` and the packages `handler`, `usecase`, `repo`, `service` and `domain`; see [the guide](server-packages.md). It includes the 30-day deletion.
 - Sign-in checks the token, that the email address is verified, and the allowed list. The admin comes from the `ADMIN_EMAIL` setting and cannot be removed.
 - Only the website, named in `WEB_ORIGIN`, may read answers and make changes from a browser. The server has no pages.
-- For development and tests, `DEV_SIGN_IN=1` allows sign-in without Google. The server refuses to start with it unless it uses the local test database.
-- Go tests run against a local Firestore, which needs Java 25 (already on this computer). Tests pass the time in, so none of them wait. GitHub's checks gain Go, golangci-lint and Java. The Go on this computer is 1.22 and fetches 1.27 by itself.
+- For development and tests, a program built with `-tags dev` allows sign-in without Google if `DEV_SIGN_IN=1`. It refuses to start like that unless it uses the local test database. The program on the real site is built without the tag and does not contain that sign-in; see [0029](adr/0029-test-sign-in-in-a-build-of-its-own.md).
+- Go tests run against a local Firestore, which needs Java 25 (already on this computer). Tests set the clock by hand, so none of them wait. GitHub's checks gain Go, golangci-lint and Java. The Go on this computer is 1.22 and fetches 1.27 by itself.
 
-**Done when** tests show that someone not on the list, a removed teacher and another teacher are each refused by every teacher address; an old copy cannot overwrite a newer one; a removed teacher's charts return within 30 days and are gone after; and a JWT that is expired, changed, or older than `addedAt` is refused.
+**Done when** tests show that someone not on the list, a removed teacher and another teacher are each refused by every teacher address; an old copy cannot overwrite a newer one; a removed teacher's charts return within 30 days and are gone after; and a JWT that is expired, changed, or older than `createdAt` is refused.
 
 ### 3. Accounts, saving and locks on the website
 

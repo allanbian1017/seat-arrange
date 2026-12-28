@@ -14,7 +14,7 @@ Why the site is built the way it is. Each record covers one decision, the choice
 | [0008](0008-unix-timestamps.md) | Times as UNIX timestamps | Accepted | 2026-12-24 |
 | [0009](0009-unit-test-coverage-in-ci.md) | Unit test coverage in CI | Superseded by 0010 | 2026-12-24 |
 | [0010](0010-coverage-of-all-tests.md) | Coverage of the unit and browser tests together | Accepted | 2026-12-24 |
-| [0011](0011-tests-on-the-real-server.md) | Tests use the real server, a local Firestore and a clock they can move | Accepted | 2026-12-24 |
+| [0011](0011-tests-on-the-real-server.md) | Tests use the real server, a local Firestore and a clock they can move | Accepted; `DEV_SIGN_IN` part superseded by 0029 | 2026-12-24 |
 | [0012](0012-coverage-of-the-server.md) | Coverage of the server, in a table of its own | Accepted | 2026-12-24 |
 | [0020](0020-gin-and-layered-packages.md) | Gin, and the server divided into layers | Accepted; `model` and place of the interfaces superseded by 0021 | 2026-12-24 |
 | [0021](0021-domain-package-first.md) | Interfaces and models are defined first, in `domain` | Accepted; place of the database and Google interfaces superseded by 0024 | 2026-12-24 |
@@ -23,6 +23,8 @@ Why the site is built the way it is. Each record covers one decision, the choice
 | [0024](0024-one-file-for-each-topic.md) | One file for each topic, and each interface next to what it is about | Accepted | 2026-12-24 |
 | [0025](0025-website-and-api-apart.md) | The website and the API each have an address of their own | Accepted | 2026-12-24 |
 | [0027](0027-names-for-requests-answers-and-constructors.md) | Names for requests, answers and constructors in the server | Accepted | 2026-12-24 |
+| [0028](0028-use-cases-have-a-clock.md) | Use cases ask a clock of their own, and take no time as input | Accepted | 2026-12-28 |
+| [0029](0029-test-sign-in-in-a-build-of-its-own.md) | The sign-in for tests is only in a build of its own | Accepted | 2026-12-28 |
 
 **Decided by** in each record says who made the choice: the user in chat, the plan where Spec v8 leaves the choice to it (its `[Delegated]` line), or Claude for choices made while building.
 

@@ -3,20 +3,25 @@ package usecase
 import (
 	"context"
 	"errors"
+	"time"
 
 	"seats/domain"
 	"seats/repo"
 )
 
 // Cleaning deletes for good whatever has waited its 30 days. It runs once an hour.
-type Cleaning struct{ repo repo.Repo }
+type Cleaning struct {
+	repo  repo.Repo
+	clock clock
+}
 
 var _ domain.CleaningUsecase = (*Cleaning)(nil)
 
 // NewCleaning returns a clean-up of store.
-func NewCleaning(store repo.Repo) *Cleaning { return &Cleaning{store} }
+func NewCleaning(store repo.Repo, now func() time.Time) *Cleaning { return &Cleaning{store, now} }
 
-func (c *Cleaning) Clean(ctx context.Context, now int64) error {
+func (c *Cleaning) Clean(ctx context.Context) error {
+	now := c.clock.now()
 	due := func(at *int64) bool { return at != nil && *at <= now }
 	return errors.Join(
 		c.each(ctx, now, c.repo.TeachersToDelete, func(tx repo.Tx, email string) error {

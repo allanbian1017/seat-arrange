@@ -3,6 +3,8 @@
 // environment; see docs/google-cloud.md.
 package main
 
+//go:generate go run github.com/vektra/mockery/v3@v3.9.2
+
 import (
 	"context"
 	"errors"
@@ -29,7 +31,6 @@ var version = "dev"
 // site is the whole server, put together. See docs/server-packages.md.
 type site struct {
 	handler  http.Handler
-	now      func() time.Time
 	cleaning domain.CleaningUsecase
 }
 
@@ -42,16 +43,15 @@ func newSite(set *settings, db *firestore.Client, google service.GoogleService) 
 		now, test = clock.Now, clock
 	}
 	h := handler.New(handler.UseCases{
-		Access: usecase.NewAccess(store, google, set.admin, set.key),
-		Charts: usecase.NewCharts(store),
+		Access: usecase.NewAccess(store, google, set.admin, set.key, now),
+		Charts: usecase.NewCharts(store, now),
 	}, handler.Settings{
-		Now:       now,
 		ClientID:  set.clientID,
 		WebOrigin: set.webOrigin,
 		Version:   version,
 		Test:      test,
 	})
-	return &site{handler: h.Routes(), now: now, cleaning: usecase.NewCleaning(store)}
+	return &site{handler: h.Routes(), cleaning: usecase.NewCleaning(store, now)}
 }
 
 func run() (err error) {
@@ -114,10 +114,10 @@ func (s *site) work(ctx context.Context) {
 	}
 }
 
-func (s *site) try(ctx context.Context, name string, job func(context.Context, int64) error) {
+func (s *site) try(ctx context.Context, name string, job func(context.Context) error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
-	if err := job(ctx, s.now().Unix()); err != nil && ctx.Err() == nil {
+	if err := job(ctx); err != nil && ctx.Err() == nil {
 		log.Printf("%s: %v", name, err)
 	}
 }

@@ -48,16 +48,16 @@ func (_m *MockAccessUsecase) EXPECT() *MockAccessUsecase_Expecter {
 }
 
 // AddTeacher provides a mock function for the type MockAccessUsecase
-func (_mock *MockAccessUsecase) AddTeacher(ctx context.Context, address string, now int64) error {
-	ret := _mock.Called(ctx, address, now)
+func (_mock *MockAccessUsecase) AddTeacher(ctx context.Context, address string) error {
+	ret := _mock.Called(ctx, address)
 
 	if len(ret) == 0 {
 		panic("no return value specified for AddTeacher")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int64) error); ok {
-		r0 = returnFunc(ctx, address, now)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, address)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -72,12 +72,11 @@ type MockAccessUsecase_AddTeacher_Call struct {
 // AddTeacher is a helper method to define mock.On call
 //   - ctx context.Context
 //   - address string
-//   - now int64
-func (_e *MockAccessUsecase_Expecter) AddTeacher(ctx any, address any, now any) *MockAccessUsecase_AddTeacher_Call {
-	return &MockAccessUsecase_AddTeacher_Call{Call: _e.mock.On("AddTeacher", ctx, address, now)}
+func (_e *MockAccessUsecase_Expecter) AddTeacher(ctx any, address any) *MockAccessUsecase_AddTeacher_Call {
+	return &MockAccessUsecase_AddTeacher_Call{Call: _e.mock.On("AddTeacher", ctx, address)}
 }
 
-func (_c *MockAccessUsecase_AddTeacher_Call) Run(run func(ctx context.Context, address string, now int64)) *MockAccessUsecase_AddTeacher_Call {
+func (_c *MockAccessUsecase_AddTeacher_Call) Run(run func(ctx context.Context, address string)) *MockAccessUsecase_AddTeacher_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -87,14 +86,9 @@ func (_c *MockAccessUsecase_AddTeacher_Call) Run(run func(ctx context.Context, a
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 int64
-		if args[2] != nil {
-			arg2 = args[2].(int64)
-		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -105,7 +99,7 @@ func (_c *MockAccessUsecase_AddTeacher_Call) Return(err error) *MockAccessUsecas
 	return _c
 }
 
-func (_c *MockAccessUsecase_AddTeacher_Call) RunAndReturn(run func(ctx context.Context, address string, now int64) error) *MockAccessUsecase_AddTeacher_Call {
+func (_c *MockAccessUsecase_AddTeacher_Call) RunAndReturn(run func(ctx context.Context, address string) error) *MockAccessUsecase_AddTeacher_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -162,16 +156,16 @@ func (_c *MockAccessUsecase_IsAdmin_Call) RunAndReturn(run func(email string) bo
 }
 
 // RemoveTeacher provides a mock function for the type MockAccessUsecase
-func (_mock *MockAccessUsecase) RemoveTeacher(ctx context.Context, address string, now int64) error {
-	ret := _mock.Called(ctx, address, now)
+func (_mock *MockAccessUsecase) RemoveTeacher(ctx context.Context, address string) error {
+	ret := _mock.Called(ctx, address)
 
 	if len(ret) == 0 {
 		panic("no return value specified for RemoveTeacher")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int64) error); ok {
-		r0 = returnFunc(ctx, address, now)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, address)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -186,12 +180,11 @@ type MockAccessUsecase_RemoveTeacher_Call struct {
 // RemoveTeacher is a helper method to define mock.On call
 //   - ctx context.Context
 //   - address string
-//   - now int64
-func (_e *MockAccessUsecase_Expecter) RemoveTeacher(ctx any, address any, now any) *MockAccessUsecase_RemoveTeacher_Call {
-	return &MockAccessUsecase_RemoveTeacher_Call{Call: _e.mock.On("RemoveTeacher", ctx, address, now)}
+func (_e *MockAccessUsecase_Expecter) RemoveTeacher(ctx any, address any) *MockAccessUsecase_RemoveTeacher_Call {
+	return &MockAccessUsecase_RemoveTeacher_Call{Call: _e.mock.On("RemoveTeacher", ctx, address)}
 }
 
-func (_c *MockAccessUsecase_RemoveTeacher_Call) Run(run func(ctx context.Context, address string, now int64)) *MockAccessUsecase_RemoveTeacher_Call {
+func (_c *MockAccessUsecase_RemoveTeacher_Call) Run(run func(ctx context.Context, address string)) *MockAccessUsecase_RemoveTeacher_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -201,14 +194,9 @@ func (_c *MockAccessUsecase_RemoveTeacher_Call) Run(run func(ctx context.Context
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 int64
-		if args[2] != nil {
-			arg2 = args[2].(int64)
-		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -219,14 +207,14 @@ func (_c *MockAccessUsecase_RemoveTeacher_Call) Return(err error) *MockAccessUse
 	return _c
 }
 
-func (_c *MockAccessUsecase_RemoveTeacher_Call) RunAndReturn(run func(ctx context.Context, address string, now int64) error) *MockAccessUsecase_RemoveTeacher_Call {
+func (_c *MockAccessUsecase_RemoveTeacher_Call) RunAndReturn(run func(ctx context.Context, address string) error) *MockAccessUsecase_RemoveTeacher_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // SignIn provides a mock function for the type MockAccessUsecase
-func (_mock *MockAccessUsecase) SignIn(ctx context.Context, address string, now int64) (string, error) {
-	ret := _mock.Called(ctx, address, now)
+func (_mock *MockAccessUsecase) SignIn(ctx context.Context, address string) (string, error) {
+	ret := _mock.Called(ctx, address)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SignIn")
@@ -234,16 +222,16 @@ func (_mock *MockAccessUsecase) SignIn(ctx context.Context, address string, now 
 
 	var r0 string
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int64) (string, error)); ok {
-		return returnFunc(ctx, address, now)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (string, error)); ok {
+		return returnFunc(ctx, address)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int64) string); ok {
-		r0 = returnFunc(ctx, address, now)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) string); ok {
+		r0 = returnFunc(ctx, address)
 	} else {
 		r0 = ret.Get(0).(string)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int64) error); ok {
-		r1 = returnFunc(ctx, address, now)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, address)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -258,12 +246,11 @@ type MockAccessUsecase_SignIn_Call struct {
 // SignIn is a helper method to define mock.On call
 //   - ctx context.Context
 //   - address string
-//   - now int64
-func (_e *MockAccessUsecase_Expecter) SignIn(ctx any, address any, now any) *MockAccessUsecase_SignIn_Call {
-	return &MockAccessUsecase_SignIn_Call{Call: _e.mock.On("SignIn", ctx, address, now)}
+func (_e *MockAccessUsecase_Expecter) SignIn(ctx any, address any) *MockAccessUsecase_SignIn_Call {
+	return &MockAccessUsecase_SignIn_Call{Call: _e.mock.On("SignIn", ctx, address)}
 }
 
-func (_c *MockAccessUsecase_SignIn_Call) Run(run func(ctx context.Context, address string, now int64)) *MockAccessUsecase_SignIn_Call {
+func (_c *MockAccessUsecase_SignIn_Call) Run(run func(ctx context.Context, address string)) *MockAccessUsecase_SignIn_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -273,14 +260,9 @@ func (_c *MockAccessUsecase_SignIn_Call) Run(run func(ctx context.Context, addre
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 int64
-		if args[2] != nil {
-			arg2 = args[2].(int64)
-		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -291,14 +273,14 @@ func (_c *MockAccessUsecase_SignIn_Call) Return(token string, err error) *MockAc
 	return _c
 }
 
-func (_c *MockAccessUsecase_SignIn_Call) RunAndReturn(run func(ctx context.Context, address string, now int64) (string, error)) *MockAccessUsecase_SignIn_Call {
+func (_c *MockAccessUsecase_SignIn_Call) RunAndReturn(run func(ctx context.Context, address string) (string, error)) *MockAccessUsecase_SignIn_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // SignInWithGoogle provides a mock function for the type MockAccessUsecase
-func (_mock *MockAccessUsecase) SignInWithGoogle(ctx context.Context, credential string, now int64) (string, error) {
-	ret := _mock.Called(ctx, credential, now)
+func (_mock *MockAccessUsecase) SignInWithGoogle(ctx context.Context, credential string) (string, error) {
+	ret := _mock.Called(ctx, credential)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SignInWithGoogle")
@@ -306,16 +288,16 @@ func (_mock *MockAccessUsecase) SignInWithGoogle(ctx context.Context, credential
 
 	var r0 string
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int64) (string, error)); ok {
-		return returnFunc(ctx, credential, now)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (string, error)); ok {
+		return returnFunc(ctx, credential)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int64) string); ok {
-		r0 = returnFunc(ctx, credential, now)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) string); ok {
+		r0 = returnFunc(ctx, credential)
 	} else {
 		r0 = ret.Get(0).(string)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int64) error); ok {
-		r1 = returnFunc(ctx, credential, now)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, credential)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -330,12 +312,11 @@ type MockAccessUsecase_SignInWithGoogle_Call struct {
 // SignInWithGoogle is a helper method to define mock.On call
 //   - ctx context.Context
 //   - credential string
-//   - now int64
-func (_e *MockAccessUsecase_Expecter) SignInWithGoogle(ctx any, credential any, now any) *MockAccessUsecase_SignInWithGoogle_Call {
-	return &MockAccessUsecase_SignInWithGoogle_Call{Call: _e.mock.On("SignInWithGoogle", ctx, credential, now)}
+func (_e *MockAccessUsecase_Expecter) SignInWithGoogle(ctx any, credential any) *MockAccessUsecase_SignInWithGoogle_Call {
+	return &MockAccessUsecase_SignInWithGoogle_Call{Call: _e.mock.On("SignInWithGoogle", ctx, credential)}
 }
 
-func (_c *MockAccessUsecase_SignInWithGoogle_Call) Run(run func(ctx context.Context, credential string, now int64)) *MockAccessUsecase_SignInWithGoogle_Call {
+func (_c *MockAccessUsecase_SignInWithGoogle_Call) Run(run func(ctx context.Context, credential string)) *MockAccessUsecase_SignInWithGoogle_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -345,14 +326,9 @@ func (_c *MockAccessUsecase_SignInWithGoogle_Call) Run(run func(ctx context.Cont
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 int64
-		if args[2] != nil {
-			arg2 = args[2].(int64)
-		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -363,79 +339,7 @@ func (_c *MockAccessUsecase_SignInWithGoogle_Call) Return(token string, err erro
 	return _c
 }
 
-func (_c *MockAccessUsecase_SignInWithGoogle_Call) RunAndReturn(run func(ctx context.Context, credential string, now int64) (string, error)) *MockAccessUsecase_SignInWithGoogle_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// SignedIn provides a mock function for the type MockAccessUsecase
-func (_mock *MockAccessUsecase) SignedIn(ctx context.Context, token string, now int64) (string, error) {
-	ret := _mock.Called(ctx, token, now)
-
-	if len(ret) == 0 {
-		panic("no return value specified for SignedIn")
-	}
-
-	var r0 string
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int64) (string, error)); ok {
-		return returnFunc(ctx, token, now)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int64) string); ok {
-		r0 = returnFunc(ctx, token, now)
-	} else {
-		r0 = ret.Get(0).(string)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int64) error); ok {
-		r1 = returnFunc(ctx, token, now)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockAccessUsecase_SignedIn_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SignedIn'
-type MockAccessUsecase_SignedIn_Call struct {
-	*mock.Call
-}
-
-// SignedIn is a helper method to define mock.On call
-//   - ctx context.Context
-//   - token string
-//   - now int64
-func (_e *MockAccessUsecase_Expecter) SignedIn(ctx any, token any, now any) *MockAccessUsecase_SignedIn_Call {
-	return &MockAccessUsecase_SignedIn_Call{Call: _e.mock.On("SignedIn", ctx, token, now)}
-}
-
-func (_c *MockAccessUsecase_SignedIn_Call) Run(run func(ctx context.Context, token string, now int64)) *MockAccessUsecase_SignedIn_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 string
-		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
-		var arg2 int64
-		if args[2] != nil {
-			arg2 = args[2].(int64)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *MockAccessUsecase_SignedIn_Call) Return(email string, err error) *MockAccessUsecase_SignedIn_Call {
-	_c.Call.Return(email, err)
-	return _c
-}
-
-func (_c *MockAccessUsecase_SignedIn_Call) RunAndReturn(run func(ctx context.Context, token string, now int64) (string, error)) *MockAccessUsecase_SignedIn_Call {
+func (_c *MockAccessUsecase_SignInWithGoogle_Call) RunAndReturn(run func(ctx context.Context, credential string) (string, error)) *MockAccessUsecase_SignInWithGoogle_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -498,6 +402,72 @@ func (_c *MockAccessUsecase_Teachers_Call) Return(teachers []domain.Teacher, err
 }
 
 func (_c *MockAccessUsecase_Teachers_Call) RunAndReturn(run func(ctx context.Context) ([]domain.Teacher, error)) *MockAccessUsecase_Teachers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Verify provides a mock function for the type MockAccessUsecase
+func (_mock *MockAccessUsecase) Verify(ctx context.Context, token string) (string, error) {
+	ret := _mock.Called(ctx, token)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Verify")
+	}
+
+	var r0 string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (string, error)); ok {
+		return returnFunc(ctx, token)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) string); ok {
+		r0 = returnFunc(ctx, token)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, token)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockAccessUsecase_Verify_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Verify'
+type MockAccessUsecase_Verify_Call struct {
+	*mock.Call
+}
+
+// Verify is a helper method to define mock.On call
+//   - ctx context.Context
+//   - token string
+func (_e *MockAccessUsecase_Expecter) Verify(ctx any, token any) *MockAccessUsecase_Verify_Call {
+	return &MockAccessUsecase_Verify_Call{Call: _e.mock.On("Verify", ctx, token)}
+}
+
+func (_c *MockAccessUsecase_Verify_Call) Run(run func(ctx context.Context, token string)) *MockAccessUsecase_Verify_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAccessUsecase_Verify_Call) Return(email string, err error) *MockAccessUsecase_Verify_Call {
+	_c.Call.Return(email, err)
+	return _c
+}
+
+func (_c *MockAccessUsecase_Verify_Call) RunAndReturn(run func(ctx context.Context, token string) (string, error)) *MockAccessUsecase_Verify_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1157,16 +1127,16 @@ func (_m *MockCleaningUsecase) EXPECT() *MockCleaningUsecase_Expecter {
 }
 
 // Clean provides a mock function for the type MockCleaningUsecase
-func (_mock *MockCleaningUsecase) Clean(ctx context.Context, now int64) error {
-	ret := _mock.Called(ctx, now)
+func (_mock *MockCleaningUsecase) Clean(ctx context.Context) error {
+	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Clean")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int64) error); ok {
-		r0 = returnFunc(ctx, now)
+	if returnFunc, ok := ret.Get(0).(func(context.Context) error); ok {
+		r0 = returnFunc(ctx)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -1180,24 +1150,18 @@ type MockCleaningUsecase_Clean_Call struct {
 
 // Clean is a helper method to define mock.On call
 //   - ctx context.Context
-//   - now int64
-func (_e *MockCleaningUsecase_Expecter) Clean(ctx any, now any) *MockCleaningUsecase_Clean_Call {
-	return &MockCleaningUsecase_Clean_Call{Call: _e.mock.On("Clean", ctx, now)}
+func (_e *MockCleaningUsecase_Expecter) Clean(ctx any) *MockCleaningUsecase_Clean_Call {
+	return &MockCleaningUsecase_Clean_Call{Call: _e.mock.On("Clean", ctx)}
 }
 
-func (_c *MockCleaningUsecase_Clean_Call) Run(run func(ctx context.Context, now int64)) *MockCleaningUsecase_Clean_Call {
+func (_c *MockCleaningUsecase_Clean_Call) Run(run func(ctx context.Context)) *MockCleaningUsecase_Clean_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 int64
-		if args[1] != nil {
-			arg1 = args[1].(int64)
-		}
 		run(
 			arg0,
-			arg1,
 		)
 	})
 	return _c
@@ -1208,7 +1172,7 @@ func (_c *MockCleaningUsecase_Clean_Call) Return(err error) *MockCleaningUsecase
 	return _c
 }
 
-func (_c *MockCleaningUsecase_Clean_Call) RunAndReturn(run func(ctx context.Context, now int64) error) *MockCleaningUsecase_Clean_Call {
+func (_c *MockCleaningUsecase_Clean_Call) RunAndReturn(run func(ctx context.Context) error) *MockCleaningUsecase_Clean_Call {
 	_c.Call.Return(run)
 	return _c
 }

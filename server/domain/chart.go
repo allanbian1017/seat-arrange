@@ -14,7 +14,11 @@ const (
 
 // Student is one line of a class list.
 type Student struct {
-	ID   string `firestore:"id"   json:"id"`
+	// ID is ours. The page makes it up, nobody sees it, and it never changes. Seats and locks name
+	// a student by it.
+	ID string `firestore:"id" json:"id"`
+	// No is the school's student number, as the teacher typed it. It may be empty, change
+	// later, or be the same for two students.
 	No   string `firestore:"no"   json:"no"`
 	Name string `firestore:"name" json:"name"`
 }

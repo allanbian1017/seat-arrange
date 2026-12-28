@@ -14,7 +14,7 @@ type teacherReq struct {
 
 type teacherResp struct {
 	Email     string `json:"email"`
-	AddedAt   int64  `json:"addedAt"`
+	CreatedAt int64  `json:"createdAt"`
 	RemovedAt *int64 `json:"removedAt"`
 	DeleteAt  *int64 `json:"deleteAt"`
 }
@@ -33,7 +33,7 @@ func (h *Handler) listTeachers(c *gin.Context) {
 	for _, t := range teachers {
 		list = append(list, teacherResp{
 			Email:     t.Email,
-			AddedAt:   t.AddedAt,
+			CreatedAt: t.CreatedAt,
 			RemovedAt: t.RemovedAt,
 			DeleteAt:  t.DeleteAt,
 		})
@@ -46,13 +46,13 @@ func (h *Handler) removeTeacher(c *gin.Context) { h.changeList(c, h.use.Access.R
 
 // changeList answers with the new list.
 func (h *Handler) changeList(
-	c *gin.Context, change func(ctx context.Context, address string, now int64) error,
+	c *gin.Context, change func(ctx context.Context, address string) error,
 ) {
 	var in teacherReq
 	if !read(c, &in) {
 		return
 	}
-	if err := change(c.Request.Context(), in.Email, now(c)); err != nil {
+	if err := change(c.Request.Context(), in.Email); err != nil {
 		refuse(c, err)
 		return
 	}

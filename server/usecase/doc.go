@@ -3,5 +3,5 @@
 // outside, it gets through the interfaces in packages repo and service, and main.go hands it the
 // real ones. So it knows neither the web nor Firestore.
 //
-// Every function is told the moment its request arrived, and never looks at the clock.
+// The time comes from outside too: each use case is made with a clock, which tests set by hand.
 package usecase

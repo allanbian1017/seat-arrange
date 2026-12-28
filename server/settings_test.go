@@ -51,17 +51,3 @@ func TestSettingsOfTheRealSite(t *testing.T) {
 		require.Error(t, err, "started with "+name)
 	}
 }
-
-func TestSettingsForTests(t *testing.T) {
-	t.Parallel()
-	set, err := read(map[string]string{
-		"ADMIN_EMAIL":             admin,
-		"DEV_SIGN_IN":             "1",
-		"WEB_ORIGIN":              "http://localhost:5173",
-		"FIRESTORE_EMULATOR_HOST": "127.0.0.1:1",
-	}, nil)
-	require.NoError(t, err)
-	assert.True(t, set.dev)
-	assert.Len(t, set.key, 32)
-	assert.Equal(t, "http://localhost:5173", set.webOrigin)
-}

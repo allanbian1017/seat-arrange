@@ -11,6 +11,7 @@ import (
 
 	"cloud.google.com/go/firestore"
 	"seats/domain"
+	"seats/handler"
 )
 
 // settings come from the environment.
@@ -44,7 +45,11 @@ func readSettings(env func(string) string) (*settings, error) {
 	}
 	set.webOrigin = strings.ToLower(web.Scheme + "://" + web.Host) // as browsers send it
 	if env("DEV_SIGN_IN") == "1" {
-		// Anyone could sign in as anyone, so this must never run on real data.
+		// Anyone could sign in as anyone, so this must never run on real data. The program on the
+		// real site cannot do it at all; see handler/dev_sign_in.go.
+		if !handler.DevSignIn {
+			return nil, errors.New("DEV_SIGN_IN needs a program built with -tags dev")
+		}
 		if env("FIRESTORE_EMULATOR_HOST") == "" {
 			return nil, errors.New(
 				"DEV_SIGN_IN only works with the local test database (FIRESTORE_EMULATOR_HOST)")

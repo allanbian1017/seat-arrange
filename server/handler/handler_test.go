@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -47,7 +46,6 @@ func newSite(t *testing.T) *site {
 		access: mocks.NewMockAccessUsecase(t),
 		charts: mocks.NewMockChartUsecase(t),
 		settings: handler.Settings{
-			Now:       func() time.Time { return time.Unix(now, 0) },
 			ClientID:  "client",
 			WebOrigin: web,
 			Version:   "v1",
@@ -61,7 +59,7 @@ func signedIn(t *testing.T, email string) *site {
 	t.Helper()
 	s := newSite(t)
 	s.cookies[cookieName] = &http.Cookie{Name: cookieName, Value: "token"}
-	s.access.EXPECT().SignedIn(mock.Anything, "token", now).Return(email, nil)
+	s.access.EXPECT().Verify(mock.Anything, "token").Return(email, nil)
 	return s
 }
 

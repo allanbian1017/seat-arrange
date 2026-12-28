@@ -2,6 +2,9 @@
 # Run: npm run lint:server. The version is in .golangci-lint-version. Why these rules: docs/adr/0023-golangci-lint-with-ubers-guide.md
 version: "2"
 
+run:
+  build-tags: [dev] # so that handler/dev_sign_in.go is checked too
+
 linters:
   default: none
   enable:

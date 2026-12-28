@@ -8,7 +8,6 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"seats/domain"
-	"seats/mocks"
 )
 
 const fromGoogle = `{"credential": "proof"}`
@@ -41,7 +40,7 @@ func TestGoogleSignIn(t *testing.T) {
 			t.Parallel()
 			s := newSite(t)
 			s.access.EXPECT().
-				SignInWithGoogle(mock.Anything, "proof", now).
+				SignInWithGoogle(mock.Anything, "proof").
 				Return(tt.token, tt.err)
 			requireAnswer(t, s.send("POST", "/auth/google", fromGoogle), tt.status, tt.want)
 			if tt.err != nil {
@@ -74,7 +73,7 @@ func TestCookiesOnADevelopersComputer(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)
 	s.settings.WebOrigin = "http://localhost:5173"
-	s.access.EXPECT().SignInWithGoogle(mock.Anything, "proof", now).Return("token", nil)
+	s.access.EXPECT().SignInWithGoogle(mock.Anything, "proof").Return("token", nil)
 	r := from(s.settings.WebOrigin, "same-site", http.MethodPost, "/auth/google", fromGoogle)
 	w := s.request(r)
 	require.Contains(t, s.cookies, "seats")
@@ -104,22 +103,4 @@ func TestSignInConfig(t *testing.T) {
 	t.Parallel()
 	w := newSite(t).send("GET", "/auth/config", "")
 	requireAnswer(t, w, http.StatusOK, `{"clientId": "client", "dev": false}`)
-}
-
-func TestTestSignInAndClock(t *testing.T) {
-	t.Parallel()
-	s := newSite(t)
-	clock := mocks.NewMockTestClock(t)
-	s.settings.Test = clock
-	clock.EXPECT().Skip(int64(60)).Return(now + 60)
-	s.access.EXPECT().SignIn(mock.Anything, lin, now).Return("token", nil).Once()
-	s.access.EXPECT().SignIn(mock.Anything, lin, now).Return("", domain.ErrNotAllowed).Once()
-
-	w := s.send("POST", "/dev/clock", `{"seconds": 60}`)
-	requireAnswer(t, w, http.StatusOK, `{"now": 1799632860}`)
-	const body = `{"email": "lin@school.example"}`
-	requireAnswer(t, s.send("POST", "/dev/sign-in", body), http.StatusOK, `{}`)
-	assert.Contains(t, s.cookies, cookieName)
-	w = s.send("POST", "/dev/sign-in", body)
-	requireAnswer(t, w, http.StatusForbidden, `{"error":"not_allowed"}`)
 }

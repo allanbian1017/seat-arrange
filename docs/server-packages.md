@@ -50,7 +50,7 @@ A test (`TestPackagesKeepToTheirLayer` in [`packages_test.go`](../server/package
 ## Adding a feature
 
 1. **Define it in `domain/`,** in the file for its topic: what goes in, what comes out, and a method on the interface. Nothing works yet, but the feature can already be discussed.
-2. **Make the mocks:** `npm run mocks`.
+2. **Make the mocks:** `go generate ./...` in `server/`.
 3. **Implement it** in `usecase/`, and in `repo/` if it needs a new query. Test each by itself.
 4. **Add the address** in `handler/`, and test it with a mock of the use case.
 
@@ -58,10 +58,23 @@ A test (`TestPackagesKeepToTheirLayer` in [`packages_test.go`](../server/package
 
 A teacher saves a chart with `PUT /charts/{id}`:
 
-1. **`handler`**: `routes.go` finds the address. `begin` notes the time the request arrived and allows 15 seconds. `teacherOnly` checks who is signed in. `saveChart` reads the chart from the JSON.
+1. **`handler`**: `routes.go` finds the address. `begin` allows 15 seconds for the answer. `teacherOnly` checks who is signed in. `saveChart` reads the chart from the JSON.
 2. **`usecase`**: `Charts.Save` opens one step (a transaction). In it, `adopt` checks that the chart is valid and that nobody saved a newer one in the meantime.
 3. **`repo`**: reads the stored chart, and stores the new one.
 4. **`handler`**: `newChartStateResp` turns the result into JSON. If something was refused, `refuse` turns the reason into an HTTP status.
+
+## Who gets in
+
+Every address under `/charts`, `/teachers` and `/me` is in a group in `routes.go`. Before any handler of that group runs, `teacherOnly` does, and it refuses a request that is not from a teacher:
+
+1. **Signing in, once.** The page sends Google's token to `POST /auth/google`. `service.Google` checks Google's signature, that the token is for this site, and that the email address is verified. `Access` looks the address up in the allowed list, and makes a token of our own: a JWT with the address, signed with our key, good for 12 hours. The answer puts it in a cookie that code on the page cannot read.
+2. **Every later request.** `teacherOnly` takes the token from the cookie and gives it to `Access.Verify`. That checks our signature, who issued it and when it ends. Then it reads the teacher from the allowed list, so someone who was removed is out at once. If anything is wrong, the answer is 401 and the handler never runs.
+3. **Only for the admin.** `/teachers` also has `adminOnly`, which answers 403 to everyone else.
+4. **Whose chart it is.** `teacherOnly` hands on only the email address, as a `domain.Caller`. The use case compares it with the chart's owner, and answers 404 for someone else's chart, so nobody learns that it exists.
+
+So the handler only carries the token. What makes it a good one is decided in `usecase/access.go`. `TestTeacherAddressesAreAllListed` fails when an address is added that is in neither list, and `TestOnlySignedInTeachersGetIn` tries each one without a token and with one that is no longer good.
+
+**Signing in without Google**, for tests, is in `handler/dev_sign_in.go`. That file is only in a program built with `-tags dev`. The one on the real site is built without it. More in [0029](adr/0029-test-sign-in-in-a-build-of-its-own.md).
 
 ## What goes where
 
@@ -70,7 +83,7 @@ A teacher saves a chart with `PUT /charts/{id}`:
 | Allow a page something else, such as a new method | `handler/browser_security.go` |
 | Add an address | `handler/routes.go`, and a function in the file for its topic |
 | Change the JSON a page sends or gets | The type in `handler/` that ends in `Req` or `Resp` |
-| Change what a use case takes or returns | `domain/`, then the package that implements it, then `npm run mocks` |
+| Change what a use case takes or returns | `domain/`, then the package that implements it, then `go generate ./...` |
 | Change a rule, such as who may save | `usecase/` |
 | Store a new field | The type in `domain/` |
 | Add a database query | A method on `Repo` or `Tx` in `repo/repo.go`, then in `repo/firestore.go` or `repo/firestore_step.go` |
@@ -89,7 +102,7 @@ A teacher saves a chart with `PUT /charts/{id}`:
 - **Use cases do not know HTTP.** They refuse with a `domain.Error`, which has a kind such as `Conflict` and a code such as `stale`. Only `handler` knows that this means status 409.
 - **The repo decides nothing either.** It reads and writes what it is told. It may say "not found", but not "not allowed".
 - **All or nothing.** Changes that belong together go in one `Repo.InOneStep`. Do all the reading before the first write, because Firestore requires it. The function may run more than once, so it must not change anything outside itself except its result.
-- **The time comes from the request.** Pass `now` along. Never call `time.Now()` in `usecase`. The one exception is `TestClock`, which exists for tests.
+- **A use case asks its own clock, once, when it begins.** It gets the clock when it is made, and calls `clock.now()`. No interface in `domain/` takes the time from its caller, and nothing calls `time.Now()` directly, so tests can set the clock. `repo` and the rules in `domain/` are still told what time it is. More in [0028](adr/0028-use-cases-have-a-clock.md).
 - **Never log a name, nor later a class link or a code.** This is why Gin's own logger is left out. When logging an address, use `c.FullPath()`, which says `:id` instead of the real one.
 - **Read JSON with `read`, not with Gin's `ShouldBindJSON`.** Ours refuses unknown fields and anything after the end.
 
@@ -110,7 +123,7 @@ These bend the usual textbook layers, on purpose:
 | `repo/` | Reading, writing, searching and transactions | A local Firestore |
 | `server/*_test.go` | A few whole stories, the settings, and the imports | A local Firestore |
 
-Run them all with `npm run test:server`. For the first three, `go test ./domain/... ./usecase ./handler` in `server/` is enough. It needs no Java and takes about a second. More in [0022](adr/0022-each-layer-tested-alone.md).
+For the first three, `go test ./domain/... ./usecase ./handler` in `server/` is enough. It needs no Java and takes about a second. The others need the local Firestore, which `npm run test:server` starts first. More in [0022](adr/0022-each-layer-tested-alone.md).
 
 The mocks in `mocks/` are made from the interfaces with [mockery](https://github.com/vektra/mockery) for [testify](https://github.com/stretchr/testify). Do not edit them. A mock says what it expects, and fails the test on anything else:
 
@@ -118,6 +131,21 @@ The mocks in `mocks/` are made from the interfaces with [mockery](https://github
 s.charts.EXPECT().Open(mock.Anything, byLin(), id).Return(state(), nil)
 ```
 
+## Commands
+
+These are Go's own commands, to run in `server/`:
+
+| To | Run |
+|---|---|
+| Make the mocks after changing an interface | `go generate ./...` |
+| Test what needs no database | `go test ./domain/... ./usecase ./handler` |
+| Test the sign-in for tests | `go test -tags dev ./handler` |
+| Check the style | `golangci-lint run`, in the version from `.golangci-lint-version` |
+| Fix the layout | `golangci-lint fmt` |
+| Build it as it is on the real site | `go build .` |
+
+npm is not part of the server. The project has a few npm commands around these, because the check before each commit and GitHub run the website's and the server's checks together. `npm run test:server` starts the local Firestore and runs every Go test, and `npm run lint:server` fetches the right golangci-lint first.
+
 ## Style
 
-The code follows [Uber's Go style guide](https://github.com/uber-go/guide/blob/master/style.md). `npm run lint:server` checks it with golangci-lint, and `npm run format:server` fixes the layout. What is checked, and three exceptions, are in [0023](adr/0023-golangci-lint-with-ubers-guide.md).
+The code follows [Uber's Go style guide](https://github.com/uber-go/guide/blob/master/style.md). golangci-lint checks it, and fixes the layout. What is checked, and three exceptions, are in [0023](adr/0023-golangci-lint-with-ubers-guide.md).

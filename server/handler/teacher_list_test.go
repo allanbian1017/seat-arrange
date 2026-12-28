@@ -11,30 +11,30 @@ import (
 func TestTeachersList(t *testing.T) {
 	t.Parallel()
 	list := []domain.Teacher{
-		{Email: lin, AddedAt: 5},
+		{Email: lin, CreatedAt: 5},
 		{
 			Email:     "chen@school.example",
-			AddedAt:   4,
+			CreatedAt: 4,
 			RemovedAt: new(int64(6)),
 			DeleteAt:  new(int64(9)),
 		},
 	}
 	const want = `{"teachers": [
-		{"email": "lin@school.example", "addedAt": 5, "removedAt": null, "deleteAt": null},
-		{"email": "chen@school.example", "addedAt": 4, "removedAt": 6, "deleteAt": 9}
+		{"email": "lin@school.example", "createdAt": 5, "removedAt": null, "deleteAt": null},
+		{"email": "chen@school.example", "createdAt": 4, "removedAt": 6, "deleteAt": 9}
 	]}`
 	const body = `{"email": " LIN@school.example "}`
 	s := signedIn(t, admin)
 	s.access.EXPECT().IsAdmin(admin).Return(true)
 	s.access.EXPECT().Teachers(mock.Anything).Return(list, nil)
-	s.access.EXPECT().AddTeacher(mock.Anything, " LIN@school.example ", now).Return(nil).Once()
-	s.access.EXPECT().RemoveTeacher(mock.Anything, " LIN@school.example ", now).Return(nil).Once()
+	s.access.EXPECT().AddTeacher(mock.Anything, " LIN@school.example ").Return(nil).Once()
+	s.access.EXPECT().RemoveTeacher(mock.Anything, " LIN@school.example ").Return(nil).Once()
 	requireAnswer(t, s.send("GET", "/teachers", ""), http.StatusOK, want)
 	requireAnswer(t, s.send("POST", "/teachers", body), http.StatusOK, want)
 	requireAnswer(t, s.send("DELETE", "/teachers", body), http.StatusOK, want)
 
 	refusal := &domain.Error{Kind: domain.Conflict, Code: "is_admin"}
-	s.access.EXPECT().RemoveTeacher(mock.Anything, admin, now).Return(refusal)
+	s.access.EXPECT().RemoveTeacher(mock.Anything, admin).Return(refusal)
 	w := s.send("DELETE", "/teachers", `{"email": "`+admin+`"}`)
 	requireAnswer(t, w, http.StatusConflict, `{"error":"is_admin"}`)
 }

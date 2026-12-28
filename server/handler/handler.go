@@ -4,7 +4,6 @@ package handler
 
 import (
 	"strings"
-	"time"
 
 	"seats/domain"
 )
@@ -18,11 +17,10 @@ type UseCases struct {
 
 // Settings are what a Handler has to know about the site.
 type Settings struct {
-	Now       func() time.Time
 	ClientID  string           // of Google sign-in
 	WebOrigin string           // the address of the website, the only one that may use this server
 	Version   string           // which version is running
-	Test      domain.TestClock // only with DEV_SIGN_IN; see settings.go
+	Test      domain.TestClock // only with DEV_SIGN_IN; see dev_sign_in.go
 }
 
 // Handler turns requests into calls of the use cases, and their results into answers.

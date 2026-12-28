@@ -37,7 +37,11 @@ function unit() {
 }
 
 function server() {
-  run('node', ['scripts/firestore.ts', 'go', '-C', 'server', 'test', '-cover', '-coverpkg=./...', './...', '-args', `-test.gocoverdir=${fresh('server')}`]);
+  const into = fresh('server');
+  // Twice, as in test:server. The second build is the one with a sign-in for tests.
+  for (const what of [['./...'], ['-tags', 'dev', '.', './handler']]) {
+    run('node', ['scripts/firestore.ts', 'go', '-C', 'server', 'test', '-cover', '-coverpkg=./...', ...what, '-args', `-test.gocoverdir=${into}`]);
+  }
 }
 
 async function browser() {

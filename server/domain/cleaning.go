@@ -7,5 +7,5 @@ const KeepDeleted = 30 * Day
 
 // CleaningUsecase deletes for good whatever has waited its 30 days.
 type CleaningUsecase interface {
-	Clean(ctx context.Context, now int64) error
+	Clean(ctx context.Context) error
 }

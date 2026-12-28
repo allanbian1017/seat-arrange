@@ -30,12 +30,12 @@ func (h *Handler) Routes() *gin.Engine {
 
 	get(r, "/healthz", func(c *gin.Context) { c.JSON(http.StatusOK, healthResp{h.set.Version}) })
 
-	auth := r.Group("/auth", h.begin)
+	auth := r.Group("/auth", begin)
 	get(auth, "/config", h.signInConfig)
 	auth.POST("/google", h.googleSignIn)
 	auth.POST("/sign-out", h.signOut)
 
-	teacher := r.Group("", h.begin, h.teacherOnly)
+	teacher := r.Group("", begin, h.teacherOnly)
 	get(teacher, "/me", h.me)
 	get(teacher, "/charts", h.listCharts)
 	teacher.POST("/charts", h.createChart)
@@ -51,10 +51,6 @@ func (h *Handler) Routes() *gin.Engine {
 	admin.POST("", h.addTeacher)
 	admin.DELETE("", h.removeTeacher)
 
-	if h.set.Test != nil {
-		dev := r.Group("/dev", h.begin)
-		dev.POST("/sign-in", h.testSignIn)
-		dev.POST("/clock", h.testClock)
-	}
+	h.devRoutes(r)
 	return r
 }

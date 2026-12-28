@@ -17,10 +17,10 @@ import (
 // key signs the tokens in these tests.
 func key() []byte { return []byte(strings.Repeat("k", 32)) }
 
-func newAccess(t *testing.T) (*usecase.Access, *mocks.MockRepo) {
+func newAccess(t *testing.T) (*usecase.Access, *mocks.MockRepo, *wall) {
 	t.Helper()
-	repo := mocks.NewMockRepo(t)
-	return usecase.NewAccess(repo, nil, admin, key()), repo
+	repo, clock := mocks.NewMockRepo(t), newWall()
+	return usecase.NewAccess(repo, nil, admin, key(), clock.now), repo, clock
 }
 
 func TestSignIn(t *testing.T) {
@@ -32,7 +32,7 @@ func TestSignIn(t *testing.T) {
 		stored  error
 		want    error
 	}{
-		{name: "on the list", address: lin, teacher: &domain.Teacher{Email: lin, AddedAt: now}},
+		{name: "on the list", address: lin, teacher: &domain.Teacher{Email: lin, CreatedAt: now}},
 		{
 			name:    "in capital letters",
 			address: "LIN@school.example",
@@ -50,9 +50,9 @@ func TestSignIn(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			access, repo := newAccess(t)
+			access, repo, _ := newAccess(t)
 			expectRead(t, repo).EXPECT().Teacher(lin).Return(tt.teacher, tt.stored)
-			token, err := access.SignIn(t.Context(), tt.address, now)
+			token, err := access.SignIn(t.Context(), tt.address)
 			require.ErrorIs(t, err, tt.want)
 			assert.Equal(t, tt.want == nil, token != "")
 		})
@@ -61,34 +61,34 @@ func TestSignIn(t *testing.T) {
 
 func TestSignInWithoutAskingTheDatabase(t *testing.T) {
 	t.Parallel()
-	access, _ := newAccess(t)
-	token, err := access.SignIn(t.Context(), admin, now) // always allowed, and not on the list
+	access, _, _ := newAccess(t)
+	token, err := access.SignIn(t.Context(), admin) // always allowed, and not on the list
 	require.NoError(t, err)
 	assert.NotEmpty(t, token)
 
-	_, err = access.SignIn(t.Context(), "not an address", now)
+	_, err = access.SignIn(t.Context(), "not an address")
 	assert.ErrorIs(t, err, domain.ErrNotAllowed)
 }
 
 func TestSignInWithGoogle(t *testing.T) {
 	t.Parallel()
 	google := mocks.NewMockGoogleService(t)
-	access := usecase.NewAccess(mocks.NewMockRepo(t), google, admin, key())
+	access := usecase.NewAccess(mocks.NewMockRepo(t), google, admin, key(), newWall().now)
 	google.EXPECT().Email(mock.Anything, "good").Return(admin, nil)
 	google.EXPECT().Email(mock.Anything, "forged").Return("", errBroken)
 
-	token, err := access.SignInWithGoogle(t.Context(), "good", now)
+	token, err := access.SignInWithGoogle(t.Context(), "good")
 	require.NoError(t, err)
-	email, err := access.SignedIn(t.Context(), token, now)
+	email, err := access.Verify(t.Context(), token)
 	require.NoError(t, err)
 	assert.Equal(t, admin, email)
 
-	_, err = access.SignInWithGoogle(t.Context(), "forged", now)
+	_, err = access.SignInWithGoogle(t.Context(), "forged")
 	require.ErrorIs(t, err, errBroken)
 	assert.NotErrorIs(t, err, domain.ErrNotAllowed)
 }
 
-func TestSignedIn(t *testing.T) {
+func TestVerify(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name    string
@@ -97,7 +97,7 @@ func TestSignedIn(t *testing.T) {
 		stored  error
 		want    error
 	}{
-		{name: "at once", teacher: &domain.Teacher{Email: lin, AddedAt: now}},
+		{name: "at once", teacher: &domain.Teacher{Email: lin, CreatedAt: now}},
 		{
 			name:    "after 11:59:59",
 			later:   domain.SignedInFor - 1,
@@ -112,7 +112,7 @@ func TestSignedIn(t *testing.T) {
 		{
 			name:    "removed and added again",
 			later:   10,
-			teacher: &domain.Teacher{Email: lin, AddedAt: now + 10},
+			teacher: &domain.Teacher{Email: lin, CreatedAt: now + 10},
 			want:    domain.ErrSignedOut,
 		},
 		{name: "erased", later: 1, stored: domain.ErrNotFound, want: domain.ErrSignedOut},
@@ -121,14 +121,15 @@ func TestSignedIn(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			access, repo := newAccess(t)
+			access, repo, clock := newAccess(t)
 			reader := expectRead(t, repo)
 			reader.EXPECT().Teacher(lin).Return(&domain.Teacher{Email: lin}, nil).Once()
-			token, err := access.SignIn(t.Context(), lin, now)
+			token, err := access.SignIn(t.Context(), lin)
 			require.NoError(t, err)
 
 			reader.EXPECT().Teacher(lin).Return(tt.teacher, tt.stored).Once()
-			email, err := access.SignedIn(t.Context(), token, now+tt.later)
+			clock.seconds += tt.later
+			email, err := access.Verify(t.Context(), token)
 			require.ErrorIs(t, err, tt.want)
 			if tt.want == nil {
 				assert.Equal(t, lin, email)
@@ -140,7 +141,7 @@ func TestSignedIn(t *testing.T) {
 // The mock expects no question here: false tokens must not reach the database.
 func TestFalseTokens(t *testing.T) {
 	t.Parallel()
-	access, _ := newAccess(t)
+	access, _, clock := newAccess(t)
 	at := func(seconds int64) *jwt.NumericDate { return jwt.NewNumericDate(time.Unix(seconds, 0)) }
 	good := jwt.RegisteredClaims{
 		Issuer: "seats", Subject: admin, IssuedAt: at(now), ExpiresAt: at(now + domain.Hour),
@@ -151,7 +152,7 @@ func TestFalseTokens(t *testing.T) {
 		return token
 	}
 	token := sign(good, jwt.SigningMethodHS256, key())
-	_, err := access.SignedIn(t.Context(), token, now)
+	_, err := access.Verify(t.Context(), token)
 	require.NoError(t, err, "the token that the others are made from")
 
 	other := good
@@ -171,16 +172,17 @@ func TestFalseTokens(t *testing.T) {
 		"no signing time": sign(undated, jwt.SigningMethodHS256, key()),
 		"another issuer":  sign(foreign, jwt.SigningMethodHS256, key()),
 	} {
-		_, err := access.SignedIn(t.Context(), bad, now)
+		_, err := access.Verify(t.Context(), bad)
 		require.ErrorIs(t, err, domain.ErrSignedOut, name)
 	}
-	_, err = access.SignedIn(t.Context(), token, now+domain.Hour)
+	clock.seconds += domain.Hour
+	_, err = access.Verify(t.Context(), token)
 	assert.ErrorIs(t, err, domain.ErrSignedOut, "expired")
 }
 
 func TestTeachers(t *testing.T) {
 	t.Parallel()
-	access, repo := newAccess(t)
+	access, repo, _ := newAccess(t)
 	list := []domain.Teacher{{Email: lin}}
 	repo.EXPECT().Teachers(mock.Anything).Return(list, nil)
 	got, err := access.Teachers(t.Context())
@@ -198,12 +200,12 @@ func TestAddTeacher(t *testing.T) {
 		want   error
 	}{
 		{name: "new", err: domain.ErrNotFound, saved: true},
-		{name: "already there", stored: &domain.Teacher{Email: lin, AddedAt: 1}},
+		{name: "already there", stored: &domain.Teacher{Email: lin, CreatedAt: 1}},
 		{
 			name: "removed last week",
 			stored: &domain.Teacher{
 				Email:     lin,
-				AddedAt:   1,
+				CreatedAt: 1,
 				RemovedAt: new(int64(2)),
 				DeleteAt:  new(int64(3)),
 			},
@@ -214,13 +216,13 @@ func TestAddTeacher(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			access, repo := newAccess(t)
+			access, repo, _ := newAccess(t)
 			tx := expectStep(t, repo)
 			tx.EXPECT().Teacher(lin).Return(tt.stored, tt.err)
 			if tt.saved {
-				tx.EXPECT().SaveTeacher(&domain.Teacher{Email: lin, AddedAt: now}).Return(nil)
+				tx.EXPECT().SaveTeacher(&domain.Teacher{Email: lin, CreatedAt: now}).Return(nil)
 			}
-			assert.ErrorIs(t, access.AddTeacher(t.Context(), " LIN@school.example ", now), tt.want)
+			assert.ErrorIs(t, access.AddTeacher(t.Context(), " LIN@school.example "), tt.want)
 		})
 	}
 }
@@ -228,7 +230,7 @@ func TestAddTeacher(t *testing.T) {
 func TestRemoveTeacher(t *testing.T) {
 	t.Parallel()
 	removed := &domain.Teacher{
-		Email: lin, AddedAt: 1, RemovedAt: new(now), DeleteAt: new(now + domain.KeepDeleted),
+		Email: lin, CreatedAt: 1, RemovedAt: new(now), DeleteAt: new(now + domain.KeepDeleted),
 	}
 	tests := []struct {
 		name   string
@@ -237,30 +239,30 @@ func TestRemoveTeacher(t *testing.T) {
 		saved  bool
 		want   error
 	}{
-		{name: "on the list", stored: &domain.Teacher{Email: lin, AddedAt: 1}, saved: true},
+		{name: "on the list", stored: &domain.Teacher{Email: lin, CreatedAt: 1}, saved: true},
 		{name: "removed already", stored: removed}, // the 30 days do not start again
 		{name: "a stranger", err: domain.ErrNotFound, want: domain.ErrNotFound},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			access, repo := newAccess(t)
+			access, repo, _ := newAccess(t)
 			tx := expectStep(t, repo)
 			tx.EXPECT().Teacher(lin).Return(tt.stored, tt.err)
 			if tt.saved {
 				tx.EXPECT().SaveTeacher(removed).Return(nil)
 			}
-			assert.ErrorIs(t, access.RemoveTeacher(t.Context(), lin, now), tt.want)
+			assert.ErrorIs(t, access.RemoveTeacher(t.Context(), lin), tt.want)
 		})
 	}
 }
 
 func TestAddressesTheListRefuses(t *testing.T) {
 	t.Parallel()
-	access, _ := newAccess(t)
-	requireRefusal(t, access.AddTeacher(t.Context(), "lin", now), domain.Invalid, "bad_email")
-	requireRefusal(t, access.RemoveTeacher(t.Context(), "", now), domain.Invalid, "bad_email")
+	access, _, _ := newAccess(t)
+	requireRefusal(t, access.AddTeacher(t.Context(), "lin"), domain.Invalid, "bad_email")
+	requireRefusal(t, access.RemoveTeacher(t.Context(), ""), domain.Invalid, "bad_email")
 	// R53: the admin is always allowed.
-	requireRefusal(t, access.AddTeacher(t.Context(), admin, now), domain.Conflict, "is_admin")
-	requireRefusal(t, access.RemoveTeacher(t.Context(), admin, now), domain.Conflict, "is_admin")
+	requireRefusal(t, access.AddTeacher(t.Context(), admin), domain.Conflict, "is_admin")
+	requireRefusal(t, access.RemoveTeacher(t.Context(), admin), domain.Conflict, "is_admin")
 }

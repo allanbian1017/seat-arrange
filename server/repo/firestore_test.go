@@ -90,17 +90,17 @@ func TestTeachersComeBackAsTheyWere(t *testing.T) {
 	r := newRepo(t)
 	removed := &domain.Teacher{
 		Email:     chen,
-		AddedAt:   1,
+		CreatedAt: 1,
 		RemovedAt: new(now),
 		DeleteAt:  new(now + 1),
 	}
-	saveTeachers(t, r, &domain.Teacher{Email: lin, AddedAt: 2}, removed)
+	saveTeachers(t, r, &domain.Teacher{Email: lin, CreatedAt: 2}, removed)
 	got, err := r.Read(t.Context()).Teacher(chen)
 	require.NoError(t, err)
 	assert.Equal(t, removed, got)
 	list, err := r.Teachers(t.Context())
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []domain.Teacher{{Email: lin, AddedAt: 2}, *removed}, list)
+	assert.ElementsMatch(t, []domain.Teacher{{Email: lin, CreatedAt: 2}, *removed}, list)
 
 	_, err = r.Read(t.Context()).Teacher("stranger@school.example")
 	assert.ErrorIs(t, err, domain.ErrNotFound)

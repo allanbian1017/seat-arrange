@@ -3,18 +3,22 @@ package usecase
 import (
 	"context"
 	"slices"
+	"time"
 
 	"seats/domain"
 	"seats/repo"
 )
 
 // Charts is what teachers do with their charts.
-type Charts struct{ repo repo.Repo }
+type Charts struct {
+	repo  repo.Repo
+	clock clock
+}
 
 var _ domain.ChartUsecase = (*Charts)(nil)
 
 // NewCharts returns the Charts in store.
-func NewCharts(store repo.Repo) *Charts { return &Charts{store} }
+func NewCharts(store repo.Repo, now func() time.Time) *Charts { return &Charts{store, now} }
 
 func invalid(problem string) error {
 	return &domain.Error{Kind: domain.Invalid, Code: "invalid", Detail: domain.Problem(problem)}
@@ -35,10 +39,13 @@ func ownChart(from repo.Reader, id, owner string) (*domain.Chart, error) {
 	return chart, nil
 }
 
+type changeFunc func(s *domain.ChartState, now int64) error
+
 // change stores a chart as its next revision, and returns the result.
 func (c *Charts) change(
-	ctx context.Context, by domain.Caller, id string, change func(s *domain.ChartState) error,
+	ctx context.Context, by domain.Caller, id string, change changeFunc,
 ) (*domain.ChartState, error) {
+	now := c.clock.now()
 	var done *domain.ChartState
 	err := c.repo.InOneStep(ctx, func(tx repo.Tx) error {
 		chart, err := ownChart(tx, id, by.Email)
@@ -46,11 +53,11 @@ func (c *Charts) change(
 			return err
 		}
 		s := &domain.ChartState{Chart: chart}
-		if err := change(s); err != nil {
+		if err := change(s, now); err != nil {
 			return err
 		}
 		s.Chart.Revision++
-		s.Chart.UpdatedAt = by.Now
+		s.Chart.UpdatedAt = now
 		s.Chart.Normalize()
 		done = s
 		return tx.SaveChart(s.Chart)
@@ -87,8 +94,9 @@ func (c *Charts) List(ctx context.Context, by domain.Caller) ([]domain.Chart, er
 	if err != nil {
 		return nil, err
 	}
+	now := c.clock.now()
 	list = slices.DeleteFunc(list, func(chart domain.Chart) bool {
-		return chart.DeleteAt != nil && *chart.DeleteAt <= by.Now // the next clean-up deletes it
+		return chart.DeleteAt != nil && *chart.DeleteAt <= now // the next clean-up deletes it
 	})
 	slices.SortFunc(list, func(a, b domain.Chart) int { return int(b.UpdatedAt - a.UpdatedAt) })
 	return list, nil
@@ -105,7 +113,7 @@ func (c *Charts) Create(
 		ID:        domain.NewID(),
 		Owner:     by.Email,
 		Revision:  1,
-		UpdatedAt: by.Now,
+		UpdatedAt: c.clock.now(),
 	}
 	chart.Normalize()
 	if err := c.repo.CreateChart(ctx, chart); err != nil {
@@ -130,13 +138,15 @@ func (c *Charts) Open(
 func (c *Charts) Save(
 	ctx context.Context, by domain.Caller, id string, in *domain.SavedChart,
 ) (*domain.ChartState, error) {
-	return c.change(ctx, by, id, func(s *domain.ChartState) error { return adopt(s, in) })
+	return c.change(ctx, by, id, func(s *domain.ChartState, _ int64) error {
+		return adopt(s, in)
+	})
 }
 
 func (c *Charts) Lock(
 	ctx context.Context, by domain.Caller, id string, in *domain.SavedChart,
 ) (*domain.ChartState, error) {
-	return c.change(ctx, by, id, func(s *domain.ChartState) error {
+	return c.change(ctx, by, id, func(s *domain.ChartState, _ int64) error {
 		if err := adopt(s, in); err != nil {
 			return err
 		}
@@ -148,7 +158,7 @@ func (c *Charts) Lock(
 func (c *Charts) Unlock(
 	ctx context.Context, by domain.Caller, id string, in *domain.SavedChart,
 ) (*domain.ChartState, error) {
-	return c.change(ctx, by, id, func(s *domain.ChartState) error {
+	return c.change(ctx, by, id, func(s *domain.ChartState, _ int64) error {
 		if err := adopt(s, in); err != nil {
 			return err
 		}
@@ -158,10 +168,10 @@ func (c *Charts) Unlock(
 }
 
 func (c *Charts) Delete(ctx context.Context, by domain.Caller, id string) error {
-	_, err := c.change(ctx, by, id, func(s *domain.ChartState) error {
+	_, err := c.change(ctx, by, id, func(s *domain.ChartState, now int64) error {
 		if s.Chart.DeletedAt == nil {
-			s.Chart.DeletedAt = new(by.Now)
-			s.Chart.DeleteAt = new(by.Now + domain.KeepDeleted)
+			s.Chart.DeletedAt = new(now)
+			s.Chart.DeleteAt = new(now + domain.KeepDeleted)
 		}
 		return nil
 	})
@@ -169,8 +179,8 @@ func (c *Charts) Delete(ctx context.Context, by domain.Caller, id string) error 
 }
 
 func (c *Charts) Restore(ctx context.Context, by domain.Caller, id string) error {
-	_, err := c.change(ctx, by, id, func(s *domain.ChartState) error {
-		if s.Chart.DeleteAt != nil && *s.Chart.DeleteAt <= by.Now {
+	_, err := c.change(ctx, by, id, func(s *domain.ChartState, now int64) error {
+		if s.Chart.DeleteAt != nil && *s.Chart.DeleteAt <= now {
 			return domain.ErrNotFound
 		}
 		s.Chart.DeletedAt, s.Chart.DeleteAt = nil, nil
