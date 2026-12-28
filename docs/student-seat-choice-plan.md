@@ -1,10 +1,10 @@
 # Student seat choice — implementation plan
 
-Plan for [Spec v9 · 482f88f1](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Nothing here is built yet.
+Plan for [Spec v10 · 5c2c4471](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Nothing here is built yet.
 
-**In short:** a Go server on one small, always-on Google machine serves a React website and keeps its data in Firestore, a NoSQL database. The machine and database fit Google's free tier, but the machine's internet address does not, so expect **about US$3.65 a month**. The work is seven pull requests. The first six can be built and tested on this computer without a Google Cloud account, but an early trial at the school after step 3 is worth doing.
+**In short:** a Go server on one small, always-on Google machine keeps its data in Firestore, a NoSQL database. The React website is separate: only files, which Cloudflare serves for free. The machine and database fit Google's free tier, but the machine's internet address does not, so expect **about US$3.65 a month**. The work is seven pull requests. The first six can be built and tested on this computer without a Google Cloud account, but an early trial at the school after step 3 is worth doing.
 
-**Contents:** [Decided](#decided) · [How it works](#how-it-works) · [How the data is stored](#how-the-data-is-stored) · [Database schema](#database-schema) · [Server addresses](#server-addresses) · [Monthly cost](#monthly-cost) · [Steps](#steps) · [Where each requirement is built](#where-each-requirement-is-built)
+**Contents:** [Decided](#decided) · [How it works](#how-it-works) · [How the data is stored](#how-the-data-is-stored) · [Database schema](#database-schema) · [Pages](#pages) · [Server addresses](#server-addresses) · [Monthly cost](#monthly-cost) · [Steps](#steps) · [Where each requirement is built](#where-each-requirement-is-built)
 
 ## Decided
 
@@ -14,7 +14,7 @@ Answers from chat on 2026-12-24. **Record** links to the decision record with th
 |---|---|---|---|
 | Where is the data? | It does not have to be in Taiwan | Oregon, USA (`us-west1`). Google's free machine exists only in three US regions, and Oregon is the closest to Taiwan. The database cannot be moved later without copying the data | [0002](adr/0002-firestore-with-whole-documents.md), [0003](adr/0003-one-free-tier-machine.md) |
 | Can short server stops be ignored? | Yes | An always-on server notices stops better than first planned: any stop longer than **1 minute** counts, instead of 2½ | [0003](adr/0003-one-free-tier-machine.md), [0006](adr/0006-turns-worked-out-from-the-clock.md) |
-| Web address | `seats.` on your own Cloudflare domain | Set up **before the school trial after step 3**, because Google sign-in needs a proper `https` address. Steps 1 and 2 do not need it | [0004](adr/0004-cloudflare-tunnel.md) |
+| Web address | `seat.` for the website and `api-seat.` for the server, both on your own Cloudflare domain | Set up **before the school trial after step 3**, because Google sign-in needs a proper `https` address. Steps 1 and 2 do not need it | [0004](adr/0004-cloudflare-tunnel.md), [0025](adr/0025-website-and-api-apart.md) |
 | Where does the server run? | One dedicated machine in the free tier | A Compute Engine `e2-micro` instead of Cloud Run. Cloud Run's free tier covers only the time spent answering requests, and keeping one instance always on there costs about $10 a month | [0003](adr/0003-one-free-tier-machine.md) |
 | May names and numbers be stored in the USA and pass through Cloudflare? | Yes | Settles C12. I understand this as the school having agreed | [0003](adr/0003-one-free-tier-machine.md), [0004](adr/0004-cloudflare-tunnel.md) |
 | Teacher sessions | Signed tokens (JWT) | No session collection. The allowed list is still checked on every request | [0005](adr/0005-google-email-and-jwt.md) |
@@ -27,15 +27,17 @@ Answers from chat on 2026-12-24. **Record** links to the decision record with th
 ## How it works
 
 ```
-Teacher / admin browser ──┐                                 one e2-micro machine, Oregon
-  (React)                 ├─ https ─> Cloudflare ─ tunnel ─> Go server ─> Firestore
-Student browser (React) ──┘                                              (Google, Oregon)
+                              ┌─ seat.      ─> Cloudflare: the built React website
+Teacher, admin and   ─ https ─┤
+student browsers              └─ api-seat.  ─> Cloudflare ─ tunnel ─> Go server ─> Firestore
+                                                       (one e2-micro machine, both in Oregon)
 ```
 
 | Part | Choice | Why | Record |
 |---|---|---|---|
-| Server | Go 1.27, in `server/`. Addresses use Go's own `net/http`, with no web framework | One small program that starts quickly. Four packages are needed: two from Google for Firestore and sign-in checks, `golang-jwt` and `shortuuid` | [0001](adr/0001-go-server-and-react-website.md) |
+| Server | Go 1.27, in `server/`. Addresses are handled by Gin, and the code is [divided into layers](server-packages.md) | One small program that starts quickly. Five packages are needed: Gin, two from Google for Firestore and sign-in checks, `golang-jwt` and `shortuuid` | [0001](adr/0001-go-server-and-react-website.md), [0020](adr/0020-gin-and-layered-packages.md) |
 | Website | React 19 with TypeScript, built with Vite, in `src/` | The class list, seating, wording and PDF code (`core.ts`, `i18n.ts`, `sheet.ts`) stays. Only the screen code in `app.ts` is rewritten | [0001](adr/0001-go-server-and-react-website.md) |
+| Where the website is | Cloudflare serves the built files | Free, close to the visitor, and the server knows nothing about pages | [0025](adr/0025-website-and-api-apart.md) |
 | Machine | Compute Engine `e2-micro` with Debian. The server restarts by itself after a crash or reboot | Always on and in the free tier. It holds no data, so a broken machine can be replaced without losing charts | [0003](adr/0003-one-free-tier-machine.md) |
 | Way in | Cloudflare Tunnel, free on every Cloudflare plan | The machine calls out to Cloudflare, so it has no open web port to attack. Cloudflare provides `https`. It can see the traffic it passes on | [0004](adr/0004-cloudflare-tunnel.md) |
 | Database | Firestore, Standard edition, Native mode | Several changes can be saved as one all-or-nothing step, which confirming a seat needs. Google runs it, and it is separate from the machine | [0002](adr/0002-firestore-with-whole-documents.md) |
@@ -72,7 +74,7 @@ I tried these rules in a throwaway script against timing examples from the spec 
 
 One transaction reads the round and the chart, settles the clock, checks everything, and saves both. It checks that the code is valid, that it is this student's period, and that the seat exists and is empty.
 
-- The time that counts is when the request reached the server. The student's device never sends a time, so changing its clock gains nothing (R68).
+- The time that counts is when the server begins to work on the request, by its own clock. Waiting for the database does not move it. The student's device never sends a time, so changing its clock gains nothing (R68).
 - If the student already has a seat, the answer is that seat, whatever was sent. Confirming twice is therefore harmless (R46).
 - The request holds only a code and a seat. The student comes from the code, so it cannot name anyone else (R23).
 
@@ -80,18 +82,18 @@ One transaction reads the round and the chart, settles the clock, checks everyth
 
 Why: decision record [0005](adr/0005-google-email-and-jwt.md).
 
-1. Google's button gives the browser a token signed by Google. The server checks its signature, that it was made for this site, and that the email address is verified.
+1. Google's button gives the sign-in page a token signed by Google, and the page sends it to the server once. The server checks its signature, that it was made for this site, and that the email address is verified.
 2. The server looks up that email address in `teachers`. If it is missing or removed, sign-in is refused.
-3. The server makes its own JWT with the email address, issue time and expiry, and puts it in a cookie that page code cannot read.
+3. The server makes its own JWT with the email address, issue time and expiry, and puts it in a cookie that page code cannot read. The browser sends that cookie only to the server.
 4. Every later request checks the JWT, then reads the teacher's document.
 
-Step 4 is why no session collection is needed. A JWT alone would keep a removed teacher signed in for up to 12 hours, but R52 wants them out at once. A JWT issued before the teacher's `addedAt` is refused too, so removing and adding someone again does not bring an old sign-in back.
+Step 4 is why no session collection is needed. A JWT alone would keep a removed teacher signed in for up to 12 hours, but R52 wants them out at once. A JWT issued before the teacher's `createdAt` is refused too, so removing and adding someone again does not bring an old sign-in back.
 
 Two effects of having no session collection:
 - Signing out deletes the cookie on that computer. A copy of the cookie stolen earlier would work until its 12 hours are over, unless the admin removes the teacher.
 - The signing key is a secret. It is made on the machine and never goes into Git. Replacing it signs everyone out.
 
-**Without the Google account ID**, an email address is the account. If the school gives a former teacher's address to someone new, that person sees the former teacher's charts. The admin should therefore remove teachers who leave, and wait 30 days before allowing the address again. Google also notes that it cannot vouch for the current owner of an address that is neither Gmail nor Google Workspace, so use one of those two for teachers.
+**Without the Google account ID**, an email address is the account. If the school gives a former teacher's address to someone new, that person sees the former teacher's charts. The admin should therefore remove teachers who leave, and not allow the address again for someone else, because the charts stay. Google also notes that it cannot vouch for the current owner of an address that is neither Gmail nor Google Workspace, so use one of those two for teachers.
 
 ### Codes and links
 
@@ -177,7 +179,7 @@ A tiny room of 3 columns × 2 rows, on 11 January 2027 at 10:05. Lin's five stud
   "revision": 8,
   "roundId": "k7m2q9x4w8np",
   "updatedAt": 1799632920,
-  "deletedAt": null, "deleteAt": null
+  "deletedAt": null
 }
 ```
 
@@ -198,8 +200,7 @@ A tiny room of 3 columns × 2 rows, on 11 January 2027 at 10:05. Lin's five stud
   ],
   "queue": [{ "studentId": "s4", "start": 1799633400 }],
   "tail": 1799634000,
-  "settledAt": 1799633100,
-  "codesDeleteAt": 1799636400, "deleteAt": 1802228400
+  "settledAt": 1799633100
 }
 ```
 
@@ -235,7 +236,7 @@ A chart with 40 students takes about 3 KB, so the free 1 GB holds far more chart
 
 ## Database schema
 
-The exact fields. Firestore does not enforce them, so the Go types in `server/schema.go` define them and the server checks every write. `?` marks a field that may be empty. A *time* is a UNIX timestamp, stored as a whole number of seconds.
+The exact fields. Firestore does not enforce them, so the Go types in `server/domain/` define them and the server checks every write. `?` marks a field that may be empty. A *time* is a UNIX timestamp, stored as a whole number of seconds.
 
 ```
 teachers ──< charts ──< rounds          one teacher has many charts;
@@ -247,9 +248,8 @@ system                                  stands alone
 
 | Field | Type | Meaning |
 |---|---|---|
-| `addedAt` | time | Set again when a removed teacher is added back. Older sign-ins stop working |
+| `createdAt` | time | Set again when a removed teacher is added back. Older sign-ins stop working |
 | `removedAt` | time? | Set when the admin removes the teacher |
-| `deleteAt` | time? | `removedAt` + 30 days. The teacher and all their charts and rounds are then deleted |
 
 **`charts/{id}`** — the document name is a `shortuuid`.
 
@@ -266,7 +266,7 @@ system                                  stands alone
 | `revision` | number | Goes up by 1 on every change. A save must name the current one (R26) |
 | `roundId` | text? | → `rounds`, the latest round |
 | `updatedAt` | time | |
-| `deletedAt`, `deleteAt` | time? | When the teacher deleted it, and 30 days later (R50) |
+| `deletedAt` | time? | When the teacher deleted it. It can be restored at any time (R50) |
 
 **`rounds/{link}`** — one round of student turns. The document name is the 12-character random part of the class link.
 
@@ -281,8 +281,6 @@ system                                  stands alone
 | `queue` | list of `{studentId, start}` | Waiting students only, earliest first |
 | `tail` | time | End of the last planned period |
 | `settledAt` | time | The clock has been worked through up to here |
-| `codesDeleteAt` | time? | The closing time. Codes are erased by the next hourly clean-up |
-| `deleteAt` | time | 30 days after closing. Until then an old link says "closed" |
 
 **`system/heartbeat`** — `at`, the last time the server was known to work.
 
@@ -298,19 +296,32 @@ Wrong codes in a row are counted in the server's memory, not the database. A res
 **Choices behind it**
 - **Locks** belong to students, not seats, so a locked student who is moved after a warning stays locked in the new seat. Taking them off their seat removes the lock. Unlocking everything clears only `allLocked` (R55).
 - **Codes** are stored readable, because the teacher may need to print slips again from another computer (R39, R45). Only the server can read them.
-- **Deleting for good:** the hourly clean-up removes anything past `deleteAt`. Database backups stay off, because they would keep deleted student data for longer.
+- **Deleting** only sets `deletedAt` or `removedAt`. Nothing is erased, so an old class link says "closed" for good; see [0030](adr/0030-deleting-only-marks-a-record.md).
+
+## Pages
+
+Only files, at `https://seat.…`. The page asks the server for everything else.
+
+| Address | Page |
+|---|---|
+| `/` | The teacher's charts, or one of them: `/#{id}` |
+| `/admin` | The allowed list |
+| `/sign-in` | Sign-in. The other teacher pages go here if nobody is signed in |
+| `/c/{link}` | Student page |
 
 ## Server addresses
 
+All at `https://api-seat.…`. Only the website above may use them from a browser.
+
 | Who | Address | Does |
 |---|---|---|
-| Anyone | `GET /`, `POST /auth/google`, `POST /auth/sign-out` | Sign-in page, or the teacher's charts once signed in |
-| Teacher | `GET, POST /api/charts` · `GET, PUT, DELETE /api/charts/{id}` · `POST …/restore` | List, create, open, save, delete, restore |
-| Teacher | `POST /api/charts/{id}/lock` · `…/unlock` | Save and lock or unlock all seats |
-| Teacher | `POST /api/charts/{id}/turns/check` | Every student's period and whatever is missing, without starting (R30) |
-| Teacher | `POST /api/charts/{id}/turns` · `…/turns/cancel` · `…/turns/closing` · `…/turns/end` | Save and start, cancel a pick, set a later closing time, end |
-| Admin | `GET /admin` · `GET, POST, DELETE /api/teachers` | The allowed list only |
-| Student | `GET /c/{link}` · `POST /api/c/{link}/status` · `…/confirm` | Student page, own period and seats, choose |
+| Anyone | `GET /auth/config`, `POST /auth/google`, `POST /auth/sign-out` | What Google's button needs, signing in and out |
+| Teacher | `GET, POST /charts` · `GET, PUT, DELETE /charts/{id}` · `POST …/restore` | List, create, open, save, delete, restore |
+| Teacher | `POST /charts/{id}/lock` · `…/unlock` | Save and lock or unlock all seats |
+| Teacher | `POST /charts/{id}/turns/check` | Every student's period and whatever is missing, without starting (R30) |
+| Teacher | `POST /charts/{id}/turns` · `…/turns/cancel` · `…/turns/closing` · `…/turns/end` | Save and start, cancel a pick, set a later closing time, end |
+| Admin | `GET, POST, DELETE /teachers` | The allowed list only |
+| Student | `POST /c/{link}/status` · `…/confirm` | Own period and seats, choose |
 
 - Student addresses ignore teacher sessions, and teacher addresses ignore codes (R27).
 - Teacher addresses check on every request that the JWT is valid, the email address is still allowed, and the chart is theirs. Someone else's chart answers "not found".
@@ -333,7 +344,7 @@ In US dollars, before tax, from Google's price pages on 2026-12-24. The amount o
 | **Internet address (IPv4)** | **$3.65** | **$3.65** | **$3.65** |
 | Firestore | $0 | $0 | up to $1.15 |
 | Internet traffic | $0 | $0 | $0 |
-| Cloudflare Tunnel | $0 | $0 | $0 |
+| Cloudflare: the tunnel, and serving the website | $0 | $0 | $0 |
 | **Total a month** | **about $3.65** | **about $3.65** | **about $5** |
 
 The yearly fee for your domain is not included, because you already have it.
@@ -371,17 +382,18 @@ Nothing changes for teachers, except that this is where the folder version ends 
 
 ### 2. Go server, sign-in and database
 
-- `server/`: `main.go`, `routes.go`, `schema.go`, `auth.go`, `charts.go`, `teachers.go`, `clean.go` (30-day deletion). The server also hands out the built website.
-- Sign-in checks the token, Google's `g_csrf_token`, that the email address is verified, and the allowed list. The admin comes from the `ADMIN_EMAIL` setting and cannot be removed.
-- Every change from a page must come from the site's own address. Pages get a strict content security policy, and only the sign-in page may contact Google.
-- For development and tests, `DEV_SIGN_IN=1` allows sign-in without Google. The server refuses to start with it unless it uses the local test database.
-- Go tests run against a local Firestore, which needs Java 25 (already on this computer). Tests pass the time in, so none of them wait. GitHub's checks gain Go, `go vet` and Java. The Go on this computer is 1.22 and fetches 1.27 by itself.
+- `server/`: `main.go` and the packages `handler`, `usecase`, `repo`, `service` and `domain`; see [the guide](server-packages.md). Deleting only marks a record as deleted.
+- Sign-in checks the token, that the email address is verified, and the allowed list. The admin comes from the `ADMIN_EMAIL` setting and cannot be removed.
+- Only the website, named in `WEB_ORIGIN`, may read answers and make changes from a browser. The server has no pages.
+- For development and tests, a program built with `-tags dev` allows sign-in without Google if `DEV_SIGN_IN=1`. It refuses to start like that unless it uses the local test database. The program on the real site is built without the tag and does not contain that sign-in; see [0029](adr/0029-test-sign-in-in-a-build-of-its-own.md).
+- Go tests run against a local Firestore, which needs Java 25 (already on this computer). Tests set the clock by hand, so none of them wait. GitHub's checks gain Go, golangci-lint and Java. The Go on this computer is 1.22 and fetches 1.27 by itself.
 
-**Done when** tests show that someone not on the list, a removed teacher and another teacher are each refused by every teacher address; an old copy cannot overwrite a newer one; a removed teacher's charts return within 30 days and are gone after; and a JWT that is expired, changed, or older than `addedAt` is refused.
+**Done when** tests show that someone not on the list, a removed teacher and another teacher are each refused by every teacher address; an old copy cannot overwrite a newer one; a deleted chart, and a removed teacher with their charts, can be brought back; and a JWT that is expired, changed, or older than `createdAt` is refused.
 
 ### 3. Accounts, saving and locks on the website
 
 - New screens: sign-in, my charts with new, open, delete and restore (R19, R50), and the admin's allowed list (R51).
+- Teacher pages go to `/sign-in` if nobody is signed in. Every page gets a strict content security policy, and only the sign-in page may contact Google. `npm run dev` runs the website and the server next to each other.
 - Load from and save to the server. Add a save button, an "unsaved changes" note and a warning before closing (R25, R31).
 - Refresh by itself when a newer copy exists and nothing is unsaved. Otherwise say so and offer the newest chart (R33).
 - If the sign-in runs out while there are unsaved changes, keep the page as it is and offer sign-in in a new tab, so saving can be tried again.
@@ -400,13 +412,13 @@ Nothing changes for teachers, except that this is where the folder version ends 
 
 ### 4. Turns on the server
 
-- `server/turns/` (new): the rules from "Turns need no timer", with no clock or database access. Its tests hold every timing example in the spec, plus the random-round check.
-- `server/rounds.go` (new): check, start, status, confirm, cancel, closing time and end, each as one transaction.
+- `server/domain/turns/` (new): the rules from "Turns need no timer", with no clock or database access. Its tests hold every timing example in the spec, plus the random-round check.
+- `server/usecase/round.go` and `student_turn.go` (new): check, start, status, confirm, cancel, closing time and end, each as one transaction.
 - Starting saves the chart, creates the round and locks everyone who is seated (R10, R32). It is refused if all seats are locked, there are too few empty seats, time is too short, the opening time has passed, or a selected student still has a seat.
 - While turns run, saving and deleting that chart are refused. Locking all seats ends the turns (R42), and so does removing the teacher (R52).
 - After five wrong codes in a row, that browser waits 30 seconds. Browsers are told apart by a random cookie, never by network address, because a whole school often shares one (R41). Failed lookups of links are limited to 20 a second. Links already seen working are not affected.
 - After a round ends, students with a seat can still see it until the closing time (R40).
-- `server/heartbeat.go` (new): the server records every 20 seconds that it works. After a gap of more than 1 minute, from a stopped server or an unreachable database, it moves the periods of every running round back before it answers anyone. Doing this twice for the same stop must change nothing.
+- `server/usecase/uptime.go` (new): the server records every 20 seconds that it works. After a gap of more than 1 minute, from a stopped server or an unreachable database, it moves the periods of every running round back before it answers anyone. Doing this twice for the same stop must change nothing.
 
 **Done when** tests cover each decisive edge example that involves the server, plus: a student code refused by every teacher address, two confirmations at the same moment, a confirmation while the teacher cancels, a cancelled code used again, a request that adds its own time, and a stop of 20 minutes.
 
@@ -442,7 +454,7 @@ For phones, tablets and computers.
 
 - `deploy/setup.sh`, which you run once. It creates the database, the `e2-micro` machine with a standard disk and Standard network tier, and a service account that may only use the database. No web port is open, and maintenance goes through Google's sign-in.
 - The Go server and Cloudflare's `cloudflared` run as system services. Security updates install by themselves and restart the machine at 04:00 Taiwan time when needed.
-- `npm run deploy` builds on this computer, copies the new version over, restarts the server and checks that it answers. If it does not, the previous version comes back. The last three versions are kept. An update stops the site for a few seconds.
+- `npm run deploy` builds on this computer, copies the new server over, restarts it and checks that it answers. Then it puts the website on Cloudflare. If it does not, the previous version comes back. The last three versions are kept. An update stops the site for a few seconds.
 - `docs/google-cloud.md`: the parts done by hand, which are billing, the Google sign-in client, the admin email address, the budget alert, how to go back a version, and how to switch the site off.
 - The same guide covers Cloudflare: create the tunnel, point your subdomain at it, and turn off features that add scripts to pages or keep copies of them. The tunnel's token and the JWT signing key are the only secrets. Both stay on the machine and never go into Git.
 - `README.md`: rewritten for the hosted site, Go and React.
@@ -477,6 +489,6 @@ For phones, tablets and computers.
 - **Cloudflare or internet trouble:** if students cannot reach a server that is still working, it cannot tell, and periods keep running. The teacher can end the turns and start a new round.
 - **Distance:** each request travels to Oregon and back, so expect a short delay of a fraction of a second. The trial will show how it feels.
 - **Commits:** the checks before each commit will also start the Go server and the local database, so they need Go and Java and take a little longer.
-- **The seating chart spec** still says charts stay in the browser and are saved automatically. Spec v9 replaces those points. I suggest a new version of it after launch.
+- **The seating chart spec** still says charts stay in the browser and are saved automatically. Spec v10 replaces those points. I suggest a new version of it after launch.
 
 Sources: [Google sign-in and email addresses](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) · [shortuuid](https://github.com/lithammer/shortuuid) · [Google free tier](https://docs.cloud.google.com/free/docs/free-cloud-features) · [internet addresses and traffic](https://cloud.google.com/vpc/network-pricing) · [Firestore prices](https://cloud.google.com/firestore/pricing) · [Cloud Run prices](https://cloud.google.com/run/pricing) · [Firestore data model](https://firebase.google.com/docs/firestore/data-model) · [Firestore document size](https://docs.cloud.google.com/firestore/native/docs/storage-size) · [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/)

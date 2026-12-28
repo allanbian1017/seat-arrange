@@ -1,6 +1,6 @@
 # 0007: Full `shortuuid` student codes
 
-- **Status:** Accepted, 2026-12-24
+- **Status:** Accepted, 2026-12-24. Erasing codes after the closing time is superseded by [0030](0030-deleting-only-marks-a-record.md)
 - **Decided by:** the user, in chat (Spec v8, Q19). The plan chose readable storage and the short link
 
 ## Context

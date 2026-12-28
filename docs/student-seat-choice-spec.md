@@ -1,4 +1,4 @@
-# Student seat choice in priority order — Spec v9 · 482f88f1
+# Student seat choice in priority order — Spec v10 · 5c2c4471
 
 ## Spec
 
@@ -60,9 +60,9 @@
 47. [Proposed] When the server stops → nobody can choose, the teacher cannot save, and the page says so. When it returns, saved charts and seats are intact
 48. [Proposed] When a teacher has started turns → only someone signed in with the same email address can cancel a pick or end those turns
 49. [Proposed] When a teacher signs in → they see only their own charts, never another teacher's
-50. [Proposed] When a teacher deletes a chart → they can restore it for 30 days, and then it is gone for good
+50. When a teacher deletes a chart → it moves to their deleted charts, and they can restore it at any time. Nothing is erased (source: Q27)
 51. [Proposed] When the admin opens the admin page → they see the list of teacher email addresses and can add or remove them, but not the teachers' charts
-52. [Proposed] When the admin removes a teacher → that teacher is signed out and refused from then on. Any student turns they are running end, and confirmed seats stay. Adding the same email address again within 30 days gives back access and charts (Q15 deletes them after that)
+52. [Proposed] When the admin removes a teacher → that teacher is signed out and refused from then on. Any student turns they are running end, and confirmed seats stay. Adding the same email address again, at any time, gives back access and charts (Q27)
 53. [Proposed] When the site is set up → there is one admin, whose Google email address you set on GCP. The admin can also use the teacher tools
 54. [Proposed] When the teacher clicks "lock all seats" → nobody can be moved by any tool until the teacher unlocks
 55. [Proposed] When the turns are over → arranged seats stay locked like chosen ones, after unlocking too, and undo does not go back to before the turns. Charts that never use student turns work as they do today
@@ -98,7 +98,7 @@
 15. The site runs on one dedicated Google machine, at a "seats" address on your own Cloudflare domain (source: Q25)
 16. [Proposed] The domain must be connected before anyone can sign in with Google on the live site. While the one machine is down, the whole site is down
 17. An email address is the teacher's account. The Google account ID is not stored (source: Q24)
-18. [Proposed] If the school gives a former teacher's email address to someone else while it is still on the allowed list, that person sees the former teacher's charts. The admin should remove teachers who leave, and wait 30 days before allowing the address again
+18. [Proposed] If the school gives a former teacher's email address to someone else while it is still on the allowed list, that person sees the former teacher's charts. The admin should remove teachers who leave, and not allow the address again for someone else, because the charts stay (Q27)
 
 **Decisive edge examples**
 - Student 2 enters their code while student 1 is choosing → "not your turn yet"; their page opens for choosing when student 2's own period starts
@@ -139,7 +139,7 @@ Flow:
 | Money, data or irreversible actions | A student confirms a seat, then wants a different one | Q5 |
 | Money, data or irreversible actions | The server is open to the internet, so strangers could start turns on it and add to your GCP bill | Q12 |
 | Money, data or irreversible actions | Students could reach teacher tools, or teachers could add accounts | R27, R28 |
-| Money, data or irreversible actions | Removing a teacher deletes their charts for good after 30 days | Q15 |
+| Money, data or irreversible actions | Names and numbers in deleted charts, and in those of removed teachers, stay in the database | Q27 |
 | Failures, timing and repeats | A student who never chooses returns to the end of the order again and again | Q9 |
 | Failures, timing and repeats | A student confirms twice because the connection dropped | Q5, R46 |
 | Failures, timing and repeats | Someone else uses a student's code | Q3 |
@@ -175,7 +175,7 @@ Flow:
 - Q12 [Decided] Teachers sign in with Google before using any teacher tool, and only allowed email addresses can do so. Only the admin manages that list (source: answer "User, chat 2026-12-24")
 - Q13 [Decided] The whole site moves to GCP, and the seating chart screen has a way for the teacher to choose the selected students. Charts saved at another address do not appear at the new one, so teachers import the class list again. Q15 later moved class lists from the browser to the teacher's account (source: answer "User, chat 2026-12-24")
 - Q14 [Decided] A teacher can have several charts. Student choosing is open only for a limited time that the teacher sets, and each selected student knows the time period in which they can choose (source: answer "User, chat 2026-12-24")
-- Q15 [Decided] Charts are saved in the teacher's account on GCP, including names and student numbers, and open on any computer. If the admin removes a teacher, their charts are kept for 30 days and then deleted (source: answer "User, chat 2026-12-24")
+- Q15 [Decided] Charts are saved in the teacher's account on GCP, including names and student numbers, and open on any computer. If the admin removes a teacher, their charts are kept. Q27 later dropped deleting them after 30 days (source: answer "User, chat 2026-12-24")
 - Q16 [Decided] Each student has a fixed period, known in advance and printed on their slip. It starts at the planned time even if earlier students finish early. A student who misses it gets a second period after the last student. If the teacher cancels a pick, later periods move back (source: answer "User, chat 2026-12-24")
 - Q17 [Decided] The teacher saves with a "save" button. An old copy cannot overwrite a newer one and is refreshed to the newest chart (source: answer "User, chat 2026-12-24")
 - Q18 [Decided] The student page never shows a name. It shows the student's own number, and taken seats show neither a name nor a number (source: answer "User, chat 2026-12-24")
@@ -187,4 +187,5 @@ Flow:
 - Q24 [Decided] A teacher is recognized by the verified email address in Google's sign-in, compared with the allowed list. The Google account ID is not stored (source: answer "User, chat 2026-12-24")
 - Q25 [Decided] The site runs on one dedicated Google machine in the free tier, at a "seats" address on your own Cloudflare domain (source: answer "User, chat 2026-12-24")
 - Q26 [Decided] The server is written in Go and the website in React. Teachers stay signed in with a signed token (JWT), and times are stored as UNIX timestamps (source: answer "User, chat 2026-12-24")
+- Q27 [Decided] Deleting only marks a record as deleted. Nothing is erased from the database, for charts and for removed teachers alike (source: answer "User, chat 2026-12-28")
 - [Delegated] Other server technology, how codes are stored and checked, how student pages learn that a turn has opened, and the exact look of the student screen and slips, within the rules above

@@ -1,13 +1,34 @@
-/* The table that says how much of the code the tests run. */
+/* The tables that say how much of the code the tests run. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { table } from '../../scripts/coverage.ts';
+import { goFiles, table } from '../../scripts/coverage.ts';
+
+test('statements of the server count once, however many programs recorded them', () => {
+  const profile = [
+    'mode: set',
+    'seats/auth.go:12.3,14.5 3 0', // the server under the browser tests
+    'seats/auth.go:20.1,21.2 1 0',
+    'seats/turns/turns.go:5.1,6.2 4 0',
+    'seats/auth.go:12.3,14.5 3 1', // the Go tests
+    'seats/auth.go:20.1,21.2 1 0',
+    'seats/auth.go:12.3,14.5 3 0',
+    'seats/mocks/mocks.go:1.1,2.2 9 1', // generated, so it does not count
+    '',
+  ].join('\n');
+  assert.deepEqual(goFiles(profile), [
+    { path: 'server/auth.go', counts: [[3, 4]] },
+    { path: 'server/turns/turns.go', counts: [[0, 4]] },
+  ]);
+  assert.deepEqual(goFiles('mode: set\n'), []);
+});
 
 test('the table adds up counts, not percentages, and lists files nobody tested', () => {
-  assert.equal(table(['Lines', 'Branches'], [
+  assert.equal(table('Website', ['Lines', 'Branches'], [
     { path: 'src/b.ts', counts: [[0, 10], [0, 2]] },
     { path: 'src/a.ts', counts: [[90, 90], [0, 0]] },
   ]), [
+    '### Website',
+    '',
     '| File | Lines | Branches |',
     '| --- | ---: | ---: |',
     '| **Total** | 90.0% | 0.0% |',
@@ -18,5 +39,5 @@ test('the table adds up counts, not percentages, and lists files nobody tested',
 });
 
 test('100% means everything', () => {
-  assert.match(table(['Lines'], [{ path: 'src/a.ts', counts: [[9999, 10000]] }]), /`src\/a.ts` \| 99\.9% \|/);
+  assert.match(table('Server', ['Statements'], [{ path: 'server/main.go', counts: [[9999, 10000]] }]), /`server\/main.go` \| 99\.9% \|/);
 });

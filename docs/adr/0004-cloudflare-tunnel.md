@@ -1,6 +1,6 @@
 # 0004: Own domain through a Cloudflare Tunnel
 
-- **Status:** Accepted, 2026-12-24
+- **Status:** Accepted, 2026-12-24. Superseded by [0025](0025-website-and-api-apart.md) for using one address for everything; the tunnel now leads only to the API
 - **Decided by:** the user, in chat, for the domain and for data passing through Cloudflare (Spec v8, Q23 and Q25). The plan chose the tunnel
 
 ## Context

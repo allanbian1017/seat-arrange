@@ -1,6 +1,6 @@
 # 0008: Times as UNIX timestamps
 
-- **Status:** Accepted, 2026-12-24
+- **Status:** Accepted, 2026-12-24. The hourly clean-up is superseded by [0030](0030-deleting-only-marks-a-record.md)
 - **Decided by:** the user, in chat (Spec v8, Q26). The plan chose whole seconds
 
 ## Context

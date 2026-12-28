@@ -1,6 +1,6 @@
 # 0005: Google email address and JWT for teachers
 
-- **Status:** Accepted, 2026-12-24
+- **Status:** Accepted, 2026-12-24. The 30 days in the consequences are superseded by [0030](0030-deleting-only-marks-a-record.md)
 - **Decided by:** the user, in chat (Spec v8, Q24 and Q26)
 
 ## Context

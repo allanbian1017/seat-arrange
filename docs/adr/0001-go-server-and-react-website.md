@@ -1,6 +1,6 @@
 # 0001: Go server and React website
 
-- **Status:** Accepted, 2026-12-24
+- **Status:** Accepted, 2026-12-24. The part about `net/http` superseded by [0020](0020-gin-and-layered-packages.md)
 - **Decided by:** the user, in chat (Spec v8, Q26)
 
 ## Context
