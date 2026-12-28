@@ -2,7 +2,7 @@
  * It runs all the tests while recording, then writes tables to coverage/summary.md, and the website's code with
  * colours to coverage/index.html. Each part can run by itself, as CI does:
  *   node scripts/coverage.ts unit|server|browser|report
- * Packages are loaded only where they are used, because CI installs none for the server. */
+ * The server's part is `make coverage` in server/. */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname } from 'node:path';
@@ -37,11 +37,7 @@ function unit() {
 }
 
 function server() {
-  const into = fresh('server');
-  // Twice, as in test:server. The second build is the one with a sign-in for tests.
-  for (const what of [['./...'], ['-tags', 'dev', '.', './handler']]) {
-    run('node', ['scripts/firestore.ts', 'go', '-C', 'server', 'test', '-cover', '-coverpkg=./...', ...what, '-args', `-test.gocoverdir=${into}`]);
-  }
+  run('make', ['-C', 'server', 'coverage']);
 }
 
 async function browser() {
@@ -97,9 +93,7 @@ export function goFiles(profile: string): FileCoverage[] {
 }
 
 function goServer() {
-  const profile = `${folder}server.txt`;
-  run('go', ['-C', 'server', 'tool', 'covdata', 'textfmt', `-i=${folder}server`, `-o=${profile}`]);
-  const files = goFiles(readFileSync(profile, 'utf8'));
+  const files = goFiles(['real', 'dev'].map((build) => readFileSync(`${folder}server/${build}.txt`, 'utf8')).join(''));
   if (!files.length) throw new Error('No coverage of the server was recorded');
   return files;
 }

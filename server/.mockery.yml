@@ -1,5 +1,5 @@
 # Makes a mock of every interface between the layers, with https://github.com/stretchr/testify.
-# Run after changing an interface: go generate ./... in server/
+# Run after changing an interface: make mocks
 all: true
 template: testify
 dir: mocks

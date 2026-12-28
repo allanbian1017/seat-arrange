@@ -22,11 +22,6 @@ type Repo interface {
 	ChartsOf(ctx context.Context, owner string) ([]domain.Chart, error)
 	CreateChart(ctx context.Context, chart *domain.Chart) error
 	Teachers(ctx context.Context) ([]domain.Teacher, error)
-
-	// The names of what has to be deleted by now.
-
-	TeachersToDelete(ctx context.Context, now int64) ([]string, error)
-	ChartsToDelete(ctx context.Context, now int64) ([]string, error)
 }
 
 // Reader answers domain.ErrNotFound for a document that does not exist.
@@ -35,14 +30,11 @@ type Reader interface {
 	Teacher(email string) (*domain.Teacher, error)
 }
 
-// Tx is one step that is stored as a whole.
+// Tx is one step that is stored as a whole. It cannot erase anything: what is deleted is saved
+// again, with the time it was deleted.
 type Tx interface {
 	Reader
 
 	SaveChart(chart *domain.Chart) error
 	SaveTeacher(teacher *domain.Teacher) error
-
-	// DeleteTeacher also deletes their charts.
-	DeleteTeacher(email string) error
-	DeleteChart(id string) error
 }

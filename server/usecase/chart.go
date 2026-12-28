@@ -87,17 +87,12 @@ func adopt(s *domain.ChartState, in *domain.SavedChart) error {
 	return nil
 }
 
-// List returns the teacher's charts, the latest first, with the deleted ones that can still be
-// restored.
+// List returns the teacher's charts, the latest first, with the deleted ones.
 func (c *Charts) List(ctx context.Context, by domain.Caller) ([]domain.Chart, error) {
 	list, err := c.repo.ChartsOf(ctx, by.Email)
 	if err != nil {
 		return nil, err
 	}
-	now := c.clock.now()
-	list = slices.DeleteFunc(list, func(chart domain.Chart) bool {
-		return chart.DeleteAt != nil && *chart.DeleteAt <= now // the next clean-up deletes it
-	})
 	slices.SortFunc(list, func(a, b domain.Chart) int { return int(b.UpdatedAt - a.UpdatedAt) })
 	return list, nil
 }
@@ -171,7 +166,6 @@ func (c *Charts) Delete(ctx context.Context, by domain.Caller, id string) error 
 	_, err := c.change(ctx, by, id, func(s *domain.ChartState, now int64) error {
 		if s.Chart.DeletedAt == nil {
 			s.Chart.DeletedAt = new(now)
-			s.Chart.DeleteAt = new(now + domain.KeepDeleted)
 		}
 		return nil
 	})
@@ -179,11 +173,8 @@ func (c *Charts) Delete(ctx context.Context, by domain.Caller, id string) error 
 }
 
 func (c *Charts) Restore(ctx context.Context, by domain.Caller, id string) error {
-	_, err := c.change(ctx, by, id, func(s *domain.ChartState, now int64) error {
-		if s.Chart.DeleteAt != nil && *s.Chart.DeleteAt <= now {
-			return domain.ErrNotFound
-		}
-		s.Chart.DeletedAt, s.Chart.DeleteAt = nil, nil
+	_, err := c.change(ctx, by, id, func(s *domain.ChartState, _ int64) error {
+		s.Chart.DeletedAt = nil
 		return nil
 	})
 	return err

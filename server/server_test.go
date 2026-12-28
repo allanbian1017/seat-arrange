@@ -35,9 +35,7 @@ const (
 
 // world is a server on an empty database of its own, with a clock the test moves by hand.
 type world struct {
-	*site
-
-	db      *firestore.Client
+	handler http.Handler
 	t       *testing.T
 	seconds atomic.Int64
 }
@@ -55,13 +53,13 @@ func (google) Email(_ context.Context, token string) (string, error) {
 func newWorld(t *testing.T) *world {
 	t.Helper()
 	require.NotEmpty(t, os.Getenv("FIRESTORE_EMULATOR_HOST"),
-		"these tests need the local test database: npm run test:server")
+		"these tests need the local test database: make test")
 	db, err := firestore.NewClient(t.Context(), "test-"+strings.ToLower(domain.NewID()))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, db.Close()) })
-	s := &world{t: t, db: db}
+	s := &world{t: t}
 	s.seconds.Store(start)
-	s.site = newSite(&settings{
+	s.handler = newSite(&settings{
 		admin: admin, key: []byte(strings.Repeat("k", 32)), clientID: "client",
 		webOrigin: website,
 		now:       func() time.Time { return time.Unix(s.seconds.Load(), 0) },
@@ -255,34 +253,20 @@ func TestATeacherFromStartToEnd(t *testing.T) {
 	other.refused("GET", "/teachers", nil, http.StatusForbidden, "not_admin")
 	boss.ok("DELETE", "/teachers", object{"email": lin}) // R52
 	home.refused("GET", path, nil, http.StatusUnauthorized, "signed_out")
-	s.later(domain.KeepDeleted - 1)
-	require.NoError(t, s.cleaning.Clean(t.Context()))
+	s.later(365 * domain.Day)
 	s.teacher(lin).ok("GET", path, nil) // added again, with the same chart
 	home.refused("GET", path, nil, http.StatusUnauthorized, "signed_out")
 }
 
-func TestWhatWasDeletedIsErasedAfter30Days(t *testing.T) {
+func TestADeletedChartCanBeRestoredAtAnyTime(t *testing.T) { // R50
 	t.Parallel()
 	s := newWorld(t)
 	path, _ := s.teacher(lin).create(class(3, 2, 5, 1))
-	s.teacher(chen).create(class(3, 2, 5, 1))
 	s.teacher(lin).ok("DELETE", path, nil)
-	s.later(domain.KeepDeleted)
-	require.NoError(t, s.cleaning.Clean(t.Context()))
-	assert.Equal(t, 1, s.count("charts"), "only the other teacher's chart stays")
-
-	s.teacher(admin).ok("DELETE", "/teachers", object{"email": chen})
-	s.later(domain.KeepDeleted)
-	require.NoError(t, s.cleaning.Clean(t.Context()))
-	assert.Zero(t, s.count("charts"))
-	assert.Equal(t, 1, s.count("teachers"), "only the other teacher stays")
-}
-
-func (s *world) count(collection string) int {
-	s.t.Helper()
-	docs, err := s.db.Collection(collection).Documents(s.t.Context()).GetAll()
-	require.NoError(s.t, err)
-	return len(docs)
+	s.teacher(lin).refused("GET", path, nil, http.StatusNotFound, "not_found")
+	s.later(365 * domain.Day)
+	s.teacher(lin).ok("POST", path+"/restore", nil)
+	s.teacher(lin).ok("GET", path, nil)
 }
 
 // The handler's own tests set this by hand. Here it comes from the settings, as on the real site.

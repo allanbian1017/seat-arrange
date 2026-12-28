@@ -1,6 +1,6 @@
 # Student seat choice — implementation plan
 
-Plan for [Spec v9 · 482f88f1](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Nothing here is built yet.
+Plan for [Spec v10 · 5c2c4471](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Nothing here is built yet.
 
 **In short:** a Go server on one small, always-on Google machine keeps its data in Firestore, a NoSQL database. The React website is separate: only files, which Cloudflare serves for free. The machine and database fit Google's free tier, but the machine's internet address does not, so expect **about US$3.65 a month**. The work is seven pull requests. The first six can be built and tested on this computer without a Google Cloud account, but an early trial at the school after step 3 is worth doing.
 
@@ -93,7 +93,7 @@ Two effects of having no session collection:
 - Signing out deletes the cookie on that computer. A copy of the cookie stolen earlier would work until its 12 hours are over, unless the admin removes the teacher.
 - The signing key is a secret. It is made on the machine and never goes into Git. Replacing it signs everyone out.
 
-**Without the Google account ID**, an email address is the account. If the school gives a former teacher's address to someone new, that person sees the former teacher's charts. The admin should therefore remove teachers who leave, and wait 30 days before allowing the address again. Google also notes that it cannot vouch for the current owner of an address that is neither Gmail nor Google Workspace, so use one of those two for teachers.
+**Without the Google account ID**, an email address is the account. If the school gives a former teacher's address to someone new, that person sees the former teacher's charts. The admin should therefore remove teachers who leave, and not allow the address again for someone else, because the charts stay. Google also notes that it cannot vouch for the current owner of an address that is neither Gmail nor Google Workspace, so use one of those two for teachers.
 
 ### Codes and links
 
@@ -179,7 +179,7 @@ A tiny room of 3 columns × 2 rows, on 11 January 2027 at 10:05. Lin's five stud
   "revision": 8,
   "roundId": "k7m2q9x4w8np",
   "updatedAt": 1799632920,
-  "deletedAt": null, "deleteAt": null
+  "deletedAt": null
 }
 ```
 
@@ -200,8 +200,7 @@ A tiny room of 3 columns × 2 rows, on 11 January 2027 at 10:05. Lin's five stud
   ],
   "queue": [{ "studentId": "s4", "start": 1799633400 }],
   "tail": 1799634000,
-  "settledAt": 1799633100,
-  "codesDeleteAt": 1799636400, "deleteAt": 1802228400
+  "settledAt": 1799633100
 }
 ```
 
@@ -251,7 +250,6 @@ system                                  stands alone
 |---|---|---|
 | `createdAt` | time | Set again when a removed teacher is added back. Older sign-ins stop working |
 | `removedAt` | time? | Set when the admin removes the teacher |
-| `deleteAt` | time? | `removedAt` + 30 days. The teacher and all their charts and rounds are then deleted |
 
 **`charts/{id}`** — the document name is a `shortuuid`.
 
@@ -268,7 +266,7 @@ system                                  stands alone
 | `revision` | number | Goes up by 1 on every change. A save must name the current one (R26) |
 | `roundId` | text? | → `rounds`, the latest round |
 | `updatedAt` | time | |
-| `deletedAt`, `deleteAt` | time? | When the teacher deleted it, and 30 days later (R50) |
+| `deletedAt` | time? | When the teacher deleted it. It can be restored at any time (R50) |
 
 **`rounds/{link}`** — one round of student turns. The document name is the 12-character random part of the class link.
 
@@ -283,8 +281,6 @@ system                                  stands alone
 | `queue` | list of `{studentId, start}` | Waiting students only, earliest first |
 | `tail` | time | End of the last planned period |
 | `settledAt` | time | The clock has been worked through up to here |
-| `codesDeleteAt` | time? | The closing time. Codes are erased by the next hourly clean-up |
-| `deleteAt` | time | 30 days after closing. Until then an old link says "closed" |
 
 **`system/heartbeat`** — `at`, the last time the server was known to work.
 
@@ -300,7 +296,7 @@ Wrong codes in a row are counted in the server's memory, not the database. A res
 **Choices behind it**
 - **Locks** belong to students, not seats, so a locked student who is moved after a warning stays locked in the new seat. Taking them off their seat removes the lock. Unlocking everything clears only `allLocked` (R55).
 - **Codes** are stored readable, because the teacher may need to print slips again from another computer (R39, R45). Only the server can read them.
-- **Deleting for good:** the hourly clean-up removes anything past `deleteAt`. Database backups stay off, because they would keep deleted student data for longer.
+- **Deleting** only sets `deletedAt` or `removedAt`. Nothing is erased, so an old class link says "closed" for good; see [0030](adr/0030-deleting-only-marks-a-record.md).
 
 ## Pages
 
@@ -386,13 +382,13 @@ Nothing changes for teachers, except that this is where the folder version ends 
 
 ### 2. Go server, sign-in and database
 
-- `server/`: `main.go` and the packages `handler`, `usecase`, `repo`, `service` and `domain`; see [the guide](server-packages.md). It includes the 30-day deletion.
+- `server/`: `main.go` and the packages `handler`, `usecase`, `repo`, `service` and `domain`; see [the guide](server-packages.md). Deleting only marks a record as deleted.
 - Sign-in checks the token, that the email address is verified, and the allowed list. The admin comes from the `ADMIN_EMAIL` setting and cannot be removed.
 - Only the website, named in `WEB_ORIGIN`, may read answers and make changes from a browser. The server has no pages.
 - For development and tests, a program built with `-tags dev` allows sign-in without Google if `DEV_SIGN_IN=1`. It refuses to start like that unless it uses the local test database. The program on the real site is built without the tag and does not contain that sign-in; see [0029](adr/0029-test-sign-in-in-a-build-of-its-own.md).
 - Go tests run against a local Firestore, which needs Java 25 (already on this computer). Tests set the clock by hand, so none of them wait. GitHub's checks gain Go, golangci-lint and Java. The Go on this computer is 1.22 and fetches 1.27 by itself.
 
-**Done when** tests show that someone not on the list, a removed teacher and another teacher are each refused by every teacher address; an old copy cannot overwrite a newer one; a removed teacher's charts return within 30 days and are gone after; and a JWT that is expired, changed, or older than `createdAt` is refused.
+**Done when** tests show that someone not on the list, a removed teacher and another teacher are each refused by every teacher address; an old copy cannot overwrite a newer one; a deleted chart, and a removed teacher with their charts, can be brought back; and a JWT that is expired, changed, or older than `createdAt` is refused.
 
 ### 3. Accounts, saving and locks on the website
 
@@ -493,6 +489,6 @@ For phones, tablets and computers.
 - **Cloudflare or internet trouble:** if students cannot reach a server that is still working, it cannot tell, and periods keep running. The teacher can end the turns and start a new round.
 - **Distance:** each request travels to Oregon and back, so expect a short delay of a fraction of a second. The trial will show how it feels.
 - **Commits:** the checks before each commit will also start the Go server and the local database, so they need Go and Java and take a little longer.
-- **The seating chart spec** still says charts stay in the browser and are saved automatically. Spec v9 replaces those points. I suggest a new version of it after launch.
+- **The seating chart spec** still says charts stay in the browser and are saved automatically. Spec v10 replaces those points. I suggest a new version of it after launch.
 
 Sources: [Google sign-in and email addresses](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) · [shortuuid](https://github.com/lithammer/shortuuid) · [Google free tier](https://docs.cloud.google.com/free/docs/free-cloud-features) · [internet addresses and traffic](https://cloud.google.com/vpc/network-pricing) · [Firestore prices](https://cloud.google.com/firestore/pricing) · [Cloud Run prices](https://cloud.google.com/run/pricing) · [Firestore data model](https://firebase.google.com/docs/firestore/data-model) · [Firestore document size](https://docs.cloud.google.com/firestore/native/docs/storage-size) · [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/)

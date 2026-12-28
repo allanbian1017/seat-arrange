@@ -26,7 +26,7 @@ const (
 func newRepo(t *testing.T) *repo.Firestore {
 	t.Helper()
 	require.NotEmpty(t, os.Getenv("FIRESTORE_EMULATOR_HOST"),
-		"these tests need the local test database: npm run test:server")
+		"these tests need the local test database: make test")
 	db, err := firestore.NewClient(t.Context(), "repo-"+strings.ToLower(domain.NewID()))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, db.Close()) })
@@ -92,7 +92,6 @@ func TestTeachersComeBackAsTheyWere(t *testing.T) {
 		Email:     chen,
 		CreatedAt: 1,
 		RemovedAt: new(now),
-		DeleteAt:  new(now + 1),
 	}
 	saveTeachers(t, r, &domain.Teacher{Email: lin, CreatedAt: 2}, removed)
 	got, err := r.Read(t.Context()).Teacher(chen)
@@ -110,7 +109,7 @@ func TestChartsOf(t *testing.T) {
 	t.Parallel()
 	r := newRepo(t)
 	deleted := chartOf(lin)
-	deleted.DeletedAt, deleted.DeleteAt = new(now), new(now+1)
+	deleted.DeletedAt = new(now)
 	create(t, r, deleted, chartOf(chen))
 	list, err := r.ChartsOf(t.Context(), lin)
 	require.NoError(t, err)
@@ -119,7 +118,6 @@ func TestChartsOf(t *testing.T) {
 		ID:        deleted.ID,
 		UpdatedAt: now,
 		DeletedAt: deleted.DeletedAt,
-		DeleteAt:  deleted.DeleteAt,
 	}}, list)
 }
 
@@ -132,7 +130,7 @@ func TestAStepIsStoredAsAWholeOrNotAtAll(t *testing.T) {
 		if err := tx.SaveTeacher(&domain.Teacher{Email: lin}); err != nil {
 			return err
 		}
-		if err := tx.DeleteChart(chart.ID); err != nil {
+		if err := tx.SaveChart(&domain.Chart{ID: chart.ID}); err != nil {
 			return err
 		}
 		return stop
@@ -140,8 +138,9 @@ func TestAStepIsStoredAsAWholeOrNotAtAll(t *testing.T) {
 	require.ErrorIs(t, err, stop)
 	_, err = r.Read(t.Context()).Teacher(lin)
 	require.ErrorIs(t, err, domain.ErrNotFound)
-	_, err = r.Read(t.Context()).Chart(chart.ID)
-	assert.NoError(t, err)
+	got, err := r.Read(t.Context()).Chart(chart.ID)
+	require.NoError(t, err)
+	assert.Equal(t, chart, got)
 }
 
 // Without this, one of two teachers' devices that save at the same moment would silently win.
@@ -168,42 +167,4 @@ func TestStepsAtTheSameMomentDoNotMix(t *testing.T) {
 	got, err := r.Read(t.Context()).Chart(chart.ID)
 	require.NoError(t, err)
 	assert.Equal(t, int64(1+steps), got.Revision)
-}
-
-func TestWhatHasToBeDeleted(t *testing.T) {
-	t.Parallel()
-	r := newRepo(t)
-	due, later := chartOf(lin), chartOf(lin)
-	due.DeleteAt, later.DeleteAt = new(now), new(now+1)
-	create(t, r, due, later, chartOf(lin))
-	saveTeachers(t, r,
-		&domain.Teacher{Email: lin, DeleteAt: new(now)},
-		&domain.Teacher{Email: chen, DeleteAt: new(now + 1)},
-		&domain.Teacher{Email: "wu@school.example"})
-	charts, err := r.ChartsToDelete(t.Context(), now)
-	require.NoError(t, err)
-	assert.Equal(t, []string{due.ID}, charts)
-	teachers, err := r.TeachersToDelete(t.Context(), now)
-	require.NoError(t, err)
-	assert.Equal(t, []string{lin}, teachers)
-}
-
-func TestDeletingATeacherDeletesTheirCharts(t *testing.T) {
-	t.Parallel()
-	r := newRepo(t)
-	own, other := chartOf(lin), chartOf(chen)
-	create(t, r, own, chartOf(lin), other)
-	saveTeachers(t, r, &domain.Teacher{Email: lin}, &domain.Teacher{Email: chen})
-	require.NoError(t, r.InOneStep(t.Context(), func(tx repo.Tx) error {
-		return tx.DeleteTeacher(lin)
-	}))
-	list, err := r.ChartsOf(t.Context(), lin)
-	require.NoError(t, err)
-	assert.Empty(t, list)
-	_, err = r.Read(t.Context()).Teacher(lin)
-	require.ErrorIs(t, err, domain.ErrNotFound)
-	_, err = r.Read(t.Context()).Chart(other.ID)
-	require.NoError(t, err)
-	_, err = r.Read(t.Context()).Teacher(chen)
-	assert.NoError(t, err)
 }

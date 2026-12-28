@@ -54,7 +54,6 @@ type chartSummaryResp struct {
 	Title     string `json:"title"`
 	UpdatedAt int64  `json:"updatedAt"`
 	DeletedAt *int64 `json:"deletedAt"`
-	DeleteAt  *int64 `json:"deleteAt"`
 }
 
 type chartListResp struct {
@@ -74,7 +73,6 @@ func (h *Handler) listCharts(c *gin.Context) {
 			Title:     chart.Title,
 			UpdatedAt: chart.UpdatedAt,
 			DeletedAt: chart.DeletedAt,
-			DeleteAt:  chart.DeleteAt,
 		})
 	}
 	c.JSON(http.StatusOK, chartListResp{list})

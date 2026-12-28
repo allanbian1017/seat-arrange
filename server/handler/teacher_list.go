@@ -16,7 +16,6 @@ type teacherResp struct {
 	Email     string `json:"email"`
 	CreatedAt int64  `json:"createdAt"`
 	RemovedAt *int64 `json:"removedAt"`
-	DeleteAt  *int64 `json:"deleteAt"`
 }
 
 type teacherListResp struct {
@@ -35,7 +34,6 @@ func (h *Handler) listTeachers(c *gin.Context) {
 			Email:     t.Email,
 			CreatedAt: t.CreatedAt,
 			RemovedAt: t.RemovedAt,
-			DeleteAt:  t.DeleteAt,
 		})
 	}
 	c.JSON(http.StatusOK, teacherListResp{list})

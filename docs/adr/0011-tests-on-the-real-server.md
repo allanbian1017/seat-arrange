@@ -1,6 +1,6 @@
 # 0011: Tests use the real server, a local Firestore and a clock they can move
 
-- **Status:** Accepted, 2026-12-24. The part about `DEV_SIGN_IN` is superseded by [0029](0029-test-sign-in-in-a-build-of-its-own.md)
+- **Status:** Accepted, 2026-12-24. The part about `DEV_SIGN_IN` is superseded by [0029](0029-test-sign-in-in-a-build-of-its-own.md), and who starts the emulator by [0031](0031-makefile-for-the-server.md)
 - **Decided by:** Claude, while building the plan, which asks for a local Firestore and for tests that never wait
 
 ## Context

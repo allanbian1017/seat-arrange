@@ -23,5 +23,5 @@ Browser tests cannot use Google's sign-in, so the server has an address where an
 
 - Knowing the address, or reading this public repository, gives nobody a way in.
 - The program in the browser tests is not exactly the one that goes online. They differ by this one file. The Go tests run on both.
-- `npm run test:server` runs the tests of `handler` and of the whole server twice, which takes a few seconds more.
+- `make test` runs the tests of `handler` and of the whole server twice, which takes a few seconds more.
 - A test of the sign-in for tests needs the tag, or Go leaves it out without a word.

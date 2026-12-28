@@ -121,7 +121,7 @@ func (a *Access) onList(address string) (email string, err error) {
 	return email, nil
 }
 
-// AddTeacher also brings back a teacher who was removed less than 30 days ago, with their charts.
+// AddTeacher also brings back a teacher who was removed, with their charts.
 func (a *Access) AddTeacher(ctx context.Context, address string) error {
 	now := a.clock.now()
 	email, err := a.onList(address)
@@ -155,7 +155,6 @@ func (a *Access) RemoveTeacher(ctx context.Context, address string) error {
 			return nil
 		}
 		teacher.RemovedAt = new(now)
-		teacher.DeleteAt = new(now + domain.KeepDeleted)
 		return tx.SaveTeacher(teacher)
 	})
 }

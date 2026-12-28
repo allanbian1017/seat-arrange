@@ -16,12 +16,11 @@ func TestTeachersList(t *testing.T) {
 			Email:     "chen@school.example",
 			CreatedAt: 4,
 			RemovedAt: new(int64(6)),
-			DeleteAt:  new(int64(9)),
 		},
 	}
 	const want = `{"teachers": [
-		{"email": "lin@school.example", "createdAt": 5, "removedAt": null, "deleteAt": null},
-		{"email": "chen@school.example", "createdAt": 4, "removedAt": 6, "deleteAt": 9}
+		{"email": "lin@school.example", "createdAt": 5, "removedAt": null},
+		{"email": "chen@school.example", "createdAt": 4, "removedAt": 6}
 	]}`
 	const body = `{"email": " LIN@school.example "}`
 	s := signedIn(t, admin)

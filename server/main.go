@@ -28,13 +28,8 @@ import (
 // Set by the deploy script, so it can tell that the new version is the one answering.
 var version = "dev"
 
-// site is the whole server, put together. See docs/server-packages.md.
-type site struct {
-	handler  http.Handler
-	cleaning domain.CleaningUsecase
-}
-
-func newSite(set *settings, db *firestore.Client, google service.GoogleService) *site {
+// newSite puts the whole server together. See docs/server-packages.md.
+func newSite(set *settings, db *firestore.Client, google service.GoogleService) http.Handler {
 	store := repo.New(db)
 	now := set.now
 	var test domain.TestClock
@@ -42,7 +37,7 @@ func newSite(set *settings, db *firestore.Client, google service.GoogleService) 
 		clock := usecase.NewTestClock()
 		now, test = clock.Now, clock
 	}
-	h := handler.New(handler.UseCases{
+	return handler.New(handler.UseCases{
 		Access: usecase.NewAccess(store, google, set.admin, set.key, now),
 		Charts: usecase.NewCharts(store, now),
 	}, handler.Settings{
@@ -50,8 +45,7 @@ func newSite(set *settings, db *firestore.Client, google service.GoogleService) 
 		WebOrigin: set.webOrigin,
 		Version:   version,
 		Test:      test,
-	})
-	return &site{handler: h.Routes(), cleaning: usecase.NewCleaning(store, now)}
+	}).Routes()
 }
 
 func run() (err error) {
@@ -66,7 +60,6 @@ func run() (err error) {
 		return fmt.Errorf("connect to Firestore: %w", err)
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	s := newSite(set, db, service.New(set.clientID))
 
 	address := os.Getenv("ADDRESS")
 	if address == "" {
@@ -74,15 +67,12 @@ func run() (err error) {
 	}
 	web := &http.Server{
 		Addr:              address,
-		Handler:           s.handler,
+		Handler:           newSite(set, db, service.New(set.clientID)),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
-	background := make(chan struct{})
-	go func() { defer close(background); s.work(ctx) }()
-
 	failed := make(chan error, 1)
 	go func() { failed <- web.ListenAndServe() }()
 	log.Printf("Version %s, ready at %s", version, address)
@@ -94,32 +84,7 @@ func run() (err error) {
 	// Answer what has already arrived, then stop.
 	end, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	err = web.Shutdown(end)
-	<-background
-	return err
-}
-
-// work does what nobody asks for, until ctx ends.
-func (s *site) work(ctx context.Context) {
-	clean := time.NewTicker(time.Hour)
-	defer clean.Stop()
-	s.try(ctx, "clean-up", s.cleaning.Clean)
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-clean.C:
-			s.try(ctx, "clean-up", s.cleaning.Clean)
-		}
-	}
-}
-
-func (s *site) try(ctx context.Context, name string, job func(context.Context) error) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-	defer cancel()
-	if err := job(ctx); err != nil && ctx.Err() == nil {
-		log.Printf("%s: %v", name, err)
-	}
+	return web.Shutdown(end)
 }
 
 func main() {

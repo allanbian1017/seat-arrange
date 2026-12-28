@@ -1,5 +1,5 @@
 # Checks the server against Uber's Go style guide: https://github.com/uber-go/guide/blob/master/style.md
-# Run: npm run lint:server. The version is in .golangci-lint-version. Why these rules: docs/adr/0023-golangci-lint-with-ubers-guide.md
+# Run: make lint. The version is in .golangci-lint-version. Why these rules: docs/adr/0023-golangci-lint-with-ubers-guide.md
 version: "2"
 
 run:

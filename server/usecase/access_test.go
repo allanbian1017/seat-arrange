@@ -115,7 +115,7 @@ func TestVerify(t *testing.T) {
 			teacher: &domain.Teacher{Email: lin, CreatedAt: now + 10},
 			want:    domain.ErrSignedOut,
 		},
-		{name: "erased", later: 1, stored: domain.ErrNotFound, want: domain.ErrSignedOut},
+		{name: "a stranger", later: 1, stored: domain.ErrNotFound, want: domain.ErrSignedOut},
 		{name: "a broken database", later: 1, stored: errBroken, want: errBroken},
 	}
 	for _, tt := range tests {
@@ -202,12 +202,11 @@ func TestAddTeacher(t *testing.T) {
 		{name: "new", err: domain.ErrNotFound, saved: true},
 		{name: "already there", stored: &domain.Teacher{Email: lin, CreatedAt: 1}},
 		{
-			name: "removed last week",
+			name: "removed before",
 			stored: &domain.Teacher{
 				Email:     lin,
 				CreatedAt: 1,
 				RemovedAt: new(int64(2)),
-				DeleteAt:  new(int64(3)),
 			},
 			saved: true,
 		},
@@ -229,9 +228,7 @@ func TestAddTeacher(t *testing.T) {
 
 func TestRemoveTeacher(t *testing.T) {
 	t.Parallel()
-	removed := &domain.Teacher{
-		Email: lin, CreatedAt: 1, RemovedAt: new(now), DeleteAt: new(now + domain.KeepDeleted),
-	}
+	removed := &domain.Teacher{Email: lin, CreatedAt: 1, RemovedAt: new(now)}
 	tests := []struct {
 		name   string
 		stored *domain.Teacher
@@ -240,7 +237,7 @@ func TestRemoveTeacher(t *testing.T) {
 		want   error
 	}{
 		{name: "on the list", stored: &domain.Teacher{Email: lin, CreatedAt: 1}, saved: true},
-		{name: "removed already", stored: removed}, // the 30 days do not start again
+		{name: "removed already", stored: removed}, // keeps the first time
 		{name: "a stranger", err: domain.ErrNotFound, want: domain.ErrNotFound},
 	}
 	for _, tt := range tests {

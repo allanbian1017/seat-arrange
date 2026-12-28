@@ -91,7 +91,7 @@ func (r reader) Teacher(email string) (*domain.Teacher, error) {
 
 func (r *Firestore) ChartsOf(ctx context.Context, owner string) ([]domain.Chart, error) {
 	return all(r.db.Collection("charts").Where("owner", "==", owner).
-		Select("title", "updatedAt", "deletedAt", "deleteAt").Documents(ctx), chartFrom)
+		Select("title", "updatedAt", "deletedAt").Documents(ctx), chartFrom)
 }
 
 func (r *Firestore) CreateChart(ctx context.Context, chart *domain.Chart) error {
@@ -101,19 +101,4 @@ func (r *Firestore) CreateChart(ctx context.Context, chart *domain.Chart) error 
 
 func (r *Firestore) Teachers(ctx context.Context) ([]domain.Teacher, error) {
 	return all(r.db.Collection("teachers").Documents(ctx), teacherFrom)
-}
-
-func (r *Firestore) TeachersToDelete(ctx context.Context, now int64) ([]string, error) {
-	return r.due(ctx, "teachers", "deleteAt", now)
-}
-
-func (r *Firestore) ChartsToDelete(ctx context.Context, now int64) ([]string, error) {
-	return r.due(ctx, "charts", "deleteAt", now)
-}
-
-func (r *Firestore) due(
-	ctx context.Context, collection, field string, now int64,
-) ([]string, error) {
-	return all(r.db.Collection(collection).Where(field, "<=", now).Select().Documents(ctx),
-		func(doc *snapshot) (string, error) { return doc.Ref.ID, nil })
 }

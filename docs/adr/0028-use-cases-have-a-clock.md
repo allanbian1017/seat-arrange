@@ -17,7 +17,7 @@ The handler noted the time when a request arrived, and passed it to every use ca
 ## Other options
 
 - **The time from the handler,** as before. One time for the whole request, but see above.
-- **Calling `time.Now()` in the use case.** Less to pass around, but tests of 12 hours or 30 days could not be written.
+- **Calling `time.Now()` in the use case.** Less to pass around, but a test that a sign-in ends after 12 hours could not be written.
 - **The time in the `context`.** It would hide an input that matters, and the compiler could not tell when it is missing.
 
 ## Consequences

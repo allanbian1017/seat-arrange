@@ -17,7 +17,6 @@ The server has four layers, and one package, `domain`, that defines what they do
 |---|---|
 | `access.go` | Who gets in: `Teacher`, and `AccessUsecase` for signing in and the list of teachers |
 | `chart.go` | `Chart` and its parts, `ChartUsecase`, and the checks that need only the chart itself, such as "is this a valid chart?" |
-| `cleaning.go` | `CleaningUsecase`, and how long deleted things are kept |
 | `test_clock.go` | `TestClock`, which tests use to move the time |
 | `id_generator.go` | The making of ids that nobody can guess |
 | `errors.go` | How a use case refuses |
@@ -50,7 +49,7 @@ A test (`TestPackagesKeepToTheirLayer` in [`packages_test.go`](../server/package
 ## Adding a feature
 
 1. **Define it in `domain/`,** in the file for its topic: what goes in, what comes out, and a method on the interface. Nothing works yet, but the feature can already be discussed.
-2. **Make the mocks:** `go generate ./...` in `server/`.
+2. **Make the mocks:** `make mocks` in `server/`.
 3. **Implement it** in `usecase/`, and in `repo/` if it needs a new query. Test each by itself.
 4. **Add the address** in `handler/`, and test it with a mock of the use case.
 
@@ -83,7 +82,7 @@ So the handler only carries the token. What makes it a good one is decided in `u
 | Allow a page something else, such as a new method | `handler/browser_security.go` |
 | Add an address | `handler/routes.go`, and a function in the file for its topic |
 | Change the JSON a page sends or gets | The type in `handler/` that ends in `Req` or `Resp` |
-| Change what a use case takes or returns | `domain/`, then the package that implements it, then `go generate ./...` |
+| Change what a use case takes or returns | `domain/`, then the package that implements it, then `make mocks` |
 | Change a rule, such as who may save | `usecase/` |
 | Store a new field | The type in `domain/` |
 | Add a database query | A method on `Repo` or `Tx` in `repo/repo.go`, then in `repo/firestore.go` or `repo/firestore_step.go` |
@@ -101,6 +100,7 @@ So the handler only carries the token. What makes it a good one is decided in `u
 - **Handlers decide nothing.** Read the request, call one use case, answer. If an `if` is about charts or teachers, it belongs in `usecase`.
 - **Use cases do not know HTTP.** They refuse with a `domain.Error`, which has a kind such as `Conflict` and a code such as `stale`. Only `handler` knows that this means status 409.
 - **The repo decides nothing either.** It reads and writes what it is told. It may say "not found", but not "not allowed".
+- **Nothing is erased.** Deleting saves the record again with the time it was deleted, so it can be restored. Every use case has to look at that field: `Open` answers "not found" for a deleted chart. More in [0030](adr/0030-deleting-only-marks-a-record.md).
 - **All or nothing.** Changes that belong together go in one `Repo.InOneStep`. Do all the reading before the first write, because Firestore requires it. The function may run more than once, so it must not change anything outside itself except its result.
 - **A use case asks its own clock, once, when it begins.** It gets the clock when it is made, and calls `clock.now()`. No interface in `domain/` takes the time from its caller, and nothing calls `time.Now()` directly, so tests can set the clock. `repo` and the rules in `domain/` are still told what time it is. More in [0028](adr/0028-use-cases-have-a-clock.md).
 - **Never log a name, nor later a class link or a code.** This is why Gin's own logger is left out. When logging an address, use `c.FullPath()`, which says `:id` instead of the real one.
@@ -123,7 +123,7 @@ These bend the usual textbook layers, on purpose:
 | `repo/` | Reading, writing, searching and transactions | A local Firestore |
 | `server/*_test.go` | A few whole stories, the settings, and the imports | A local Firestore |
 
-For the first three, `go test ./domain/... ./usecase ./handler` in `server/` is enough. It needs no Java and takes about a second. The others need the local Firestore, which `npm run test:server` starts first. More in [0022](adr/0022-each-layer-tested-alone.md).
+For the first three, `make test-quick` in `server/` is enough. It needs no Java and takes about a second. The others need the local Firestore, which `make test` starts first. More in [0022](adr/0022-each-layer-tested-alone.md).
 
 The mocks in `mocks/` are made from the interfaces with [mockery](https://github.com/vektra/mockery) for [testify](https://github.com/stretchr/testify). Do not edit them. A mock says what it expects, and fails the test on anything else:
 
@@ -133,18 +133,21 @@ s.charts.EXPECT().Open(mock.Anything, byLin(), id).Return(state(), nil)
 
 ## Commands
 
-These are Go's own commands, to run in `server/`:
+The server has a [Makefile](../server/Makefile). Run these in `server/`, or from anywhere else with `make -C server test`. None of them needs npm or Node.
 
-| To | Run |
-|---|---|
-| Make the mocks after changing an interface | `go generate ./...` |
-| Test what needs no database | `go test ./domain/... ./usecase ./handler` |
-| Test the sign-in for tests | `go test -tags dev ./handler` |
-| Check the style | `golangci-lint run`, in the version from `.golangci-lint-version` |
-| Fix the layout | `golangci-lint fmt` |
-| Build it as it is on the real site | `go build .` |
+| To | Run | Which is |
+|---|---|---|
+| Run every test | `make test` | `./firestore.sh go test ./...`, then the same for `. ./handler` with `-tags dev` |
+| Run the tests that need no database | `make test-quick` | `go test ./domain/... ./usecase ./handler` |
+| Check the style | `make lint` | `golangci-lint run`, in the version from `.golangci-lint-version` |
+| Fix the layout | `make format` | `golangci-lint fmt` |
+| Make the mocks after changing an interface | `make mocks` | `go generate ./...` |
+| Build it as it is on the real site | `make build` | `go build .` |
+| Record what the tests use | `make coverage` | `go test` with `-coverprofile` |
 
-npm is not part of the server. The project has a few npm commands around these, because the check before each commit and GitHub run the website's and the server's checks together. `npm run test:server` starts the local Firestore and runs every Go test, and `npm run lint:server` fetches the right golangci-lint first.
+[`firestore.sh`](../server/firestore.sh) starts Google's Firestore emulator, runs the command after it, and stops the emulator again. So a single test is `./firestore.sh go test ./repo -run TestChartsOf`. It needs Java 21 or later, and downloads the emulator the first time. To add something to `go test`, use `FLAGS`, as in `make test FLAGS=-race`.
+
+The check before each commit, `npm test` and GitHub call the same `make` commands. More in [0031](adr/0031-makefile-for-the-server.md).
 
 ## Style
 

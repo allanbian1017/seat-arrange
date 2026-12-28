@@ -192,22 +192,17 @@ func TestDeleteAndRestore(t *testing.T) {
 
 	require.NoError(t, charts.Delete(t.Context(), at(0), chart.ID))
 	assert.Equal(t, new(now), chart.DeletedAt)
-	assert.Equal(t, new(now+domain.KeepDeleted), chart.DeleteAt)
 	_, err := charts.Open(t.Context(), at(1), chart.ID)
 	require.ErrorIs(t, err, domain.ErrNotFound)
 
 	require.NoError(t, charts.Delete(t.Context(), at(5), chart.ID))
-	assert.Equal(t, new(now), chart.DeletedAt, "deleting twice does not start the 30 days again")
+	assert.Equal(t, new(now), chart.DeletedAt, "deleting twice keeps the first time")
 
-	require.NoError(t, charts.Restore(t.Context(), at(domain.KeepDeleted-1), chart.ID)) // R50
+	require.NoError(t, charts.Restore(t.Context(), at(365*domain.Day), chart.ID)) // R50
 	assert.Nil(t, chart.DeletedAt)
-	assert.Nil(t, chart.DeleteAt)
-	state, err := charts.Open(t.Context(), at(domain.KeepDeleted), chart.ID)
+	state, err := charts.Open(t.Context(), at(365*domain.Day), chart.ID)
 	require.NoError(t, err)
 	assert.Same(t, chart, state.Chart)
-
-	chart.DeleteAt = new(now + 10)
-	require.ErrorIs(t, charts.Restore(t.Context(), at(10), chart.ID), domain.ErrNotFound)
 }
 
 func TestSomeoneElsesChartIsNotFound(t *testing.T) { // R49
@@ -270,8 +265,7 @@ func TestList(t *testing.T) {
 	repo.EXPECT().ChartsOf(mock.Anything, lin).Return([]domain.Chart{
 		{ID: "old", UpdatedAt: now - 9},
 		{ID: "new", UpdatedAt: now - 1},
-		{ID: "deleted", UpdatedAt: now - 5, DeleteAt: new(now + 1)},
-		{ID: "gone", UpdatedAt: now - 5, DeleteAt: new(now)}, // the next clean-up deletes it
+		{ID: "deleted", UpdatedAt: now - 5, DeletedAt: new(now - 5)},
 	}, nil).Once()
 	list, err := charts.List(t.Context(), byLin())
 	require.NoError(t, err)

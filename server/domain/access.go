@@ -14,7 +14,6 @@ type Teacher struct {
 	Email     string `firestore:"-"`         // the document name, in lower case
 	CreatedAt int64  `firestore:"createdAt"` // set again when a removed teacher is added back
 	RemovedAt *int64 `firestore:"removedAt"`
-	DeleteAt  *int64 `firestore:"deleteAt"`
 }
 
 // Caller is a signed-in teacher. It is a type of its own so that nobody passes the address where
@@ -33,10 +32,9 @@ type AccessUsecase interface {
 	IsAdmin(email string) bool
 
 	Teachers(ctx context.Context) ([]Teacher, error)
-	// AddTeacher also brings back a teacher who was removed less than 30 days ago, with their
-	// charts.
+	// AddTeacher also brings back a teacher who was removed, with their charts.
 	AddTeacher(ctx context.Context, address string) error
-	// RemoveTeacher signs the teacher out at once. Their charts wait 30 days.
+	// RemoveTeacher signs the teacher out at once. Their charts stay in the database.
 	RemoveTeacher(ctx context.Context, address string) error
 }
 

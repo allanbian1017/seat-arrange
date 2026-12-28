@@ -109,11 +109,11 @@ func TestListDeleteAndRestore(t *testing.T) {
 	t.Parallel()
 	list := []domain.Chart{
 		{ID: "a", Content: domain.Content{Title: "A"}, Owner: lin, UpdatedAt: 5},
-		{ID: "b", UpdatedAt: 4, DeletedAt: new(int64(4)), DeleteAt: new(int64(9))},
+		{ID: "b", UpdatedAt: 4, DeletedAt: new(int64(4))},
 	}
 	const want = `{"charts": [
-		{"id": "a", "title": "A", "updatedAt": 5, "deletedAt": null, "deleteAt": null},
-		{"id": "b", "title": "", "updatedAt": 4, "deletedAt": 4, "deleteAt": 9}
+		{"id": "a", "title": "A", "updatedAt": 5, "deletedAt": null},
+		{"id": "b", "title": "", "updatedAt": 4, "deletedAt": 4}
 	]}`
 	s := signedIn(t, lin)
 	s.charts.EXPECT().List(mock.Anything, byLin()).Return(list, nil).Times(3)

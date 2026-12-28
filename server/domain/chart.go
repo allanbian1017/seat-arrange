@@ -46,8 +46,7 @@ type Chart struct {
 	Revision  int64   `firestore:"revision"`
 	RoundID   *string `firestore:"roundId"` // the latest round of student turns
 	UpdatedAt int64   `firestore:"updatedAt"`
-	DeletedAt *int64  `firestore:"deletedAt"`
-	DeleteAt  *int64  `firestore:"deleteAt"`
+	DeletedAt *int64  `firestore:"deletedAt"` // nil, or when the teacher deleted it
 }
 
 // SavedChart is a whole chart sent by a page, with the revision it was made from.
@@ -63,11 +62,11 @@ type ChartState struct{ Chart *Chart }
 // ChartUsecase is what teachers do with their charts. For someone else's chart, every function
 // answers ErrNotFound.
 type ChartUsecase interface {
-	// List returns the teacher's charts, the latest first, with the deleted ones that can be
-	// restored.
+	// List returns the teacher's charts, the latest first, with the deleted ones.
 	List(ctx context.Context, by Caller) ([]Chart, error)
 	Create(ctx context.Context, by Caller, in Content) (*ChartState, error)
 	Open(ctx context.Context, by Caller, id string) (*ChartState, error)
+	// Delete only marks the chart as deleted. It can be restored at any time.
 	Delete(ctx context.Context, by Caller, id string) error
 	Restore(ctx context.Context, by Caller, id string) error
 

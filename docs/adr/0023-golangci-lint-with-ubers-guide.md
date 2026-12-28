@@ -1,6 +1,6 @@
 # 0023: The server is checked by golangci-lint, with Uber's Go style guide
 
-- **Status:** Accepted, 2026-12-24
+- **Status:** Accepted, 2026-12-24. The npm commands are superseded by [0031](0031-makefile-for-the-server.md)
 - **Decided by:** The user, in the review of the pull request, for the linter and the guide. The list of linters and the exceptions, by Claude
 
 ## Context
