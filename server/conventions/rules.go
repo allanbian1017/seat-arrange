@@ -28,6 +28,7 @@ func rules() []rule {
 		{"pointer", "0035", comparedPointers},
 		{"revision", "0036", revisionsUsedInCode},
 		{"roundchart", "0036", roundsSavedAlone},
+		{"updatedat", "0039", changesTimedInCode},
 	}
 }
 
@@ -398,5 +399,34 @@ func roundsSavedAlone(s source) (found []broken) {
 			found = append(found, rounds...)
 		}
 	}
+	return found
+}
+
+// Firestore knows when each document was last changed.
+func changesTimedInCode(s source) (found []broken) {
+	if s.layer != "usecase" {
+		return nil
+	}
+	refuse := func(name *ast.Ident) {
+		if name.Name == "UpdatedAt" {
+			found = append(found, broken{name.Pos(),
+				"UpdatedAt is set here; leave it out, the database keeps the time of each change"})
+		}
+	}
+	ast.Inspect(s.file, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			for _, to := range n.Lhs {
+				if field, ok := to.(*ast.SelectorExpr); ok {
+					refuse(field.Sel)
+				}
+			}
+		case *ast.KeyValueExpr:
+			if name, ok := n.Key.(*ast.Ident); ok {
+				refuse(name)
+			}
+		}
+		return true
+	})
 	return found
 }

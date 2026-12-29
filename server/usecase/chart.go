@@ -138,7 +138,6 @@ func storeChange(
 		if err := change(tx, s); err != nil {
 			return err
 		}
-		s.Chart.UpdatedAt = now
 		s.Chart.Normalize()
 		done = s
 		if err := tx.SaveChart(s.Chart); err != nil {
@@ -205,18 +204,16 @@ func (c *Charts) Create(
 	if problem := in.Problem(); problem != "" {
 		return nil, invalid(problem)
 	}
-	now := c.clock.now()
 	chart := &domain.Chart{
-		Content:   in,
-		ID:        domain.NewID(),
-		Owner:     by.Email,
-		UpdatedAt: now,
+		Content: in,
+		ID:      domain.NewID(),
+		Owner:   by.Email,
 	}
 	chart.Normalize()
 	if err := c.repo.CreateChart(ctx, chart); err != nil {
 		return nil, err
 	}
-	return &domain.ChartState{Chart: chart, Now: now}, nil
+	return &domain.ChartState{Chart: chart, Now: c.clock.now()}, nil
 }
 
 func (c *Charts) Open(

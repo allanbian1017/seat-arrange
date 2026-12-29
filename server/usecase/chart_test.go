@@ -43,11 +43,10 @@ func moved() domain.Content {
 // stored is Lin's chart in the database, at revision 7.
 func stored() *domain.Chart {
 	return &domain.Chart{
-		Content:   content(),
-		ID:        domain.NewID(),
-		Owner:     lin,
-		Revision:  7,
-		UpdatedAt: now - domain.Day,
+		Content:  content(),
+		ID:       domain.NewID(),
+		Owner:    lin,
+		Revision: 7,
 	}
 }
 
@@ -64,7 +63,7 @@ func TestCreate(t *testing.T) {
 	assert.Same(t, kept, state.Chart)
 	assert.True(t, domain.ValidID(kept.ID))
 	assert.Equal(t, &domain.Chart{
-		Content: content(), ID: kept.ID, Owner: lin, UpdatedAt: now,
+		Content: content(), ID: kept.ID, Owner: lin,
 	}, kept)
 }
 
@@ -138,7 +137,6 @@ func TestSave(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.in, state.Chart.Content)
-			assert.Equal(t, now, state.Chart.UpdatedAt)
 		})
 	}
 }

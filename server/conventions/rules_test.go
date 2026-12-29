@@ -186,6 +186,26 @@ func TestRulesFindMistakes(t *testing.T) {
 			func change(tx Tx) { tx.SaveChart(); tx.SaveRound() }`,
 			nil,
 		},
+
+		{
+			"updatedat", "usecase/chart.go", `
+			type Chart struct { UpdatedAt int64 }
+			func change(c *Chart, now int64) { c.UpdatedAt = now }
+			func create(now int64) *Chart { return &Chart{UpdatedAt: now} }`,
+			[]string{"UpdatedAt", "UpdatedAt"},
+		},
+		{
+			"updatedat", "usecase/chart.go", `
+			type Chart struct { UpdatedAt int64 }
+			func newer(a, b *Chart) bool { return a.UpdatedAt > b.UpdatedAt }`,
+			nil,
+		},
+		{
+			"updatedat", "repo/firestore.go", `
+			type Chart struct { UpdatedAt int64 }
+			func read(c *Chart, at int64) { c.UpdatedAt = at }`,
+			nil,
+		},
 	}
 	known, tested := map[string]rule{}, map[string]bool{}
 	for _, r := range rules() {

@@ -46,8 +46,8 @@ type Chart struct {
 	AllLocked bool
 	Revision  int64   // goes up by one with every change of the chart or its round
 	RoundID   *string // the latest round of student turns
-	UpdatedAt int64
-	DeletedAt *int64 // nil, or when the teacher deleted it
+	UpdatedAt int64   // of a chart read from the database, which keeps this time by itself
+	DeletedAt *int64  // nil, or when the teacher deleted it
 }
 
 // SavedChart is a whole chart sent by a page, with the revision it was made from.

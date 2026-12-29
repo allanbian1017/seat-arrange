@@ -169,7 +169,6 @@ func (a *Access) RemoveTeacher(ctx context.Context, address string) error {
 		}
 		for i, chart := range charts {
 			if chart != nil {
-				chart.UpdatedAt = now
 				if err := tx.SaveChart(chart); err != nil {
 					return err
 				}

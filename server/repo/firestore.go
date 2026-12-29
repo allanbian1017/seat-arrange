@@ -34,7 +34,12 @@ type snapshot = firestore.DocumentSnapshot
 // The …Model types say how each document looks. The types in domain know nothing about that, so
 // these turn one into the other. See docs/adr/0034-stored-models-in-repo.md.
 
-func chartFrom(doc *snapshot) (domain.Chart, error) { return from(doc, (*chartModel).chart) }
+// chartFrom also says when the chart was last changed, which Firestore knows of every document.
+func chartFrom(doc *snapshot) (domain.Chart, error) {
+	chart, err := from(doc, (*chartModel).chart)
+	chart.UpdatedAt = doc.UpdateTime.Unix()
+	return chart, err
+}
 
 func roundFrom(doc *snapshot) (domain.Round, error) { return from(doc, (*roundModel).round) }
 
@@ -119,7 +124,7 @@ func (r reader) Teacher(email string) (*domain.Teacher, error) {
 
 func (r *Firestore) ChartsOf(ctx context.Context, owner string) ([]domain.Chart, error) {
 	return all(r.db.Collection("charts").Where("owner", "==", owner).
-		Select("title", "updatedAt", "deletedAt").Documents(ctx), chartFrom)
+		Select("title", "deletedAt").Documents(ctx), chartFrom)
 }
 
 func (r *Firestore) CreateChart(ctx context.Context, chart *domain.Chart) error {

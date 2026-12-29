@@ -7,7 +7,6 @@ export interface SavedChart extends Plan {
   allLocked: boolean;
   /** Goes up with every change. A save has to name the one it was made from. */
   revision: number;
-  updatedAt: number;
 }
 /** A round of student turns, as its teacher sees it. Every time is in seconds; see time.ts. */
 export interface Round {

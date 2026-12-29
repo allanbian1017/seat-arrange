@@ -21,7 +21,6 @@ type chartResp struct {
 	ID        string `json:"id"`
 	AllLocked bool   `json:"allLocked"`
 	Revision  int64  `json:"revision"`
-	UpdatedAt int64  `json:"updatedAt"`
 }
 
 type chartStateResp struct {
@@ -38,7 +37,6 @@ func newChartStateResp(s *domain.ChartState) *chartStateResp {
 			ID:        s.Chart.ID,
 			AllLocked: s.Chart.AllLocked,
 			Revision:  s.Chart.Revision,
-			UpdatedAt: s.Chart.UpdatedAt,
 		},
 		Round: newRoundResp(s.Round, s.Now),
 		Now:   s.Now,

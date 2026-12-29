@@ -15,7 +15,6 @@ type chartModel struct {
 	AllLocked  bool           `firestore:"allLocked"`
 	Revision   int64          `firestore:"revision"`
 	RoundID    *string        `firestore:"roundId"`
-	UpdatedAt  int64          `firestore:"updatedAt"`
 	DeletedAt  *int64         `firestore:"deletedAt"`
 }
 
@@ -44,7 +43,6 @@ func newChartModel(c *domain.Chart) *chartModel {
 		AllLocked:  c.AllLocked,
 		Revision:   c.Revision,
 		RoundID:    c.RoundID,
-		UpdatedAt:  c.UpdatedAt,
 		DeletedAt:  c.DeletedAt,
 	}
 }
@@ -65,7 +63,6 @@ func (m *chartModel) chart(id string) (domain.Chart, error) {
 		AllLocked: m.AllLocked,
 		Revision:  m.Revision,
 		RoundID:   m.RoundID,
-		UpdatedAt: m.UpdatedAt,
 		DeletedAt: m.DeletedAt,
 	}, nil
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"cloud.google.com/go/firestore"
 	"github.com/stretchr/testify/assert"
@@ -57,8 +58,17 @@ func chartOf(owner string) *domain.Chart {
 		AllLocked: true,
 		Revision:  1,
 		RoundID:   new(domain.NewLink()),
-		UpdatedAt: now,
+		UpdatedAt: now, // never stored
 	}
+}
+
+// assertChart compares all that is stored. The time of the last change is the database's own.
+func assertChart(t *testing.T, want, got *domain.Chart) {
+	t.Helper()
+	assert.InDelta(t, time.Now().Unix(), got.UpdatedAt, 60)
+	same := *got
+	same.UpdatedAt = want.UpdatedAt
+	assert.Equal(t, want, &same)
 }
 
 func create(t *testing.T, r *repo.Firestore, charts ...*domain.Chart) {
@@ -129,10 +139,10 @@ func TestEveryFieldIsStored(t *testing.T) {
 	createRounds(t, r, round)
 	saveTeachers(t, r, teacher)
 	reader := r.Read(t.Context())
-	for _, how := range []string{"created", "saved"} {
+	for range 2 { // created, and then saved
 		gotChart, err := reader.Chart(chart.ID)
 		require.NoError(t, err)
-		assert.Equal(t, chart, gotChart, how)
+		assertChart(t, chart, gotChart)
 		saveChart(t, r, chart)
 	}
 	gotRound, err := reader.Round(round.Link)
@@ -170,7 +180,7 @@ func TestChartsComeBackAsTheyWere(t *testing.T) {
 	create(t, r, chart)
 	got, err := r.Read(t.Context()).Chart(chart.ID)
 	require.NoError(t, err)
-	assert.Equal(t, chart, got)
+	assertChart(t, chart, got)
 
 	require.Error(t, r.CreateChart(t.Context(), chart), "a name is used only once")
 	_, err = r.Read(t.Context()).Chart(domain.NewID())
@@ -272,12 +282,12 @@ func TestChartsOf(t *testing.T) {
 	create(t, r, deleted, chartOf(chen))
 	list, err := r.ChartsOf(t.Context(), lin)
 	require.NoError(t, err)
-	assert.Equal(t, []domain.Chart{{
+	require.Len(t, list, 1)
+	assertChart(t, &domain.Chart{
 		Content:   domain.Content{Title: deleted.Title}, // no students
 		ID:        deleted.ID,
-		UpdatedAt: now,
 		DeletedAt: deleted.DeletedAt,
-	}}, list)
+	}, &list[0])
 }
 
 func TestATransactionIsStoredAsAWholeOrNotAtAll(t *testing.T) {
@@ -299,7 +309,7 @@ func TestATransactionIsStoredAsAWholeOrNotAtAll(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrNotFound)
 	got, err := r.Read(t.Context()).Chart(chart.ID)
 	require.NoError(t, err)
-	assert.Equal(t, chart, got)
+	assertChart(t, chart, got)
 }
 
 // Without this, one of two teachers' devices that save at the same moment would silently win.
@@ -339,7 +349,9 @@ func TestOnlyTheNewestRevisionIsFound(t *testing.T) {
 
 	require.NoError(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
 		got, err := tx.ChartAt(chart.ID, 2)
-		assert.Equal(t, chart, got)
+		if err == nil {
+			assertChart(t, chart, got)
+		}
 		return err
 	}))
 	for _, other := range []int64{math.MinInt64, -1, 0, 1, 3, math.MaxInt64} {

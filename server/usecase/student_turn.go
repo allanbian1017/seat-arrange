@@ -168,7 +168,6 @@ func (s *StudentTurns) Confirm(
 			id := student.StudentID
 			chart.Seats[seat] = &id
 			chart.Locked = append(chart.Locked, id)
-			chart.UpdatedAt = now
 			round.Confirm(id, row, col, now)
 			turn = turnOf(round, round.Find(id), nil, now)
 			if err := tx.SaveChart(chart); err != nil {

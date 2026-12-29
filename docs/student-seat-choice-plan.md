@@ -176,7 +176,6 @@ A tiny room of 3 columns × 2 rows, on 11 January 2027 at 10:05. Lin's five stud
   "allLocked": false,
   "revision": 8,
   "roundId": "k7m2q9x4w8np",
-  "updatedAt": 1799632920,
   "deletedAt": null
 }
 ```
@@ -261,8 +260,9 @@ teachers ──< charts ──< rounds          one teacher has many charts;
 | `allLocked` | yes/no | "Lock all seats" |
 | `revision` | number | Goes up by 1 on every change. A change by the teacher must name the current one (R26) |
 | `roundId` | text? | → `rounds`, the latest round |
-| `updatedAt` | time | |
 | `deletedAt` | time? | When the teacher deleted it. It can be restored at any time (R50) |
+
+When a chart was last changed is no field: Firestore keeps this time for every document by itself (ADR 0039).
 
 **`rounds/{link}`** — one round of student turns. The document name is the 12-character random part of the class link.
 
