@@ -77,7 +77,7 @@ export function Setup({ chart, saving, order, setOrder, onClose }: Props) {
 
   return (
     <aside className="turns" id="turns" aria-label={T.turnsTitle}>
-      <fieldset disabled={saving.starting}>
+      <fieldset disabled={saving.starting || !!chart.newer}>
         <h2 {...t('turnsTitle')} />
         {!order.length && <p {...t('noneChosen')} />}
         <ol className="order" id="order">

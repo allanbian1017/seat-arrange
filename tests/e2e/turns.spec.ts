@@ -348,6 +348,27 @@ test('a refusal keeps who was being chosen', async ({ page, teacher }) => {
   await page.locator('.person', { hasText: 'S2' }).click(); // does nothing
   await expect(page.locator('#order li')).toHaveCount(2);
   await expect(page.locator('#limit')).toHaveValue('7');
+  for (const box of ['turns-cancel', 'opens', 'limit', 'closes']) await expect(page.locator(`#${box}`), box).toBeDisabled();
+  for (const name of ['往後移', '不讓']) await expect(page.locator('#order li').first().getByRole('button', { name })).toBeDisabled();
+});
+
+test('an old question frees no seat while a newer chart waits', async ({ page, teacher }) => { // R33
+  await openSeated(page, teacher, 6);
+  await save(page);
+  await page.locator('#title').fill('三年一班'); // not saved, so the page keeps it when it hears of a newer chart
+  await page.locator('#choose-students').click();
+  await page.locator('[data-seat="4"]').click();
+  await expect(page.locator('#ask-yes')).toBeVisible();
+  const { chart } = await fromServer(page);
+  const saved = await page.request.put(`${api}/charts/${chart.id}`, { data: { ...contentOf(chart), title: '三年二班', revision: chart.revision } });
+  expect(saved.ok()).toBe(true);
+  await comeBack(page);
+  await expect(page.locator('#banner')).toContainText(languages['zh-Hant'].newerCopy);
+  await page.locator('#ask-yes').click();
+  await expect(page.locator('#ask-yes')).toBeHidden();
+  await page.waitForTimeout(300); // nothing may happen
+  await expect(page.locator('.seat.taken')).toHaveCount(6);
+  await expect(page.locator('#order li')).toHaveCount(0);
 });
 
 test('turns whose time ran out while a question was open are simply over', async ({ page, teacher, site }) => { // R12

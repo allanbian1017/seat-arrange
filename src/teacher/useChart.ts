@@ -119,11 +119,11 @@ export function useChart(start: ChartAnswer) {
   const behind = state.newer !== null;
   const frozen = why !== null || behind;
   const seatName = (T: Words, i: number) => T.seatName(Math.floor(i / plan.cols) + 1, (i % plan.cols) + 1);
-  const latest = useRef(plan);
-  useLayoutEffect(() => { latest.current = plan; });
+  const latest = useRef({ plan, behind });
+  useLayoutEffect(() => { latest.current = { plan, behind }; });
 
-  /** Asks first. The answer counts only if the chart is still the one the question was about. */
-  const agreed = async (text: string, yes: string) => await ask({ text, yes }) && latest.current === plan;
+  /** Asks first. The answer counts only if the chart is still the one the question was about, and no newer one waits. */
+  const agreed = async (text: string, yes: string) => await ask({ text, yes }) && latest.current.plan === plan && !latest.current.behind;
 
   async function change(next: Plan, note: Message | null = null) {
     if (frozen) return;
