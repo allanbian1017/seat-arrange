@@ -1,7 +1,7 @@
 /* The tables that say how much of the code the tests run. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { goFiles, table } from '../../scripts/coverage.ts';
+import { goFiles, table, untested } from '../../scripts/coverage.ts';
 
 test('statements of the server count once, however many programs recorded them', () => {
   const profile = [
@@ -40,4 +40,13 @@ test('the table adds up counts, not percentages, and lists files nobody tested',
 
 test('100% means everything', () => {
   assert.match(table('Server', ['Statements'], [{ path: 'server/main.go', counts: [[9999, 10000]] }]), /`server\/main.go` \| 99\.9% \|/);
+});
+
+test('a file is untested only if it has code and none of it ran', () => {
+  assert.deepEqual(untested([
+    { path: 'src/new.ts', counts: [[0, 10], [0, 2], [0, 1]] },
+    { path: 'src/a-little.ts', counts: [[1, 10], [0, 2], [0, 1]] },
+    { path: 'src/types.ts', counts: [[0, 0], [0, 0], [0, 0]] },
+    { path: 'server/new.go', counts: [[0, 3]] },
+  ]), ['src/new.ts', 'server/new.go']);
 });

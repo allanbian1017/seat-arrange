@@ -121,8 +121,9 @@ jobs:
           pattern: coverage-*
           merge-multiple: true
           path: coverage
-      - run: node scripts/coverage.ts report
+      - run: node scripts/coverage.ts report # fails if no test runs anything of a file
       - id: summary
+        if: ${{ !cancelled() && hashFiles('coverage/summary.md') != '' }} # the report is worth reading then too
         run: |
           cat coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
           {
@@ -135,6 +136,7 @@ jobs:
     name: Comment with test coverage
     needs: coverage
     if: >-
+      !cancelled() &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&

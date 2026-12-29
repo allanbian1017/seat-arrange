@@ -112,6 +112,8 @@ So the middleware only carries the token. What makes it a good one is decided in
 - **Never log a class link, a code or a name.** This is why Gin's own logger is left out. When logging an address, use `c.FullPath()`, which says `:link` instead of the real link.
 - **Read JSON with `read`, not with Gin's `ShouldBindJSON`.** Ours refuses unknown fields and anything after the end.
 
+Many of these rules, and the names above, are checked by `TestConventions`. It says what to do and which record explains it. When a review finds a mistake that a program could have found, add a rule to [`conventions_rules_test.go`](../server/conventions_rules_test.go) and samples to [`conventions_test.go`](../server/conventions_test.go). More in [0035](adr/0035-review-remarks-become-checks.md).
+
 ## Two shortcuts
 
 These bend the usual textbook layers, on purpose:
@@ -127,7 +129,7 @@ These bend the usual textbook layers, on purpose:
 | `usecase/` | The rules | Mocks of the repo and of Google |
 | `domain/` | Checks on the data | – |
 | `repo/` | Reading, writing, searching and transactions | A local Firestore |
-| `server/*_test.go` | A few whole stories, the settings, and the imports | A local Firestore |
+| `server/*_test.go` | A few whole stories, the settings, the imports and the conventions | A local Firestore |
 
 For the first three, `make test-quick` in `server/` is enough. It needs no Java and takes about a second. The others need the local Firestore, which `make test` starts first. More in [0022](adr/0022-each-layer-tested-alone.md).
 
