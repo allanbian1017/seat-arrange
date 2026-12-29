@@ -135,6 +135,13 @@ async function holdAnswer(page: Page, to: 'status' | 'confirm') {
 }
 /** The clocks of the server and the page both go on. */
 const wait = async (page: Page, site: Site, seconds: number) => { await site.later(seconds); await page.clock.runFor(seconds * 1000); };
+/** The page asks for news and has heard the answer. Only then may its clock go on, or the answer would seem to be a slow one. */
+async function hearNews(page: Page) {
+  const answer = page.waitForResponse('**/status');
+  await comeBack(page);
+  await (await answer).finished();
+  await page.waitForTimeout(100); // for the page to read it
+}
 const secondsLeft = async (page: Page) => {
   const [, minutes, seconds] = (await page.locator('#time-left').textContent())!.match(/(\d+):(\d\d)/)!;
   return Number(minutes) * 60 + Number(seconds);
@@ -236,7 +243,7 @@ test('a moved period is read out, also when it no longer starts before choosing 
   await state(page, 'waiting');
 
   await site.later(450);
-  await comeBack(page);
+  await hearNews(page);
   await wait(page, site, 31);
   await state(page, 'closed'); // without waiting for the check once a minute
 });
