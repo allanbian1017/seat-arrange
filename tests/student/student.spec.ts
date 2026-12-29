@@ -1,6 +1,8 @@
 /* The student page, in the browsers of phones, tablets and computers. R numbers are in docs/student-seat-choice-spec.md. */
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { languages } from '../../src/i18n.ts';
+import { periodText } from '../../src/time.ts';
 import { confirmSeat, enterCode, expect, startTurns, test } from '../site.ts';
 
 const state = (page: Page, name: string) => expect(page.locator('main')).toHaveAttribute('data-state', name);
@@ -24,9 +26,10 @@ test('from the code to a seat', async ({ page, teacher, site }) => {
   await page.locator('#code').fill(` ${second!.code.slice(0, 5)} ${second!.code.slice(5)} `);
   await page.keyboard.press('Enter');
   await state(page, 'waiting');
-  await expect(page.locator('#news')).toHaveText('還沒輪到你');
+  const itsPeriod = periodText(languages['zh-Hant'], second!.startAt!, second!.endAt!);
+  await expect(page.locator('#news')).toHaveText(`還沒輪到你. 你的時段： ${itsPeriod}`);
   await expect(page.locator('h1')).toHaveText('學號 102'); // R60
-  await expect(page.locator('#period')).toContainText('–');
+  await expect(page.locator('#period')).toHaveText(itsPeriod);
   await expect(page.locator('[data-seat]')).toHaveCount(0);
   await check(page);
 
@@ -37,6 +40,7 @@ test('from the code to a seat', async ({ page, teacher, site }) => {
   await page.locator('#enter').click();
   await state(page, 'choosing');
   await expect(page.locator('#time-left')).toHaveText(/^剩下 (10:00|9:\d\d)$/);
+  await expect(page.locator('#period')).toHaveText(periodText(languages['zh-Hant'], first!.startAt!, first!.endAt!)); // R22
   await expect(page.getByRole('status').first()).toHaveText('輪到你了，請選一個座位'); // without the time, which changes every second
   await expect(page.locator('[data-seat]')).toHaveCount(42);
   await expect(page.locator('.seat.full')).toHaveCount(2);

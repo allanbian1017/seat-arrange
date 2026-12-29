@@ -1,7 +1,10 @@
 /* What can go wrong for a student, and a whole round with everyone in it. R numbers are in docs/student-seat-choice-spec.md. */
 import { readFileSync } from 'node:fs';
 import { devices, type Page } from '@playwright/test';
-import { api, comeBack, confirmSeat, enterCode, expect, fromServer, listOf, openChart, pasteList, room, startTurns, test } from '../site.ts';
+import type { ChartAnswer } from '../../src/api.ts';
+import { languages } from '../../src/i18n.ts';
+import { periodText } from '../../src/time.ts';
+import { api, comeBack, confirmSeat, enterCode, expect, fromServer, listOf, openChart, pasteList, room, type Site, startTurns, test } from '../site.ts';
 
 const state = (page: Page, name: string) => expect(page.locator('main')).toHaveAttribute('data-state', name);
 
@@ -30,7 +33,7 @@ test('a cancelled code stops working on an open page', async ({ page, teacher, s
   await confirmSeat(site, round!, code, 3, 3);
   await enterCode(page, round!.link, code);
   await state(page, 'seated');
-  await site.post(`${path}/turns/cancel`, { link: round!.link, studentId }, cookie);
+  await site.post(`${path}/turns/cancel`, { link: round!.link, studentId, code }, cookie);
   await comeBack(page);
   await state(page, 'code');
   await expect(page.locator('#trouble')).toContainText('這個代碼已失效');
@@ -95,6 +98,96 @@ test('a page left open says when choosing is closed', async ({ page, teacher, si
   await comeBack(page);
   await state(page, 'closed');
   await expect(page.locator('h1')).toHaveText('選座位'); // no longer the student's number
+});
+
+/** Holds back the next answer of this kind, which the server has given already. Returns how to let it through. */
+async function holdAnswer(page: Page, to: 'status' | 'confirm') {
+  let letGo = () => {};
+  const held = new Promise<void>((done) => { letGo = done; });
+  let answered = () => {};
+  const answer = new Promise<void>((done) => { answered = done; });
+  await page.route(`**/${to}`, async (route) => {
+    const response = await route.fetch();
+    answered();
+    await held;
+    await route.fulfill({ response });
+  }, { times: 1 });
+  return { answer, letGo };
+}
+const secondsLeft = async (page: Page) => {
+  const [, minutes, seconds] = (await page.locator('#time-left').textContent())!.match(/(\d+):(\d\d)/)!;
+  return Number(minutes) * 60 + Number(seconds);
+};
+
+test('a slow answer never gives more time than there is', async ({ page, teacher, site }) => { // R68
+  await page.clock.install();
+  const { round } = await startTurns(site, teacher);
+  const first = await holdAnswer(page, 'status');
+  await enterCode(page, round!.link, round!.students[0]!.code);
+  await first.answer;
+  await page.clock.runFor(15_000);
+  first.letGo();
+  await state(page, 'choosing');
+  expect(await secondsLeft(page)).toBeLessThanOrEqual(585);
+
+  await page.locator('#another').click(); // the same page, now with quick answers
+  await page.locator('#code').fill(round!.students[0]!.code);
+  await page.locator('#enter').click();
+  await state(page, 'choosing');
+  const later = await holdAnswer(page, 'status');
+  await comeBack(page);
+  await later.answer;
+  await page.clock.runFor(15_000);
+  const before = await secondsLeft(page);
+  later.letGo();
+  await page.waitForTimeout(300); // nothing may happen
+  expect(await secondsLeft(page)).toBeLessThanOrEqual(before);
+});
+
+/** The clocks of the server and the page both go on. */
+const wait = async (page: Page, site: Site, seconds: number) => { await site.later(seconds); await page.clock.runFor(seconds * 1000); };
+
+test('a page says at once when choosing closes, also after a slow confirmation', async ({ page, teacher, site }) => { // R35
+  await page.clock.install();
+  const { round } = await startTurns(site, teacher, ['s1']);
+  await site.later(1190); // the second period, which ends at the closing time
+  await enterCode(page, round!.link, round!.students[0]!.code);
+  await state(page, 'choosing');
+  const confirmed = await holdAnswer(page, 'confirm');
+  await page.locator('[data-seat="9"]').click();
+  await page.locator('#confirm').click();
+  await confirmed.answer;
+  await wait(page, site, 15);
+  confirmed.letGo();
+  await state(page, 'closed'); // without waiting for the check once a minute
+});
+
+test('a moved period is read out, also when it no longer starts before choosing closes', async ({ page, teacher, site }) => { // R35, R43
+  await page.clock.install();
+  const { round, cookie, path } = await startTurns(site, teacher, ['s1', 's2']); // 10 minutes each, closing after 40
+  const { studentId, code } = round!.students[0]!;
+  const news = page.locator('#news');
+  await enterCode(page, round!.link, round!.students[1]!.code);
+  await state(page, 'waiting');
+  // Someone uses the first student's code again and again, and each time the teacher cancels that after so many minutes.
+  let stolen = code;
+  const moved: string[] = [];
+  for (const minutes of [5, 19, 9]) {
+    await confirmSeat(site, round!, stolen, 3, 3);
+    await site.later(minutes * 60);
+    const { body } = await site.post(`${path}/turns/cancel`, { link: round!.link, studentId, code: stolen }, cookie);
+    const [first, second] = (body as unknown as ChartAnswer).round!.students;
+    stolen = first!.code;
+    await comeBack(page);
+    moved.push(periodText(languages['zh-Hant'], second!.startAt!, Math.min(second!.endAt!, round!.closeAt)));
+    await expect(news).toContainText(moved.length < 3 ? moved.at(-1)! : '在輪到你之前，選位就會關閉');
+  }
+  expect(new Set(moved).size).toBe(3);
+
+  await site.later(390);
+  await comeBack(page);
+  await wait(page, site, 31);
+  await state(page, 'closed'); // without waiting for the check once a minute
 });
 
 test('no answer to a student holds a name or anyone else\'s number', async ({ page, teacher, site }) => { // R13, R60

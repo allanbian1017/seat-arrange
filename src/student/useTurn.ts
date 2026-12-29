@@ -39,12 +39,14 @@ export function useTurn() {
   const [busy, setBusy] = useState(false);
   const [waitUntil, setWaitUntil] = useState(0); // after too many wrong codes, by ticking()
   const [, redraw] = useState(0);
-  const offset = useRef(0); // from ticking() to the server's time
+  /** From ticking() to the server's time: `least` can only be too little, by the time that answer took at most. */
+  const offset = useRef({ least: -Infinity, delay: 0 });
   const round = useRef(0); // goes up when the page is cleared, so that late answers are dropped
   const sent = useRef(0); // requests so far
   const heard = useRef(0); // the newest request answered: answers to older ones are out of date
 
-  const now = () => ticking() + offset.current;
+  /** The server's time. Never too early to ask for what happens at this moment. */
+  const now = () => ticking() + offset.current.least;
 
   const clear = useCallback((next = '') => {
     round.current++;
@@ -64,14 +66,17 @@ export function useTurn() {
     return () => { window.removeEventListener('hashchange', fromSlip); window.removeEventListener('pageshow', shown); };
   }, [clear]);
 
-  function take(next: Status) {
-    offset.current = next.now - ticking();
+  function take(next: Status, askedAt: number) {
+    // The answer says what time it was before it was on its way. So a slow one knows less than a quick one before it.
+    const least = next.now - ticking();
+    if (least > offset.current.least) offset.current = { least, delay: ticking() - askedAt };
     setStatus(next);
   }
 
   /** Asks or confirms. `first` is the attempt that enters the code. */
   async function send(what: 'status' | 'confirm', using: string, body: object, first = false) {
     const mine = round.current;
+    const askedAt = ticking();
     const turn = ++sent.current;
     const late = () => {
       if (mine !== round.current || turn < heard.current) return true;
@@ -82,14 +87,14 @@ export function useTurn() {
       const answer = await request<Status>('POST', `${path}/${what}`, { code: using, ...body });
       if (late()) return;
       setCode(using);
-      take(answer);
+      take(answer, askedAt);
       // "Already taken" stays until another seat is picked, not just until the next check.
       setTrouble((was) => (was === 'taken' && what === 'status' && answer.state === 'choosing' ? was : null));
     } catch (err) {
       if (late()) return;
       const why = codeOf(err);
       const answer = err instanceof Refused ? err.answer : {};
-      if (why === 'taken') { take(answer.status as Status); setTrouble('taken'); }
+      if (why === 'taken') { take(answer.status as Status, askedAt); setTrouble('taken'); }
       else if (why === 'wrong_code' && first) setTrouble('wrong_code');
       else if (why === 'wrong_code') { clear(); setTrouble('code_ended'); }
       else if (why === 'not_found') { clear(); setTrouble('not_found'); }
@@ -110,7 +115,11 @@ export function useTurn() {
   const state = status?.state;
   const { startAt = 0, endAt = 0 } = status ?? {};
   // After the closing time nothing changes any more. Until then every page asks, so that it can say so.
-  const refresh = () => { if (code && !busy && state !== 'closed') send('status', code, {}); };
+  const refresh = () => {
+    if (!code || busy || state === 'closed') return false;
+    send('status', code, {});
+    return true;
+  };
   // Often during the student's own period, just before it, and while there is no connection. Seldom otherwise.
   const soon = state === 'choosing' || trouble === 'unavailable' || (state === 'waiting' && startAt - now() < 70);
   usePolling(soon ? 5 : 60, refresh);
@@ -119,10 +128,10 @@ export function useTurn() {
   const asked = useRef(0);
   const tick = useEffectEvent(() => {
     redraw((n) => n + 1);
-    const next = state === 'waiting' ? startAt : state === 'choosing' ? endAt : status?.closeAt ?? 0;
+    const { closeAt = 0 } = status ?? {};
+    const next = state === 'waiting' ? Math.min(startAt, closeAt) : state === 'choosing' ? endAt : closeAt;
     if (!next || now() < next || asked.current === next) return;
-    asked.current = next;
-    refresh();
+    if (refresh()) asked.current = next; // otherwise again in a second: a seat is being confirmed
   });
   useEffect(() => {
     const timer = setInterval(() => tick(), 1000);
@@ -138,7 +147,8 @@ export function useTurn() {
     busy,
     /** Seconds left of the wait after wrong codes. */
     waiting,
-    now: now(),
+    /** What time it is for a countdown. It rather shows a moment too little than one the student no longer has. */
+    now: now() + offset.current.delay,
     clear: () => clear(),
     picked: () => setTrouble((was) => (was === 'taken' ? null : was)),
     enter: () => act(() => send('status', readCode(typed), {}, true)),

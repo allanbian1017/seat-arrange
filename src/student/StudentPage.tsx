@@ -46,10 +46,15 @@ function Waiting({ status, now }: { status: Status; now: number }) {
   );
 }
 
-/** What a screen reader says when the page changes, which it often does by itself. */
+/** What a screen reader says when the page changes, which it often does by itself. A cancelled pick moves periods, so
+ *  the period is part of it. The time left is not: it changes every second. */
 function news(T: Words, status: Status | null) {
+  const { startAt = 0, endAt = 0, closeAt = 0, misses } = status ?? {};
   switch (status?.state) {
-    case 'waiting': return status.misses ? T.missedOnce : T.notYourTurn;
+    case 'waiting':
+      if (startAt >= closeAt) return `${T.notYourTurn}. ${T.closesBefore}`;
+      return misses ? `${T.missedOnce}. ${T.yourSecondPeriod} ${periodText(T, startAt, endAt)}`
+        : `${T.notYourTurn}. ${T.yourPeriod} ${periodText(T, startAt, endAt)}`;
     case 'choosing': return T.yourTurn;
     case 'seated': return status.seat && `${T.yourSeat}: ${T.seatName(status.seat.row, status.seat.col)}`;
     case 'out': return T.noMoreChances;
@@ -88,6 +93,7 @@ export function StudentPage() {
             <div className="choose-head">
               <h2 {...t('yourTurn')} />
               <p id="time-left" role="timer">{T.timeLeft(left((status.endAt ?? 0) - turn.now))}</p>
+              <p className="note">{T.yourPeriod} <span id="period">{periodText(T, status.startAt ?? 0, status.endAt ?? 0)}</span></p>
             </div>
             <SeatPicker room={status.room} busy={turn.busy} onPick={turn.picked} onConfirm={turn.confirm} />
           </>
