@@ -102,6 +102,10 @@ test('from choosing students to ending the turns', { tag: '@smoke' }, async ({ p
   expect(width!).toBeLessThan(height!); // portrait
 
   // Someone uses the stolen code of student 1. The teacher cancels, and student 1 gets a new one (R6).
+  await page.evaluate(() => { navigator.clipboard.writeText = async (text) => { document.body.dataset.copied = text; }; });
+  const copy = page.getByRole('button', { name: '複製 1 S1 的連結和代碼' });
+  await copy.click();
+  await expect(copy).toHaveText('已複製');
   await confirmSeat(site, round, code, 3, 3);
   await comeBack(page);
   await expect(page.locator('#order li').first()).toContainText('已選第 3 橫排第 3 直排');
@@ -113,6 +117,10 @@ test('from choosing students to ending the turns', { tag: '@smoke' }, async ({ p
   expect((await room(page))[3]![2]).toBe('');
   const renewed = (await fromServer(page)).round!.students[0]!.code;
   expect(renewed).not.toBe(code);
+  await expect(copy).toHaveText('複製'); // the text copied before holds the old code
+  await copy.click();
+  await expect(copy).toHaveText('已複製');
+  await expect(page.locator('body')).toHaveAttribute('data-copied', new RegExp(renewed));
   expect((await confirmSeat(site, round, renewed, 2, 2)).state).toBe('seated');
 
   await page.locator('#turns-end').click();
@@ -288,6 +296,20 @@ test('slips show only the time that is left', async ({ page, teacher, site }) =>
   await comeBack(page);
   await expect(page.locator('#print-slips')).toBeDisabled(); // nobody is left to print for
   await expect(page.locator('#order li').nth(1).getByRole('button')).toHaveCount(0);
+});
+
+test('a new code is no longer announced once its student has missed every chance', async ({ page, teacher, site }) => {
+  await choose(page, teacher);
+  const round = await start(page, site);
+  await confirmSeat(site, round, round.students[0]!.code, 1, 1);
+  await comeBack(page);
+  await page.getByRole('button', { name: '取消 3 S3 的選位' }).click();
+  await page.locator('#ask-yes').click();
+  await expect(page.locator('#new-code')).toBeVisible();
+  await site.later(31 * 60);
+  await comeBack(page);
+  await expect(page.locator('#order li').first()).toContainText('錯過兩次');
+  await expect(page.locator('#new-code')).toHaveCount(0);
 });
 
 test('too few empty seats', async ({ page, teacher }) => { // R38

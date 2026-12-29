@@ -12,7 +12,8 @@ import { classLink, printSlips, slipText } from './slips.tsx';
 export function Running({ chart, saving, round }: { chart: Chart; saving: Saving; round: Round }) {
   const { T, t } = useWords();
   const ask = useAsk();
-  const [copied, setCopied] = useState<string | null>(null); // what was copied last, or 'failed'
+  /** The text copied last, or 'failed'. A student's text changes with a new code or period, and then counts as not copied. */
+  const [copied, setCopied] = useState<string | null>(null);
   const [closing, setClosing] = useState('');
   const [fresh, setFresh] = useState<string | null>(null); // the student whose code was just replaced
 
@@ -23,10 +24,10 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
     saving.send('POST', `/turns${to}`, { link: round.link, ...body }, (answer) => { chart.news(answer); worked(); });
   const slips = (students: RoundStudent[]) => students.map((student) => ({ student, who: chart.person(student.studentId) }));
 
-  async function copy(key: string, text: string) {
+  async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(key);
+      setCopied(text);
     } catch { setCopied('failed'); }
   }
   async function cancel(s: RoundStudent) {
@@ -50,7 +51,7 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
   const link = classLink(round);
   const later = fromBox(closing);
   const needed = upToMinute(round.needsUntil);
-  const freshOne = round.students.find((s) => s.studentId === fresh && !s.pick);
+  const freshOne = round.students.find((s) => s.studentId === fresh && !s.pick && periodLeft(round, s));
 
   return (
     <aside className="turns" id="turns" aria-label={T.turnsNow}>
@@ -60,7 +61,7 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
         <span {...t('classLink')} />
         <span className="pair">
           <a href={link} id="class-link" target="_blank" rel="noreferrer">{link.replace(/^https?:\/\//, '')}</a>
-          <button type="button" onClick={() => copy('link', link)}>{copied === 'link' ? T.copied : T.copy}</button>
+          <button type="button" onClick={() => copy(link)}>{copied === link ? T.copied : T.copy}</button>
         </span>
       </div>
       <button type="button" id="print-slips" className="primary" disabled={!round.students.some((s) => periodLeft(round, s))} onClick={() => printSlips(chart.plan, round, slips(round.students), T)} {...t('printSlips')} />
@@ -85,8 +86,8 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
                 {s.pick ? <button type="button" className="quiet" disabled={saving.busy} aria-label={T.cancelPickFor(who)} onClick={() => cancel(s)}>{T.cancelPick}</button>
                   : periodLeft(round, s) && (
                     <>
-                      <button type="button" className="quiet" aria-label={T.copyFor(who)} onClick={() => copy(s.studentId, slipText(chart.plan, round, s, T))}>
-                        {copied === s.studentId ? T.copied : T.copy}
+                      <button type="button" className="quiet" aria-label={T.copyFor(who)} onClick={() => copy(slipText(chart.plan, round, s, T))}>
+                        {copied === slipText(chart.plan, round, s, T) ? T.copied : T.copy}
                       </button>
                       <button type="button" className="quiet" aria-label={T.printFor(who)} onClick={() => printSlips(chart.plan, round, slips([s]), T)}>{T.print}</button>
                     </>
