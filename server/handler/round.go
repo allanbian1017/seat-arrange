@@ -19,6 +19,7 @@ type endTurnsReq struct {
 type cancelPickReq struct {
 	Link      string `json:"link"`
 	StudentID string `json:"studentId"`
+	Code      string `json:"code"` // says which pick is meant
 }
 
 type closingReq struct {
@@ -127,7 +128,8 @@ func (h *Handler) cancelPick(c *gin.Context) {
 		return
 	}
 	round := roundRef(c, in.Link)
-	s, err := h.use.Rounds.CancelPick(c.Request.Context(), caller(c), round, in.StudentID)
+	pick := domain.PickRef{StudentID: in.StudentID, Code: in.Code}
+	s, err := h.use.Rounds.CancelPick(c.Request.Context(), caller(c), round, pick)
 	answerState(c, s, err)
 }
 

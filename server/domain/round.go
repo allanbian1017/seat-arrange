@@ -22,6 +22,13 @@ type RoundRef struct {
 	Link    string
 }
 
+// PickRef says which pick a teacher means. The code tells it from a later one by the same student,
+// who gets a new code whenever a pick is cancelled.
+type PickRef struct {
+	StudentID string
+	Code      string
+}
+
 // Plan is what a teacher fills in to start turns.
 type Plan struct {
 	Chart        SavedChart `json:"chart"`
@@ -54,7 +61,7 @@ type RoundUsecase interface {
 	Start(ctx context.Context, by Caller, chartID string, in *Plan) (*ChartState, error)
 	// CancelPick frees a seat that someone else took with a student's code. The student gets a new
 	// code.
-	CancelPick(ctx context.Context, by Caller, in RoundRef, studentID string) (*ChartState, error)
+	CancelPick(ctx context.Context, by Caller, in RoundRef, pick PickRef) (*ChartState, error)
 	// SetClosing only accepts a later closing time.
 	SetClosing(ctx context.Context, by Caller, in RoundRef, closeAt int64) (*ChartState, error)
 	End(ctx context.Context, by Caller, in RoundRef) (*ChartState, error)

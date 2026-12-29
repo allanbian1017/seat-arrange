@@ -8,17 +8,22 @@ import type { Plan, Student } from '../../core.ts';
 import type { Words } from '../../i18n.ts';
 import { periodText } from '../../time.ts';
 import { printPage } from '../output.ts';
+import { hasSecondChance, periodLeft } from './period.ts';
 
 export const classLink = (round: Round) => `${location.origin}/c/${round.link}`;
 
 /** The part after # stays in the browser: it is never sent to a server, so it is in no log. */
 const personalLink = (round: Round, s: RoundStudent) => `${classLink(round)}#${s.code}`;
 
-const periodOf = (s: RoundStudent, T: Words) =>
-  (s.startAt === null || s.endAt === null ? '' : periodText(T, s.startAt, s.endAt));
+function periodOf(round: Round, s: RoundStudent, T: Words) {
+  const period = periodLeft(round, s);
+  return period ? periodText(T, period.startAt, period.endAt) : '';
+}
+/** Promises only what the student still has. */
+const chancesText = (round: Round, s: RoundStudent, T: Words) => (hasSecondChance(round, s) ? `${T.slipSecond} ` : '') + T.slipLatest;
 
 export function slipText(plan: Plan, round: Round, s: RoundStudent, T: Words) {
-  return [T.pageTitle(plan.title.trim()), `${T.slipPeriod}: ${periodOf(s, T)}`, T.slipSecond, personalLink(round, s), `${T.slipCode}: ${s.code}`, T.slipSecret].join('\n');
+  return [T.pageTitle(plan.title.trim()), `${T.slipPeriod}: ${periodOf(round, s, T)}`, chancesText(round, s, T), personalLink(round, s), `${T.slipCode}: ${s.code}`, T.slipSecret].join('\n');
 }
 
 function QrCode({ text }: { text: string }) {
@@ -38,10 +43,10 @@ function Slip({ plan, round, s, who, T }: { plan: Plan; round: Round; s: RoundSt
       <div>
         <p className="slip-class">{plan.title.trim()} {T.slipFor}</p>
         <h2>{who?.no} {who?.name}</h2>
-        <p>{T.slipPeriod}<strong>{periodOf(s, T)}</strong></p>
+        <p>{T.slipPeriod}<strong>{periodOf(round, s, T)}</strong></p>
         <p>{T.slipLink}<strong className="mono">{classLink(round).replace(/^https?:\/\//, '')}</strong></p>
         <p>{T.slipCode}<strong className="mono">{grouped(s.code)}</strong></p>
-        <p className="small">{T.slipSecond} {T.slipSecret}</p>
+        <p className="small">{chancesText(round, s, T)} {T.slipSecret}</p>
       </div>
       <figure><QrCode text={personalLink(round, s)} /><figcaption>{T.slipScan}</figcaption></figure>
     </section>
@@ -53,7 +58,7 @@ export function printSlips(plan: Plan, round: Round, list: { student: RoundStude
   return printPage((page) => {
     flushSync(() => createRoot(page).render(
       <div className="slips">
-        {list.filter(({ student }) => student.startAt !== null).map(({ student, who }) => (
+        {list.filter(({ student }) => periodLeft(round, student)).map(({ student, who }) => (
           <Slip key={student.studentId} plan={plan} round={round} s={student} who={who} T={T} />
         ))}
       </div>,

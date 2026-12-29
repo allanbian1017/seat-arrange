@@ -714,8 +714,8 @@ func (_c *MockChartUsecase_List_Call) RunAndReturn(run func(ctx context.Context,
 }
 
 // Lock provides a mock function for the type MockChartUsecase
-func (_mock *MockChartUsecase) Lock(ctx context.Context, by domain.Caller, id string, in *domain.SavedChart) (*domain.ChartState, error) {
-	ret := _mock.Called(ctx, by, id, in)
+func (_mock *MockChartUsecase) Lock(ctx context.Context, by domain.Caller, shown domain.RoundRef, in *domain.SavedChart) (*domain.ChartState, error) {
+	ret := _mock.Called(ctx, by, shown, in)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Lock")
@@ -723,18 +723,18 @@ func (_mock *MockChartUsecase) Lock(ctx context.Context, by domain.Caller, id st
 
 	var r0 *domain.ChartState
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.Caller, string, *domain.SavedChart) (*domain.ChartState, error)); ok {
-		return returnFunc(ctx, by, id, in)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.Caller, domain.RoundRef, *domain.SavedChart) (*domain.ChartState, error)); ok {
+		return returnFunc(ctx, by, shown, in)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.Caller, string, *domain.SavedChart) *domain.ChartState); ok {
-		r0 = returnFunc(ctx, by, id, in)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.Caller, domain.RoundRef, *domain.SavedChart) *domain.ChartState); ok {
+		r0 = returnFunc(ctx, by, shown, in)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*domain.ChartState)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, domain.Caller, string, *domain.SavedChart) error); ok {
-		r1 = returnFunc(ctx, by, id, in)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, domain.Caller, domain.RoundRef, *domain.SavedChart) error); ok {
+		r1 = returnFunc(ctx, by, shown, in)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -749,13 +749,13 @@ type MockChartUsecase_Lock_Call struct {
 // Lock is a helper method to define mock.On call
 //   - ctx context.Context
 //   - by domain.Caller
-//   - id string
+//   - shown domain.RoundRef
 //   - in *domain.SavedChart
-func (_e *MockChartUsecase_Expecter) Lock(ctx any, by any, id any, in any) *MockChartUsecase_Lock_Call {
-	return &MockChartUsecase_Lock_Call{Call: _e.mock.On("Lock", ctx, by, id, in)}
+func (_e *MockChartUsecase_Expecter) Lock(ctx any, by any, shown any, in any) *MockChartUsecase_Lock_Call {
+	return &MockChartUsecase_Lock_Call{Call: _e.mock.On("Lock", ctx, by, shown, in)}
 }
 
-func (_c *MockChartUsecase_Lock_Call) Run(run func(ctx context.Context, by domain.Caller, id string, in *domain.SavedChart)) *MockChartUsecase_Lock_Call {
+func (_c *MockChartUsecase_Lock_Call) Run(run func(ctx context.Context, by domain.Caller, shown domain.RoundRef, in *domain.SavedChart)) *MockChartUsecase_Lock_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -765,9 +765,9 @@ func (_c *MockChartUsecase_Lock_Call) Run(run func(ctx context.Context, by domai
 		if args[1] != nil {
 			arg1 = args[1].(domain.Caller)
 		}
-		var arg2 string
+		var arg2 domain.RoundRef
 		if args[2] != nil {
-			arg2 = args[2].(string)
+			arg2 = args[2].(domain.RoundRef)
 		}
 		var arg3 *domain.SavedChart
 		if args[3] != nil {
@@ -788,7 +788,7 @@ func (_c *MockChartUsecase_Lock_Call) Return(chartState *domain.ChartState, err 
 	return _c
 }
 
-func (_c *MockChartUsecase_Lock_Call) RunAndReturn(run func(ctx context.Context, by domain.Caller, id string, in *domain.SavedChart) (*domain.ChartState, error)) *MockChartUsecase_Lock_Call {
+func (_c *MockChartUsecase_Lock_Call) RunAndReturn(run func(ctx context.Context, by domain.Caller, shown domain.RoundRef, in *domain.SavedChart) (*domain.ChartState, error)) *MockChartUsecase_Lock_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1127,8 +1127,8 @@ func (_m *MockRoundUsecase) EXPECT() *MockRoundUsecase_Expecter {
 }
 
 // CancelPick provides a mock function for the type MockRoundUsecase
-func (_mock *MockRoundUsecase) CancelPick(ctx context.Context, by domain.Caller, in domain.RoundRef, studentID string) (*domain.ChartState, error) {
-	ret := _mock.Called(ctx, by, in, studentID)
+func (_mock *MockRoundUsecase) CancelPick(ctx context.Context, by domain.Caller, in domain.RoundRef, pick domain.PickRef) (*domain.ChartState, error) {
+	ret := _mock.Called(ctx, by, in, pick)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CancelPick")
@@ -1136,18 +1136,18 @@ func (_mock *MockRoundUsecase) CancelPick(ctx context.Context, by domain.Caller,
 
 	var r0 *domain.ChartState
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.Caller, domain.RoundRef, string) (*domain.ChartState, error)); ok {
-		return returnFunc(ctx, by, in, studentID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.Caller, domain.RoundRef, domain.PickRef) (*domain.ChartState, error)); ok {
+		return returnFunc(ctx, by, in, pick)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.Caller, domain.RoundRef, string) *domain.ChartState); ok {
-		r0 = returnFunc(ctx, by, in, studentID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.Caller, domain.RoundRef, domain.PickRef) *domain.ChartState); ok {
+		r0 = returnFunc(ctx, by, in, pick)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*domain.ChartState)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, domain.Caller, domain.RoundRef, string) error); ok {
-		r1 = returnFunc(ctx, by, in, studentID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, domain.Caller, domain.RoundRef, domain.PickRef) error); ok {
+		r1 = returnFunc(ctx, by, in, pick)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1163,12 +1163,12 @@ type MockRoundUsecase_CancelPick_Call struct {
 //   - ctx context.Context
 //   - by domain.Caller
 //   - in domain.RoundRef
-//   - studentID string
-func (_e *MockRoundUsecase_Expecter) CancelPick(ctx any, by any, in any, studentID any) *MockRoundUsecase_CancelPick_Call {
-	return &MockRoundUsecase_CancelPick_Call{Call: _e.mock.On("CancelPick", ctx, by, in, studentID)}
+//   - pick domain.PickRef
+func (_e *MockRoundUsecase_Expecter) CancelPick(ctx any, by any, in any, pick any) *MockRoundUsecase_CancelPick_Call {
+	return &MockRoundUsecase_CancelPick_Call{Call: _e.mock.On("CancelPick", ctx, by, in, pick)}
 }
 
-func (_c *MockRoundUsecase_CancelPick_Call) Run(run func(ctx context.Context, by domain.Caller, in domain.RoundRef, studentID string)) *MockRoundUsecase_CancelPick_Call {
+func (_c *MockRoundUsecase_CancelPick_Call) Run(run func(ctx context.Context, by domain.Caller, in domain.RoundRef, pick domain.PickRef)) *MockRoundUsecase_CancelPick_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1182,9 +1182,9 @@ func (_c *MockRoundUsecase_CancelPick_Call) Run(run func(ctx context.Context, by
 		if args[2] != nil {
 			arg2 = args[2].(domain.RoundRef)
 		}
-		var arg3 string
+		var arg3 domain.PickRef
 		if args[3] != nil {
-			arg3 = args[3].(string)
+			arg3 = args[3].(domain.PickRef)
 		}
 		run(
 			arg0,
@@ -1201,7 +1201,7 @@ func (_c *MockRoundUsecase_CancelPick_Call) Return(chartState *domain.ChartState
 	return _c
 }
 
-func (_c *MockRoundUsecase_CancelPick_Call) RunAndReturn(run func(ctx context.Context, by domain.Caller, in domain.RoundRef, studentID string) (*domain.ChartState, error)) *MockRoundUsecase_CancelPick_Call {
+func (_c *MockRoundUsecase_CancelPick_Call) RunAndReturn(run func(ctx context.Context, by domain.Caller, in domain.RoundRef, pick domain.PickRef) (*domain.ChartState, error)) *MockRoundUsecase_CancelPick_Call {
 	_c.Call.Return(run)
 	return _c
 }

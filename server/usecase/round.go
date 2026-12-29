@@ -196,19 +196,19 @@ func (r *Rounds) CancelPick(
 	ctx context.Context,
 	by domain.Caller,
 	in domain.RoundRef,
-	studentID string,
+	pick domain.PickRef,
 ) (*domain.ChartState, error) {
 	return r.duringTurns(ctx, by, in, func(s *domain.ChartState) error {
-		student := s.Round.Find(studentID)
-		if student == nil || student.Pick == nil {
+		student := s.Round.Find(pick.StudentID)
+		if student == nil || student.Pick == nil || student.Code != pick.Code {
 			return refuse(s, "no_pick")
 		}
 		used := map[string]bool{}
 		for _, other := range s.Round.Students {
 			used[other.Code] = true
 		}
-		s.Chart.Unseat(studentID)
-		s.Round.Cancel(studentID, freshCode(used), s.Now)
+		s.Chart.Unseat(pick.StudentID)
+		s.Round.Cancel(pick.StudentID, freshCode(used), s.Now)
 		return nil
 	})
 }

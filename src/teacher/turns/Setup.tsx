@@ -77,54 +77,56 @@ export function Setup({ chart, saving, order, setOrder, onClose }: Props) {
 
   return (
     <aside className="turns" id="turns" aria-label={T.turnsTitle}>
-      <h2 {...t('turnsTitle')} />
-      {!order.length && <p {...t('noneChosen')} />}
-      <ol className="order" id="order">
-        {order.map((id, i) => {
-          const s = chart.person(id);
-          const who = s ? label(s) : '?';
-          const period = check?.periods.find((p) => p.studentId === id);
-          return (
-            <li key={id}>
-              <span className="who">{who}</span>
-              <span className="when">{period && periodText(T, period.startAt, period.endAt)}</span>
-              <span className="buttons">
-                <button type="button" className="quiet" aria-label={T.earlier(who)} disabled={i === 0} onClick={() => swap(i, i - 1)}>↑</button>
-                <button type="button" className="quiet" aria-label={T.later(who)} disabled={i === order.length - 1} onClick={() => swap(i, i + 1)}>↓</button>
-                <button type="button" className="quiet" aria-label={T.leaveOut(who)} onClick={() => setOrder(order.filter((x) => x !== id))}>×</button>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+      <fieldset disabled={saving.starting}>
+        <h2 {...t('turnsTitle')} />
+        {!order.length && <p {...t('noneChosen')} />}
+        <ol className="order" id="order">
+          {order.map((id, i) => {
+            const s = chart.person(id);
+            const who = s ? label(s) : '?';
+            const period = check?.periods.find((p) => p.studentId === id);
+            return (
+              <li key={id}>
+                <span className="who">{who}</span>
+                <span className="when">{period && periodText(T, period.startAt, period.endAt)}</span>
+                <span className="buttons">
+                  <button type="button" className="quiet" aria-label={T.earlier(who)} disabled={i === 0} onClick={() => swap(i, i - 1)}>↑</button>
+                  <button type="button" className="quiet" aria-label={T.later(who)} disabled={i === order.length - 1} onClick={() => swap(i, i + 1)}>↓</button>
+                  <button type="button" className="quiet" aria-label={T.leaveOut(who)} onClick={() => setOrder(order.filter((x) => x !== id))}>×</button>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
 
-      <div className="field"><label htmlFor="opens" data-t="opensAt">{T.opensAt}</label>
-        <input id="opens" type="datetime-local" value={opens} onChange={(e) => setOpens(e.target.value)} /></div>
-      <div className="field"><label htmlFor="limit" data-t="limit">{T.limit}</label>
-        <span className="pair">
-          <input id="limit" type="number" min="1" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          <select id="limit-unit" aria-label={T.unit} value={unit} onChange={(e) => setUnit(Number(e.target.value) as keyof Words['units'])}>
-            {([60, 3600, 86400] as const).map((n) => <option key={n} value={n}>{T.units[n]}</option>)}
-          </select>
-        </span></div>
-      <div className="field"><label htmlFor="closes" data-t="closesAt">{T.closesAt}</label>
-        <input id="closes" type="datetime-local" value={closes ?? (soonest && order.length ? toBox(soonest) : '')} onChange={(e) => setCloses(e.target.value)} />
-        {closes === null && <span className="note" {...t('closesAuto')} />}</div>
+        <div className="field"><label htmlFor="opens" data-t="opensAt">{T.opensAt}</label>
+          <input id="opens" type="datetime-local" value={opens} onChange={(e) => setOpens(e.target.value)} /></div>
+        <div className="field"><label htmlFor="limit" data-t="limit">{T.limit}</label>
+          <span className="pair">
+            <input id="limit" type="number" min="1" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <select id="limit-unit" aria-label={T.unit} value={unit} onChange={(e) => setUnit(Number(e.target.value) as keyof Words['units'])}>
+              {([60, 3600, 86400] as const).map((n) => <option key={n} value={n}>{T.units[n]}</option>)}
+            </select>
+          </span></div>
+        <div className="field"><label htmlFor="closes" data-t="closesAt">{T.closesAt}</label>
+          <input id="closes" type="datetime-local" value={closes ?? (soonest && order.length ? toBox(soonest) : '')} onChange={(e) => setCloses(e.target.value)} />
+          {closes === null && <span className="note" {...t('closesAuto')} />}</div>
 
-      <div className="report" role="status" id="turns-problems">
-        {!filledIn && <div className="issue">{T.fillIn}</div>}
-        {trouble && <div className="issue">{T.unreachable}</div>}
-        {[...problems, ...(problems.length ? [] : refused)].map((p) => (
-          <div className={p.code === 'no_students' ? 'note' : 'issue'} key={p.code}>
-            {problemText(T, p)}
-            {p.code === 'too_short' && <button type="button" onClick={() => setCloses(null)}>{T.useThis}</button>}
-          </div>
-        ))}
-      </div>
-      <div className="dialog-actions">
-        <button type="button" id="turns-cancel" onClick={onClose} {...t('cancel')} />
-        <button type="button" id="turns-start" className="primary" disabled={!canStart} onClick={start} {...t('start')} />
-      </div>
+        <div className="report" role="status" id="turns-problems">
+          {!filledIn && <div className="issue">{T.fillIn}</div>}
+          {trouble && <div className="issue">{T.unreachable}</div>}
+          {[...problems, ...(problems.length ? [] : refused)].map((p) => (
+            <div className={p.code === 'no_students' ? 'note' : 'issue'} key={p.code}>
+              {problemText(T, p)}
+              {p.code === 'too_short' && <button type="button" onClick={() => setCloses(null)}>{T.useThis}</button>}
+            </div>
+          ))}
+        </div>
+        <div className="dialog-actions">
+          <button type="button" id="turns-cancel" onClick={onClose} {...t('cancel')} />
+          <button type="button" id="turns-start" className="primary" disabled={!canStart} onClick={start} {...t('start')} />
+        </div>
+      </fieldset>
     </aside>
   );
 }

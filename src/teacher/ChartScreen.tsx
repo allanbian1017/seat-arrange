@@ -63,9 +63,10 @@ function ChartScreen({ start }: { start: ChartAnswer }) {
   const choosing = chosen !== null && !real.frozen;
   const chart: Chart = !choosing ? real : {
     ...real, frozen: true, why: 'choosing', canUndo: false, canRedo: false, undo: () => {}, redo: () => {},
-    clickPerson: choose,
-    clickSeat: (i) => { real.focusOn(i); const id = plan.seats[i]; if (id) choose(id); },
+    clickPerson: (id) => { if (!saving.starting) choose(id); },
+    clickSeat: (i) => { real.focusOn(i); const id = plan.seats[i]; if (id && !saving.starting) choose(id); },
     takeOff: () => {},
+    tweak: (next) => { if (!saving.starting) real.tweak(next); },
   };
   const { frozen, running } = chart;
   const [open, setOpen] = useState<Window | null>(null);
@@ -132,7 +133,7 @@ function ChartScreen({ start }: { start: ChartAnswer }) {
         <h1 className="title">
           <input
             id="title" aria-label={T.className} placeholder={T.className} maxLength={80} autoComplete="off" spellCheck={false}
-            readOnly={running !== null} value={plan.title} onChange={(e) => chart.tweak({ title: e.target.value })}
+            readOnly={running !== null || saving.starting} value={plan.title} onChange={(e) => chart.tweak({ title: e.target.value })}
             onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
           />
         </h1>

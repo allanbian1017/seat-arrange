@@ -194,10 +194,13 @@ func (c *Charts) Save(
 
 // Lock ends running turns (R42). The page's own copy is then not saved: it could only be older.
 func (c *Charts) Lock(
-	ctx context.Context, by domain.Caller, id string, in *domain.SavedChart,
+	ctx context.Context, by domain.Caller, shown domain.RoundRef, in *domain.SavedChart,
 ) (*domain.ChartState, error) {
-	return c.change(ctx, by, id, func(_ repo.Tx, s *domain.ChartState) error {
+	return c.change(ctx, by, shown.ChartID, func(_ repo.Tx, s *domain.ChartState) error {
 		if s.Running() {
+			if s.Round.Link != shown.Link { // the teacher never agreed to end these turns
+				return refuse(s, "turns_running")
+			}
 			s.Round.End(turns.Locked)
 		} else if err := adopt(s, in); err != nil {
 			return err

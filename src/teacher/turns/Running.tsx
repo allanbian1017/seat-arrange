@@ -6,6 +6,7 @@ import { fromBox, momentText, periodText, toBox, upToMinute } from '../../time.t
 import { useAsk } from '../Ask.tsx';
 import { type Chart, label } from '../useChart.ts';
 import type { Saving } from '../useSaving.ts';
+import { periodLeft } from './period.ts';
 import { classLink, printSlips, slipText } from './slips.tsx';
 
 export function Running({ chart, saving, round }: { chart: Chart; saving: Saving; round: Round }) {
@@ -30,7 +31,8 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
   }
   async function cancel(s: RoundStudent) {
     if (!await ask({ text: T.cancelPickAsk(nameOf(s)), yes: T.cancelPick })) return;
-    await send('/cancel', { studentId: s.studentId }, () => setFresh(s.studentId));
+    // The code says which pick is meant: another computer may have cancelled it already, and the student chosen again.
+    await send('/cancel', { studentId: s.studentId, code: s.code }, () => setFresh(s.studentId));
   }
   async function end() {
     if (await ask({ text: T.endTurnsAsk, yes: T.endTurns })) send('/end');
@@ -38,9 +40,11 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
 
   function news(s: RoundStudent) {
     if (s.pick) return T.hasChosen(T.seatName(s.pick.row, s.pick.col));
-    if (s.startAt === null || s.endAt === null) return T.lostChance;
-    if (round.choosing === s.studentId) return T.choosingNow(when(Math.min(s.endAt, round.closeAt)));
-    const period = periodText(T, s.startAt, s.endAt);
+    if (s.startAt === null) return T.lostChance;
+    const left = periodLeft(round, s);
+    if (!left) return T.closesFirst;
+    if (round.choosing === s.studentId) return T.choosingNow(when(left.endAt));
+    const period = periodText(T, left.startAt, left.endAt);
     return s.misses ? T.secondChance(period) : T.waitsFor(period);
   }
   const link = classLink(round);
@@ -59,7 +63,7 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
           <button type="button" onClick={() => copy('link', link)}>{copied === 'link' ? T.copied : T.copy}</button>
         </span>
       </div>
-      <button type="button" id="print-slips" className="primary" onClick={() => printSlips(chart.plan, round, slips(round.students), T)} {...t('printSlips')} />
+      <button type="button" id="print-slips" className="primary" disabled={!round.students.some((s) => periodLeft(round, s))} onClick={() => printSlips(chart.plan, round, slips(round.students), T)} {...t('printSlips')} />
       {copied === 'failed' && <p className="issue" role="alert" {...t('copyFailed')} />}
 
       {round.needsUntil > round.closeAt && (
@@ -79,7 +83,7 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
               <span className="when">{news(s)}</span>
               <span className="buttons">
                 {s.pick ? <button type="button" className="quiet" disabled={saving.busy} aria-label={T.cancelPickFor(who)} onClick={() => cancel(s)}>{T.cancelPick}</button>
-                  : s.startAt !== null && (
+                  : periodLeft(round, s) && (
                     <>
                       <button type="button" className="quiet" aria-label={T.copyFor(who)} onClick={() => copy(s.studentId, slipText(chart.plan, round, s, T))}>
                         {copied === s.studentId ? T.copied : T.copy}

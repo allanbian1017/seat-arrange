@@ -13,7 +13,7 @@ const BEHIND = ['stale', 'turns_running', 'turns_ended', 'all_locked', 'no_pick'
 /** `paused`: a window is open that works with the chart as it is now, so do not replace it. */
 export function useSaving(chart: Chart, paused: boolean) {
   const [trouble, setTrouble] = useState<Trouble | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [doing, setDoing] = useState<string | null>(null); // where the request on its way goes
   const sending = useRef(false);
   const asking = useRef(false);
   const sent = useRef(0); // goes up with every change that is sent
@@ -24,7 +24,7 @@ export function useSaving(chart: Chart, paused: boolean) {
     if (sending.current) return null;
     sending.current = true;
     sent.current++;
-    setBusy(true);
+    setDoing(to);
     try {
       const answer = await request<ChartAnswer>(method, path + to, body);
       setTrouble(null);
@@ -39,7 +39,7 @@ export function useSaving(chart: Chart, paused: boolean) {
       else setTrouble('refused');
     } finally {
       sending.current = false;
-      setBusy(false);
+      setDoing(null);
     }
     return null;
   }
@@ -66,13 +66,15 @@ export function useSaving(chart: Chart, paused: boolean) {
 
   return {
     trouble,
-    busy,
+    busy: doing !== null,
+    /** The answer to starting the turns replaces the whole chart, so nothing may be edited until it has come. */
+    starting: doing === '/turns',
     path,
     mine,
     send,
     save: () => send('PUT', '', mine(), chart.wasSaved),
-    // Locking ends the turns. The seats students chose meanwhile are then in the answer.
-    lock: () => send('POST', '/lock', mine(), chart.running ? chart.news : chart.wasSaved),
+    // Locking ends the turns this page shows, and no others. The seats students chose meanwhile are then in the answer.
+    lock: () => send('POST', '/lock', { ...mine(), link: chart.running?.link ?? '' }, chart.running ? chart.news : chart.wasSaved),
     unlock: () => send('POST', '/unlock', mine(), chart.wasSaved),
   };
 }

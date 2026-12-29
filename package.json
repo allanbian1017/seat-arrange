@@ -25,6 +25,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "husky": "^9.1.7",
+    "jsqr": "^1.4.0",
     "monocart-coverage-reports": "^3.3.2",
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",

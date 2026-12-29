@@ -260,7 +260,8 @@ func TestCancelPick(t *testing.T) { // R6
 	round.Confirm("s2", 1, 2, now)
 	chart.Seats[1] = new("s2")
 	chart.Locked = []string{"s1", "s2"}
-	state, err := rounds.CancelPick(t.Context(), byLin(), ref(round), "s2")
+	stolen := domain.PickRef{StudentID: "s2", Code: "code2"}
+	state, err := rounds.CancelPick(t.Context(), byLin(), ref(round), stolen)
 	require.NoError(t, err)
 	assert.Nil(t, state.Chart.Seats[1])
 	assert.Equal(t, []string{"s1"}, state.Chart.Locked)
@@ -269,10 +270,15 @@ func TestCancelPick(t *testing.T) { // R6
 	assert.NotEqual(t, "code2", student.Code)
 	assert.Equal(t, "s2", round.Choosing(now))
 
-	_, err = rounds.CancelPick(t.Context(), byLin(), ref(round), "s3")
-	requireRefusal(t, err, domain.Conflict, "no_pick")
-	_, err = rounds.CancelPick(t.Context(), byLin(), ref(round), "nobody")
-	requireRefusal(t, err, domain.Conflict, "no_pick")
+	// The student chooses again with the new code. An answer to the old question changes nothing.
+	round.Confirm("s2", 1, 3, now)
+	for _, pick := range []domain.PickRef{
+		stolen, {StudentID: "s2"}, {StudentID: "s3", Code: "code3"}, {StudentID: "nobody"},
+	} {
+		_, err = rounds.CancelPick(t.Context(), byLin(), ref(round), pick)
+		requireRefusal(t, err, domain.Conflict, "no_pick")
+	}
+	assert.NotNil(t, round.Find("s2").Pick)
 }
 
 func TestSetClosing(t *testing.T) { // R36
@@ -308,7 +314,7 @@ func TestEndTurns(t *testing.T) { // R44
 
 	_, err = rounds.End(t.Context(), byLin(), ref(round))
 	requireRefusal(t, err, domain.Conflict, "turns_ended")
-	_, err = rounds.CancelPick(t.Context(), byLin(), ref(round), "s2")
+	_, err = rounds.CancelPick(t.Context(), byLin(), ref(round), domain.PickRef{StudentID: "s2"})
 	requireRefusal(t, err, domain.Conflict, "turns_ended")
 	_, err = rounds.SetClosing(t.Context(), byLin(), ref(round), now+2*domain.Hour)
 	requireRefusal(t, err, domain.Conflict, "turns_ended")
@@ -326,7 +332,8 @@ func TestOnlyTheRoundThatIsMeantChanges(t *testing.T) {
 		change func(r *usecase.Rounds, in domain.RoundRef) (*domain.ChartState, error)
 	}{
 		{"cancel", func(r *usecase.Rounds, in domain.RoundRef) (*domain.ChartState, error) {
-			return r.CancelPick(t.Context(), byLin(), in, "s2")
+			pick := domain.PickRef{StudentID: "s2", Code: "code2"}
+			return r.CancelPick(t.Context(), byLin(), in, pick)
 		}},
 		{"closing", func(r *usecase.Rounds, in domain.RoundRef) (*domain.ChartState, error) {
 			return r.SetClosing(t.Context(), byLin(), in, now+2*domain.Hour)

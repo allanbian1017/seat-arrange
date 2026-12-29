@@ -1,7 +1,10 @@
 /* The teacher's side of student turns. R numbers are in docs/student-seat-choice-spec.md. */
-import type { Page } from '@playwright/test';
-import { contentOf } from '../../src/api.ts';
-import { toBox } from '../../src/time.ts';
+import type { Locator, Page } from '@playwright/test';
+import jsqr from 'jsqr';
+import { contentOf, type Round } from '../../src/api.ts';
+import { grouped } from '../../src/code.ts';
+import { languages } from '../../src/i18n.ts';
+import { periodText, toBox } from '../../src/time.ts';
 import { api, comeBack, confirmSeat, expect, fromServer, listOf, openChart, openSeated, pasteList, room, save, type Site, test } from '../site.ts';
 
 /** A class of 6, with 5 and 6 seated in front. Then 3, 1 and 5 are chosen for turns. */
@@ -26,6 +29,31 @@ async function start(page: Page, site: Site) {
   await comeBack(page);
   await expect(page.locator('#order .now')).toHaveCount(1);
   return round!;
+}
+
+/** Prints without a printer. The slips stay on the page. */
+const catchPrinting = (page: Page) => page.evaluate(() => { window.print = () => { document.body.dataset.printed = 'yes'; }; });
+
+/** Reads a printed QR code from a picture of it, as a phone does. */
+async function scan(page: Page, code: Locator) {
+  await page.emulateMedia({ media: 'print' });
+  const picture = (await code.screenshot({ scale: 'css' })).toString('base64');
+  await page.emulateMedia({ media: null });
+  const { width, height, data } = await page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const drawing = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+    drawing.drawImage(image, 0, 0);
+    return { width: image.width, height: image.height, data: [...drawing.getImageData(0, 0, image.width, image.height).data] };
+  }, picture);
+  return jsqr.default(Uint8ClampedArray.from(data), width, height)?.data;
+}
+
+/** Another computer of the same teacher does something to the running turns. */
+async function elsewhere(page: Page, what: string, body: object) {
+  const answer = await page.request.post(`${api}/charts/${page.url().split('#')[1]}${what}`, { data: body });
+  expect(answer.ok()).toBe(true);
+  return (await answer.json() as { round: Round }).round;
 }
 
 test('from choosing students to ending the turns', { tag: '@smoke' }, async ({ page, teacher, site }) => {
@@ -55,16 +83,20 @@ test('from choosing students to ending the turns', { tag: '@smoke' }, async ({ p
   await expect(page.locator('#pdf')).toBeEnabled();
 
   // Printed slips (R22, R39, R64)
-  await page.evaluate(() => { window.print = () => { document.body.dataset.printed = 'yes'; }; });
+  await catchPrinting(page);
   await page.locator('#print-slips').click();
   await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes');
   const code = round.students[0]!.code;
   await expect(page.locator('.slip')).toHaveCount(2);
-  const slip = page.locator('.slip').first();
-  await expect(slip).toContainText('1 S1');
-  await expect(slip).toContainText(`${code.slice(0, 5)} ${code.slice(5, 10)}`);
-  await expect(slip).toContainText(`/c/${round.link}`);
-  await expect(slip.locator('.qr')).toHaveAttribute('data-text', `${site.url}/c/${round.link}#${code}`);
+  for (const [i, who] of ['1 S1', '3 S3'].entries()) {
+    const slip = page.locator('.slip').nth(i);
+    const s = round.students[i]!;
+    await expect(slip).toContainText(who);
+    await expect(slip).toContainText(grouped(s.code));
+    await expect(slip).toContainText(`/c/${round.link}`);
+    await expect(slip).toContainText(periodText(languages['zh-Hant'], s.startAt!, s.endAt!));
+    expect(await scan(page, slip.locator('.qr'))).toBe(`${site.url}/c/${round.link}#${s.code}`);
+  }
   const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
   const [width, height] = pdf.match(/\/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)/)!.slice(1).map(Number);
   expect(width!).toBeLessThan(height!); // portrait
@@ -169,6 +201,93 @@ test('an action works while the page asks for news', async ({ page, teacher, sit
   await expect(page.locator('#closing')).toHaveValue('');
   answer();
   await expect.poll(async () => (await fromServer(page)).round!.closeAt).toBe(round.closeAt + 3600);
+});
+
+test('nothing changes until the turns have started', async ({ page, teacher }) => {
+  await choose(page, teacher);
+  await expect(page.locator('#turns-start')).toBeEnabled();
+  const title = await page.locator('#title').inputValue();
+  let answer = () => {};
+  const held = new Promise<void>((done) => { answer = done; });
+  await page.route('**/turns', async (route) => { await held; await route.continue(); });
+  await page.locator('#turns-start').click();
+  await expect(page.locator('#title')).toHaveAttribute('readonly');
+  for (const box of ['turns-cancel', 'opens', 'limit', 'closes']) await expect(page.locator(`#${box}`), box).toBeDisabled();
+  await page.locator('.person', { hasText: 'S2' }).click(); // does nothing
+  await page.locator('[data-front]:not([aria-pressed=true])').click(); // the same
+  await expect(page.locator('#order li')).toHaveCount(2);
+  answer();
+  await expect(page.locator('#print-slips')).toBeVisible();
+  await expect(page.locator('#order li')).toHaveCount(2);
+  await expect(page.locator('#title')).toHaveValue(title);
+  await expect(page.locator('#saving')).toHaveText('已儲存');
+});
+
+test('an old question cancels no newer pick', async ({ page, teacher, site }) => {
+  await choose(page, teacher);
+  const round = await start(page, site);
+  const { studentId, code } = round.students[0]!;
+  await confirmSeat(site, round, code, 1, 1);
+  await comeBack(page);
+  await page.getByRole('button', { name: '取消 3 S3 的選位' }).click();
+  await expect(page.locator('#ask-yes')).toBeVisible();
+  const renewed = await elsewhere(page, '/turns/cancel', { link: round.link, studentId, code });
+  await confirmSeat(site, round, renewed.students[0]!.code, 2, 2);
+  await page.locator('#ask-yes').click();
+  await expect(page.locator('#order li').first()).toContainText('已選第 2 橫排第 2 直排');
+  await expect(page.locator('#new-code')).toHaveCount(0);
+  expect((await fromServer(page)).round!.students[0]!.pick).not.toBeNull();
+});
+
+test('locking ends only the turns that are shown', async ({ page, teacher, site }) => { // R42
+  await choose(page, teacher);
+  const first = await start(page, site);
+  await page.locator('#lock-all').click();
+  await expect(page.locator('#ask-yes')).toBeVisible();
+  // Another computer ends these turns and starts new ones
+  await elsewhere(page, '/turns/end', { link: first.link });
+  const { chart, now } = await fromServer(page);
+  const openAt = now + 3600;
+  await elsewhere(page, '/turns', {
+    chart: { ...contentOf(chart), revision: chart.revision }, students: [first.students[0]!.studentId],
+    openAt, closeAt: openAt + 7200, limitSeconds: 600,
+  });
+  await page.locator('#ask-yes').click();
+  await expect(page.locator('#order li')).toHaveCount(1);
+  expect((await fromServer(page)).round!.status).toBe('running');
+  await expect(page.locator('#lock-all')).toBeVisible();
+});
+
+test('slips show only the time that is left', async ({ page, teacher, site }) => { // R64
+  await choose(page, teacher);
+  const round = await start(page, site); // 10 minutes each, closing after 40
+  await confirmSeat(site, round, round.students[0]!.code, 1, 1);
+  await site.later(25 * 60); // the second student has missed one
+  await comeBack(page);
+  await page.getByRole('button', { name: '取消 3 S3 的選位' }).click();
+  await page.locator('#ask-yes').click();
+  await expect(page.locator('#new-code')).toBeVisible();
+  const [first, second] = (await fromServer(page)).round!.students;
+  expect(second!.endAt).toBeGreaterThan(round.closeAt);
+  const shown = periodText(languages['zh-Hant'], second!.startAt!, round.closeAt);
+  await expect(page.locator('#order li').nth(1)).toContainText(shown);
+  await catchPrinting(page);
+  await page.locator('#print-slips').click();
+  await expect(page.locator('.slip')).toHaveCount(2);
+  await expect(page.locator('.slip').nth(1)).toContainText(shown);
+  await expect(page.locator('.slips')).not.toContainText('再有一次機會');
+
+  // Now even the start of the second period comes after the closing time
+  await confirmSeat(site, round, first!.code, 1, 1);
+  await site.later(8 * 60);
+  await comeBack(page);
+  await page.getByRole('button', { name: '取消 3 S3 的選位' }).click();
+  await page.locator('#ask-yes').click();
+  await expect(page.locator('#order li').nth(1)).toContainText('關閉前輪不到');
+  await confirmSeat(site, round, (await fromServer(page)).round!.students[0]!.code, 1, 1);
+  await comeBack(page);
+  await expect(page.locator('#print-slips')).toBeDisabled(); // nobody is left to print for
+  await expect(page.locator('#order li').nth(1).getByRole('button')).toHaveCount(0);
 });
 
 test('too few empty seats', async ({ page, teacher }) => { // R38

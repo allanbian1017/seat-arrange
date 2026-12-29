@@ -98,7 +98,9 @@ main { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 27
 
 /* Student turns */
 main.with-turns { grid-template-columns: 240px minmax(0, 1fr) 320px; }
-.turns { border-left: 1px solid var(--line); overflow-y: auto; padding: 14px 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+.turns { border-left: 1px solid var(--line); overflow-y: auto; padding: 14px 16px 20px; }
+.turns, .turns fieldset { display: flex; flex-direction: column; gap: 12px; }
+.turns fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .turns .field input, .turns .field select {
   min-height: 36px; min-width: 0; padding: 0 8px; border: 1px solid #93a099; border-radius: var(--radius); background: var(--paper); font: inherit;
 }

@@ -80,7 +80,8 @@ func TestChangesThatSendTheWholeChart(t *testing.T) {
 			return s.charts.EXPECT().Save(mock.Anything, byLin(), id, saved).Call
 		}},
 		{"lock", "POST", "/lock", func(s *site) *mock.Call {
-			return s.charts.EXPECT().Lock(mock.Anything, byLin(), id, saved).Call
+			shown := domain.RoundRef{ChartID: id}
+			return s.charts.EXPECT().Lock(mock.Anything, byLin(), shown, saved).Call
 		}},
 		{"unlock", "POST", "/unlock", func(s *site) *mock.Call {
 			return s.charts.EXPECT().Unlock(mock.Anything, byLin(), id, saved).Call
@@ -102,6 +103,16 @@ func TestChangesThatSendTheWholeChart(t *testing.T) {
 			requireAnswer(t, w, http.StatusConflict, staleJSON)
 		})
 	}
+}
+
+func TestLockNamesTheTurnsItEnds(t *testing.T) {
+	t.Parallel()
+	saved := &domain.SavedChart{Content: content(), Revision: 6}
+	shown := domain.RoundRef{ChartID: id, Link: "k7m2"}
+	s := signedIn(t, lin)
+	s.charts.EXPECT().Lock(mock.Anything, byLin(), shown, saved).Return(state(), nil)
+	body := `{"link": "k7m2", ` + toJSON(t, saved)[1:]
+	requireAnswer(t, s.send("POST", "/charts/"+id+"/lock", body), http.StatusOK, stateJSON)
 }
 
 // Deleting and restoring answer with the list, because that is the screen they happen on.

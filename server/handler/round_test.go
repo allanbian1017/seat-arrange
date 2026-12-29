@@ -93,7 +93,10 @@ func TestCheckTurns(t *testing.T) {
 func TestChangesToTurns(t *testing.T) {
 	t.Parallel()
 	ref := domain.RoundRef{ChartID: id, Link: "k7m2"}
-	const later = now + 2*domain.Hour
+	const (
+		later  = now + 2*domain.Hour
+		cancel = `{"link": "k7m2", "studentId": "s4", "code": "c4"}`
+	)
 	tests := []struct {
 		path, body string
 		expect     func(s *site) *mock.Call
@@ -101,8 +104,9 @@ func TestChangesToTurns(t *testing.T) {
 		{"/turns", toJSON(t, plan()), func(s *site) *mock.Call {
 			return s.rounds.EXPECT().Start(mock.Anything, byLin(), id, plan()).Call
 		}},
-		{"/turns/cancel", `{"link": "k7m2", "studentId": "s4"}`, func(s *site) *mock.Call {
-			return s.rounds.EXPECT().CancelPick(mock.Anything, byLin(), ref, "s4").Call
+		{"/turns/cancel", cancel, func(s *site) *mock.Call {
+			pick := domain.PickRef{StudentID: "s4", Code: "c4"}
+			return s.rounds.EXPECT().CancelPick(mock.Anything, byLin(), ref, pick).Call
 		}},
 		{"/turns/closing", `{"link": "k7m2", "closeAt": 1799640000}`, func(s *site) *mock.Call {
 			return s.rounds.EXPECT().SetClosing(mock.Anything, byLin(), ref, later).Call

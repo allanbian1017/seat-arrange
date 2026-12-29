@@ -159,7 +159,7 @@ func TestStolenCode(t *testing.T) { // R6, R43
 	g.confirm("s2", 1, 2)
 	g.at(24 * minutes)
 	g.expect("s3", "choosing")
-	g.change("cancel", object{"studentId": "s1"})
+	g.change("cancel", object{"studentId": "s1", "code": stolen})
 	g.expectSeats("- s2 - - - -")
 	in := object{"code": stolen, "row": 1, "col": 1}
 	g.browser().refused("POST", g.link+"/confirm", in, http.StatusForbidden, "wrong_code")
@@ -196,9 +196,9 @@ func TestAtTheSameMoment(t *testing.T) {
 			// s2 confirms while the teacher cancels s1's pick. Either order is fine, but not half
 			// of each.
 			g.at(10 * minutes)
-			link := g.round["link"]
+			link, code := g.round["link"], g.code("s1")
 			both(func() { one = g.confirm("s2", 2, 1) }, func() {
-				in := object{"link": link, "studentId": "s1"}
+				in := object{"link": link, "studentId": "s1", "code": code}
 				g.teacher.ok("POST", g.path+"/turns/cancel", in)
 			})
 			seats := g.seats()
@@ -220,6 +220,8 @@ func TestLockingAndStartingAgain(t *testing.T) {
 	old, link := edit(g.chart, nil), g.link
 	g.confirm("s1", 1, 1)
 	g.teacher.refused("PUT", g.path, old, http.StatusConflict, "turns_running") // R42
+	g.teacher.refused("POST", g.path+"/lock", old, http.StatusConflict, "turns_running")
+	old["link"] = g.round["link"]
 	g.take(g.teacher.ok("POST", g.path+"/lock", old))
 	g.expectSeats("s1 - - - - s10") // the old copy is not put back
 	g.expect("s1", "seated")

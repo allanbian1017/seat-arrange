@@ -81,8 +81,9 @@ type ChartUsecase interface {
 	// Save refuses a chart made from an older revision than the stored one.
 	Save(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error)
 	// Lock saves the chart, and then keeps its seating as it is until Unlock. If turns are
-	// running, it ends them instead of saving.
-	Lock(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error)
+	// running, it ends them instead of saving, but only if the page shows those turns. A page that
+	// shows none leaves the link empty.
+	Lock(ctx context.Context, by Caller, shown RoundRef, in *SavedChart) (*ChartState, error)
 	Unlock(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error)
 }
 
