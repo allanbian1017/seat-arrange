@@ -36,4 +36,4 @@ Deleting and restoring happen on the list of charts, which shows no revision. Th
 - Firestore checks this last, when everything is stored. If the change is not allowed on the stored chart anyway, that is the answer, such as `turns_running`. It comes with the newest chart too, and the page treats it the same.
 - A number that never was a revision, which no page sends, may get an error instead of `stale`. Nothing is stored then either.
 - A teacher is also refused if a student has chosen a seat in the few seconds since the page last heard news, or while a question was open. The teacher loads the newest chart and tries again. This is more likely with short time limits.
-- If the round ended by itself because its time ran out, nothing was stored, so the revision is the same. The server then answers `turns_ended`, and the page shows that the turns are over.
+- If the round ended by itself because its time ran out, nothing was stored, so the revision is the same. The server then answers `turns_ended` with the revision the page has, and the page shows that the turns are over. With another revision, it says that nothing was done, as for any change.

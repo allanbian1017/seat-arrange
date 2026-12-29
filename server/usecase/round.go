@@ -137,10 +137,13 @@ func (r *Rounds) Start(
 				return domain.ErrSignedOut
 			}
 		}
+		if s.Chart.AllLocked { // R11; the page does not show that yet, or it could not have asked
+			return refuse(s, "all_locked")
+		}
 		if err := adopt(s, &in.Chart); err != nil {
 			return err
 		}
-		plan, obstacles := roundOf(in, s.Chart.AllLocked, s.Now)
+		plan, obstacles := roundOf(in, false, s.Now)
 		if len(obstacles) > 0 {
 			return &domain.Error{Kind: domain.Conflict, Code: "cannot_start", Detail: obstacles}
 		}

@@ -297,6 +297,19 @@ test('an old question cancels no newer pick', async ({ page, teacher, site }) =>
   expect((await fromServer(page)).round!.students[0]!.pick).not.toBeNull();
 });
 
+test('a pick is not cancelled once another computer has ended the turns', async ({ page, teacher, site }) => { // R26
+  await choose(page, teacher);
+  const round = await start(page, site);
+  await confirmSeat(site, round, round.students[0]!.code, 1, 1);
+  await comeBack(page);
+  await page.getByRole('button', { name: '取消 3 S3 的選位' }).click();
+  await expect(page.locator('#ask-yes')).toBeVisible();
+  await elsewhere(page, '/turns/end', { revision: (await fromServer(page)).chart.revision });
+  await refusedAsOld(page);
+  await expect(page.locator('#status')).toContainText('已提前結束學生選位');
+  await expect(page.locator('#turns-end')).toHaveCount(0);
+});
+
 test('locking ends only the turns that are shown', async ({ page, teacher, site }) => { // R26, R42
   await choose(page, teacher);
   const first = await start(page, site);

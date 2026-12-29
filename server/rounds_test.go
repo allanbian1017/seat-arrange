@@ -265,7 +265,9 @@ func TestLockingAndStartingAgain(t *testing.T) {
 	g.expect("s2", "ended")
 
 	in := turnsFor(g.chart, 0, 60*minutes, "s2")
-	g.teacher.refused("POST", g.path+"/turns", in, http.StatusConflict, "cannot_start") // R11
+	a := g.teacher.refused("POST", g.path+"/turns", in, http.StatusConflict, "all_locked") // R11
+	assert.Equal(t, true, part[object](t, a.body, "chart")["allLocked"],
+		"a page that does not know yet has to show it")
 	g.chart = part[object](t, g.teacher.ok("POST", g.path+"/unlock", edit(g.chart, nil)), "chart")
 	in = turnsFor(g.chart, 0, 60*minutes, "s2")
 	g.take(g.teacher.ok("POST", g.path+"/turns", in))
