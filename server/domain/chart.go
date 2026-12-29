@@ -17,37 +17,37 @@ const (
 type Student struct {
 	// ID is ours. The page makes it up, nobody sees it, and it never changes. Seats and locks name
 	// a student by it.
-	ID string `firestore:"id" json:"id"`
+	ID string `json:"id"`
 	// No is the school's student number, as the teacher typed it. It may be empty, change
 	// later, or be the same for two students.
-	No   string `firestore:"no"   json:"no"`
-	Name string `firestore:"name" json:"name"`
+	No   string `json:"no"`
+	Name string `json:"name"`
 }
 
 // Content is the part of a chart that a teacher edits and saves.
 type Content struct {
-	Title      string    `firestore:"title"      json:"title"`
-	Cols       int       `firestore:"cols"       json:"cols"`
-	Rows       int       `firestore:"rows"       json:"rows"`
-	FrontAtTop bool      `firestore:"frontAtTop" json:"frontAtTop"`
-	Students   []Student `firestore:"students"   json:"students"`
+	Title      string    `json:"title"`
+	Cols       int       `json:"cols"`
+	Rows       int       `json:"rows"`
+	FrontAtTop bool      `json:"frontAtTop"`
+	Students   []Student `json:"students"`
 	// Student ids, row by row from the front of the room. nil is an empty seat.
-	Seats []*string `firestore:"seats" json:"seats"`
+	Seats []*string `json:"seats"`
 	// Students who were seated before turns started or chose their own seat. Each one has a seat.
-	Locked []string `firestore:"locked" json:"locked"`
+	Locked []string `json:"locked"`
 }
 
 // Chart is one class in its room, with everything the server adds to it.
 type Chart struct {
 	Content
 
-	ID        string  `firestore:"-"` // the document name
-	Owner     string  `firestore:"owner"`
-	AllLocked bool    `firestore:"allLocked"`
-	Revision  int64   `firestore:"revision"`
-	RoundID   *string `firestore:"roundId"` // the latest round of student turns
-	UpdatedAt int64   `firestore:"updatedAt"`
-	DeletedAt *int64  `firestore:"deletedAt"` // nil, or when the teacher deleted it
+	ID        string // also in the address of the chart
+	Owner     string
+	AllLocked bool
+	Revision  int64
+	RoundID   *string // the latest round of student turns
+	UpdatedAt int64
+	DeletedAt *int64 // nil, or when the teacher deleted it
 }
 
 // SavedChart is a whole chart sent by a page, with the revision it was made from.

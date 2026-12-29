@@ -30,17 +30,17 @@ func (t transaction) RunningRoundsOf(owner string) ([]domain.Round, error) {
 }
 
 func (t transaction) SaveChart(chart *domain.Chart) error {
-	return t.tx.Set(t.chart(chart.ID), chart)
+	return t.tx.Set(t.chart(chart.ID), newChartModel(chart))
 }
 
 func (t transaction) CreateRound(round *domain.Round) error {
-	return t.tx.Create(t.round(round.Link), storedRoundOf(round))
+	return t.tx.Create(t.round(round.Link), newRoundModel(round))
 }
 
 func (t transaction) SaveRound(round *domain.Round) error {
-	return t.tx.Set(t.round(round.Link), storedRoundOf(round))
+	return t.tx.Set(t.round(round.Link), newRoundModel(round))
 }
 
 func (t transaction) SaveTeacher(teacher *domain.Teacher) error {
-	return t.tx.Set(t.teacher(teacher.Email), teacher)
+	return t.tx.Set(t.teacher(teacher.Email), newTeacherModel(teacher))
 }

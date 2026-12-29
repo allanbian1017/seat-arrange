@@ -11,9 +11,9 @@ const SignedInFor = 12 * Hour
 
 // Teacher is one entry in the allowed list.
 type Teacher struct {
-	Email     string `firestore:"-"`         // the document name, in lower case
-	CreatedAt int64  `firestore:"createdAt"` // set again when a removed teacher is added back
-	RemovedAt *int64 `firestore:"removedAt"`
+	Email     string // in lower case
+	CreatedAt int64  // set again when a removed teacher is added back
+	RemovedAt *int64
 }
 
 // Caller is a signed-in teacher. It is a type of its own so that nobody passes the address where

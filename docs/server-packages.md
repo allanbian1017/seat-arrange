@@ -24,7 +24,7 @@ The server has four layers, and one package, `domain`, that defines what they do
 | `errors.go` | How a use case refuses |
 | `duration.go` | Lengths of time |
 
-The data types are also what is stored. Only a round has a type of its own in `repo/`, because its enums are stored as words; see [0032](adr/0032-enums-stored-as-words.md).
+What the database holds is not described here. `repo/` has a model of its own for each document, such as `chartModel`, and turns it into the type in `domain/` and back; see [0034](adr/0034-stored-models-in-repo.md).
 
 The rules of student turns have a package of their own, `domain/turns/`. They are pure calculations, such as "whose period is it now?", and are told what time it is.
 
@@ -116,7 +116,7 @@ So the middleware only carries the token. What makes it a good one is decided in
 
 These bend the usual textbook layers, on purpose:
 
-- `domain.Content` and `turns.Pick` have both `json` and `firestore` tags. A chart looks the same in the page, the use case and the database, so three copies of the type would only have to be kept equal.
+- `domain.Content` and `turns.Pick` have `json` tags, because a chart looks the same in the page and in the use case. How it is stored is separate, in `repo/`.
 - The JWT that keeps a teacher signed in is made in `usecase/access.go`, not in `service/`. It is a calculation with our own key, and calls nobody.
 
 ## Tests

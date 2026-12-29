@@ -233,7 +233,7 @@ A chart with 40 students takes about 3 KB, so the free 1 GB holds far more chart
 
 ## Database schema
 
-The exact fields. Firestore does not enforce them, so the Go types in `server/domain/` define them and the server checks every write. `?` marks a field that may be empty. A *time* is a UNIX timestamp, stored as a whole number of seconds.
+The exact fields. Firestore does not enforce them, so the models in `server/repo/` define them and the server checks every write. `?` marks a field that may be empty. A *time* is a UNIX timestamp, stored as a whole number of seconds.
 
 ```
 teachers ──< charts ──< rounds          one teacher has many charts;

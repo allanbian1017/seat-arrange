@@ -10,9 +10,9 @@ import (
 type Round struct {
 	turns.Round
 
-	Link    string `firestore:"-"` // the document name, and the last part of the class link
-	ChartID string `firestore:"chartId"`
-	Owner   string `firestore:"owner"`
+	Link    string // the last part of the class link
+	ChartID string
+	Owner   string
 }
 
 // Plan is what a teacher fills in to start turns.

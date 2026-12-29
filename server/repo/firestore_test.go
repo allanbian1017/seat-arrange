@@ -3,6 +3,7 @@ package repo_test
 import (
 	"errors"
 	"os"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -54,6 +55,7 @@ func chartOf(owner string) *domain.Chart {
 		Owner:     owner,
 		AllLocked: true,
 		Revision:  1,
+		RoundID:   new(domain.NewLink()),
 		UpdatedAt: now,
 	}
 }
@@ -99,6 +101,55 @@ func createRounds(t *testing.T, r *repo.Firestore, rounds ...*domain.Round) {
 		}
 		return nil
 	}))
+}
+
+// ADR 0034: a field that its model does not know would be lost without an error.
+func TestEveryFieldIsStored(t *testing.T) {
+	t.Parallel()
+	r := newRepo(t)
+	chart := chartOf(lin)
+	chart.DeletedAt = new(now)
+	round := roundOf(chart)
+	round.Students[0].Pick = &turns.Pick{Row: 1, Col: 2, At: now}
+	round.EndReason = turns.ByTeacher
+	teacher := &domain.Teacher{Email: lin, CreatedAt: 1, RemovedAt: new(now)}
+	requireEveryField(t, reflect.ValueOf(chart), "Chart")
+	requireEveryField(t, reflect.ValueOf(round), "Round")
+	requireEveryField(t, reflect.ValueOf(teacher), "Teacher")
+
+	create(t, r, chart)
+	createRounds(t, r, round)
+	saveTeachers(t, r, teacher)
+	reader := r.Read(t.Context())
+	gotChart, err := reader.Chart(chart.ID)
+	require.NoError(t, err)
+	assert.Equal(t, chart, gotChart)
+	gotRound, err := reader.Round(round.Link)
+	require.NoError(t, err)
+	assert.Equal(t, round, gotRound)
+	gotTeacher, err := reader.Teacher(lin)
+	require.NoError(t, err)
+	assert.Equal(t, teacher, gotTeacher)
+}
+
+// requireEveryField fails if this test forgot to fill a field, such as a new one.
+func requireEveryField(t *testing.T, v reflect.Value, name string) {
+	t.Helper()
+	require.Falsef(t, v.IsZero(), "%s is empty", name)
+	switch v.Kind() {
+	case reflect.Pointer:
+		requireEveryField(t, v.Elem(), name)
+	case reflect.Struct:
+		for field, value := range v.Fields() {
+			requireEveryField(t, value, name+"."+field.Name)
+		}
+	case reflect.Slice:
+		require.NotZerof(t, v.Len(), "%s is empty", name)
+		if v.Type().Elem().Kind() == reflect.Struct {
+			requireEveryField(t, v.Index(0), name+"[0]")
+		}
+	default:
+	}
 }
 
 func TestChartsComeBackAsTheyWere(t *testing.T) {

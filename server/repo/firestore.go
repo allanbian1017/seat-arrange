@@ -31,49 +31,60 @@ func (r *Firestore) round(link string) *firestore.DocumentRef {
 
 type snapshot = firestore.DocumentSnapshot
 
-// Each document keeps its name in the struct, but not a second time in the database.
+// The …Model types say how each document looks. The types in domain know nothing about that, so
+// these turn one into the other. See docs/adr/0034-stored-models-in-repo.md.
 
-func chartFrom(doc *snapshot) (domain.Chart, error) {
-	return into(doc, domain.Chart{ID: doc.Ref.ID})
-}
+func chartFrom(doc *snapshot) (domain.Chart, error) { return from(doc, (*chartModel).chart) }
 
-func roundFrom(doc *snapshot) (domain.Round, error) {
-	stored, err := into(doc, storedRound{Round: domain.Round{Link: doc.Ref.ID}})
-	if err != nil {
-		return domain.Round{}, err
-	}
-	return stored.round()
-}
+func roundFrom(doc *snapshot) (domain.Round, error) { return from(doc, (*roundModel).round) }
 
 func teacherFrom(doc *snapshot) (domain.Teacher, error) {
-	return into(doc, domain.Teacher{Email: doc.Ref.ID})
+	return from(doc, (*teacherModel).teacher)
 }
 
-func into[T any](doc *snapshot, found T) (T, error) {
-	err := doc.DataTo(&found)
-	return found, err
+// from reads a document into its model, and turns that into the type in domain. A document's name
+// is part of the second, but is not stored a second time.
+func from[M, T any](doc *snapshot, convert func(m *M, name string) (T, error)) (T, error) {
+	var m M
+	if err := doc.DataTo(&m); err != nil {
+		var none T
+		return none, err
+	}
+	return convert(&m, doc.Ref.ID)
+}
+
+// each converts a list. A list that is missing stays missing.
+func each[A, B any](list []A, convert func(A) B) []B {
+	if list == nil {
+		return nil
+	}
+	converted := make([]B, len(list))
+	for i, item := range list {
+		converted[i] = convert(item)
+	}
+	return converted
 }
 
 // one reads a document that may not exist.
-func one[T any](doc *snapshot, err error, from func(*snapshot) (T, error)) (*T, error) {
+func one[T any](doc *snapshot, err error, read func(*snapshot) (T, error)) (*T, error) {
 	if status.Code(err) == codes.NotFound {
 		return nil, domain.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	found, err := from(doc)
+	found, err := read(doc)
 	return &found, err
 }
 
-func all[T any](docs *firestore.DocumentIterator, from func(*snapshot) (T, error)) ([]T, error) {
+func all[T any](docs *firestore.DocumentIterator, read func(*snapshot) (T, error)) ([]T, error) {
 	found, err := docs.GetAll()
 	if err != nil {
 		return nil, err
 	}
 	list := make([]T, len(found))
 	for i, doc := range found {
-		if list[i], err = from(doc); err != nil {
+		if list[i], err = read(doc); err != nil {
 			return nil, err
 		}
 	}
@@ -112,7 +123,7 @@ func (r *Firestore) ChartsOf(ctx context.Context, owner string) ([]domain.Chart,
 }
 
 func (r *Firestore) CreateChart(ctx context.Context, chart *domain.Chart) error {
-	_, err := r.chart(chart.ID).Create(ctx, chart)
+	_, err := r.chart(chart.ID).Create(ctx, newChartModel(chart))
 	return err
 }
 

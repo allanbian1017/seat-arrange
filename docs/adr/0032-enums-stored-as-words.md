@@ -11,7 +11,7 @@ Whether a round runs, why it ended and where a student stands were plain texts i
 
 - `turns.Status`, `turns.EndReason` and `domain.TurnState` are types of their own, with a constant for each value. Values start at 1, so one that was forgotten is not taken for a real one. The exception is `EndReason`, where 0 means that the round has not ended.
 - `String()` gives the word. `ParseStatus` and `ParseEndReason` turn a word back into a value, and refuse one they do not know.
-- The database keeps the words. `repo/firestore_round.go` changes values into words when it writes, and back when it reads. The types in `domain` do not know how they are stored.
+- The database keeps the words. `repo/round_model.go` changes values into words when it writes, and back when it reads. The types in `domain` do not know how they are stored.
 - Pages get the words too, from `handler`.
 - `TurnState` has no `Parse…`: it is worked out for every answer and never stored.
 
@@ -25,4 +25,4 @@ Whether a round runs, why it ended and where a student stands were plain texts i
 
 - A wrong name does not compile, and a damaged round is an error at the moment it is read.
 - A new value needs its constant, its word in `String()` and its place in the list of `Parse…`. The tests list every value.
-- `repo` has a type of its own for a stored round, next to the one in `domain`.
+- `repo` needs a type of its own for a stored round; see [0034](0034-stored-models-in-repo.md).

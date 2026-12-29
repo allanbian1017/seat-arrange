@@ -17,36 +17,36 @@ const chances = 2
 // Round is one round of student turns. Times are UNIX timestamps in seconds. A period includes its
 // first second and not its last, so the next one can start right there.
 type Round struct {
-	Status       Status    `firestore:"-"` // stored as a word, which repo does
-	EndReason    EndReason `firestore:"-"` // the same
-	OpenAt       int64     `firestore:"openAt"`
-	CloseAt      int64     `firestore:"closeAt"`
-	LimitSeconds int64     `firestore:"limitSeconds"`
-	Students     []Student `firestore:"students"` // in the order the teacher chose
-	Queue        []Waiting `firestore:"queue"`    // who still waits or is choosing, earliest first
-	Tail         int64     `firestore:"tail"`     // when the last planned period ends
+	Status       Status
+	EndReason    EndReason
+	OpenAt       int64
+	CloseAt      int64
+	LimitSeconds int64
+	Students     []Student // in the order the teacher chose
+	Queue        []Waiting // who still waits or is choosing, earliest first
+	Tail         int64     // when the last planned period ends
 }
 
 // Student is one of those who choose in this round.
 type Student struct {
-	StudentID string `firestore:"studentId"`
-	No        string `firestore:"no"` // copied from the chart, to show students their own number
-	Code      string `firestore:"code"`
-	Misses    int    `firestore:"misses"`
-	Pick      *Pick  `firestore:"pick"`
+	StudentID string
+	No        string // copied from the chart, to show students their own number
+	Code      string
+	Misses    int
+	Pick      *Pick
 }
 
 // Pick is a confirmed seat. Rows and columns are counted from 1, as people see them.
 type Pick struct {
-	Row int   `firestore:"row" json:"row"`
-	Col int   `firestore:"col" json:"col"`
-	At  int64 `firestore:"at"  json:"at"`
+	Row int   `json:"row"`
+	Col int   `json:"col"`
+	At  int64 `json:"at"`
 }
 
 // Waiting is a place in the queue.
 type Waiting struct {
-	StudentID string `firestore:"studentId"`
-	StartAt   int64  `firestore:"startAt"`
+	StudentID string
+	StartAt   int64
 }
 
 // New plans one period per student, back to back from the opening time.
