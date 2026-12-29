@@ -3,6 +3,7 @@
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "formatter": { "enabled": false },
   "assist": { "enabled": false },
+  "plugins": ["./biome-file-paths.grit"],
   "linter": {
     "rules": {
       "preset": "recommended",

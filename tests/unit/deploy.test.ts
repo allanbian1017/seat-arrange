@@ -8,8 +8,9 @@ import { once } from 'node:events';
 import { chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const script = new URL('../../deploy/release.sh', import.meta.url).pathname;
+const script = fileURLToPath(new URL('../../deploy/release.sh', import.meta.url));
 
 /** Writes made-up programs once for all tests, because macOS checks every new program for a while. $HERE is the folder of the test. */
 function programs(texts: Record<string, string>) {
@@ -60,6 +61,16 @@ test('a new version runs, and the last three are kept', (t) => {
   }
   assert.equal(m.up(), '20270104-d');
   assert.deepEqual(m.list(), ['20270104-d  (running)', '20270103-c', '20270102-b']);
+});
+
+test('a version from a computer whose clock is behind changes nothing', (t) => { // it would be the first to be removed, while it runs
+  const m = machine(t);
+  for (const v of ['20270102-a', '20270103-b', '20270104-c']) { m.install(v); m.online(v); }
+  const { status, stderr } = m.install('20270101-d');
+  assert.equal(status, 1);
+  assert.match(stderr, /not newer than 20270104-c[\s\S]*clock/);
+  assert.equal(m.up(), '20270104-c');
+  assert.deepEqual(m.list(), ['20270104-c  (running)', '20270103-b', '20270102-a']);
 });
 
 test('after going back, the next version follows the one that ran, not the ones left behind', (t) => {

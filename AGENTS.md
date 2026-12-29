@@ -18,7 +18,7 @@ Do your best to turn every comment on a pull request into a deterministic check,
 - Fix what the comment is about, everywhere it occurs. Then add the check in the same pull request.
 - Use the first of these that can find the mistake:
   1. A setting of a linter we already have: `server/.golangci.yml`, `biome.json`, or the compiler options in `tsconfig.json`.
-  2. A rule of our own: for the server in `server/conventions/rules.go`, with samples of the mistake and of the right way in `rules_test.go`.
+  2. A rule of our own: for the server in `server/conventions/rules.go`, with samples of the mistake and of the right way in `rules_test.go`. For TypeScript, a `biome-….grit` file named in `plugins` of `biome.json`, such as `biome-file-paths.grit`.
   3. A test, for what the program does and not how it is written.
 - Show that the check fails on the code that got the comment, and passes once it is fixed. Its message says what to write instead.
 - If no program can decide it, such as whether a name is clear, do not force a rule. Say so in the reply to the comment, and write the convention down here or in `docs/`.

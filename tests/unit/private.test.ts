@@ -6,8 +6,9 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const git = (...args: string[]) => spawnSync('git', args, { cwd: new URL('../../', import.meta.url).pathname, encoding: 'utf8', maxBuffer: 1e8 }).stdout;
+const git = (...args: string[]) => spawnSync('git', args, { cwd: fileURLToPath(new URL('../../', import.meta.url)), encoding: 'utf8', maxBuffer: 1e8 }).stdout;
 
 test('private files are ignored', () => {
   const files = [
@@ -23,18 +24,29 @@ test('no private file is in Git', () => {
   assert.equal(git('ls-files', '--cached', '--ignored', '--exclude-standard'), '');
 });
 
-test('no key or token is in any file in Git', () => {
-  const secrets = [
-    '-----BEGIN [A-Z ]*PRIVATE KEY-----',
-    'GOCSPX-[A-Za-z0-9_-]{20}', // Google client secret
-    'ya29\\.[A-Za-z0-9_-]{20}', // Google access token
-    'AIza[A-Za-z0-9_-]{35}', // Google API key
-    '"private_key_id"', // Google service account
-    'eyJhIjoi[A-Za-z0-9+/=]{40}', // Cloudflare tunnel token
-    'cf(ut|at|k)_[A-Za-z0-9]{30}', // Cloudflare API token
-    'gh[pousr]_[A-Za-z0-9]{30}', // GitHub token
-    '[0-9]{8,}-[a-z0-9]{32}\\.apps\\.googleusercontent\\.com', // a real client ID: not secret, but it belongs in deploy/settings
+const secrets = [
+  '-----BEGIN [A-Z ]*PRIVATE KEY-----',
+  'GOCSPX-[A-Za-z0-9_-]{20}', // Google client secret
+  'ya29\\.[A-Za-z0-9_-]{20}', // Google access token
+  'AIza[A-Za-z0-9_-]{35}', // Google API key
+  '"private_key_id"', // Google service account
+  'eyJhIjoi[A-Za-z0-9+/=]{40}', // Cloudflare tunnel token
+  'cf(ut|at|oat|k)_[A-Za-z0-9]{30}', // Cloudflare: API tokens, Wrangler's sign-in and the global key
+  'gh[pousr]_[A-Za-z0-9]{30}', // GitHub token
+  '[0-9]{8,}-[a-z0-9]{32}\\.apps\\.googleusercontent\\.com', // a real client ID: not secret, but it belongs in deploy/settings
+];
+
+test('every kind of key and token is known', () => {
+  const x = 'x1'.repeat(20);
+  // https://developers.cloudflare.com/fundamentals/api/get-started/token-formats/ lists the ones that begin with cf
+  const made = [
+    '-----BEGIN PRIVATE KEY-----', '-----BEGIN RSA PRIVATE KEY-----', `GOCSPX-${x}`, `ya29.${x}`, `AIza${x}`, '"private_key_id"', `eyJhIjoi${x}`,
+    `cfut_${x}`, `cfat_${x}`, `cfoat_${x}`, `cfk_${x}`, `ghp_${x}`, `gho_${x}`, `123456789-${x.slice(0, 32)}.apps.googleusercontent.com`,
   ];
+  assert.deepEqual(made.filter((secret) => !new RegExp(secrets.join('|')).test(secret)), []);
+});
+
+test('no key or token is in any file in Git', () => {
   const found = git('grep', '--cached', '-lE', '-e', secrets.join('|'), '--', ':!tests/unit/private.test.ts', ':!package-lock.json');
   assert.equal(found, '', 'these files seem to hold a key or token');
 });
@@ -47,7 +59,7 @@ test('a commit that only touches documents is checked too', (t) => {
     writeFileSync(join(dir, 'git'), '#!/bin/sh\necho docs/google-cloud.md\n');
     writeFileSync(join(dir, 'node'), `#!/bin/sh\necho "$*"\nexit ${found ? 1 : 0}\n`);
     for (const name of ['git', 'node']) chmodSync(join(dir, name), 0o755);
-    const hook = new URL('../../.husky/pre-commit', import.meta.url).pathname;
+    const hook = fileURLToPath(new URL('../../.husky/pre-commit', import.meta.url));
     return spawnSync('sh', ['-e', hook], { encoding: 'utf8', env: { ...process.env, PATH: `${dir}:/usr/bin:/bin` } });
   };
   assert.equal(commit(false).status, 0);

@@ -19,7 +19,7 @@ You need: a Google account with a payment card, your domain on Cloudflare, and t
 ### 2. Google sign-in
 1. In the console, open **Google Auth Platform** and fill in the app's name and your email address. Choose **External** as the audience.
 2. Add no scopes. The site asks only for the email address.
-3. Under **Audience**, press **Publish app**. While it is in testing, only people you list there can sign in.
+3. Under **Audience**, press **Publish app**, so that Google no longer counts the site as a test.
 4. Under **Clients**, create a client of the type **Web application**:
    - Authorized JavaScript origin: `https://seat.example.com`, the address of the website
    - Authorized redirect URIs: leave this empty
@@ -44,6 +44,7 @@ Your domain has to be **Active** in the Cloudflare dashboard. A domain bought fr
 2. Decide on `DOMAIN_SETTINGS` in the next step. **Rocket Loader, Always Online and Bot Fight Mode** can break the page or stop students with a puzzle. **Always Use HTTPS** should be on, or the site does not work for someone who types its address without `https`. All four count for a whole domain at once.
    - `yes` sets all four for the whole domain. Choose this if the domain has no other site, or none that needs them otherwise.
    - `no` leaves them alone, and the token does not need the last two permissions. Take care of the four yourself, for both addresses.
+   - If you change from `yes` to `no` later, run `setup.sh` once with a token that still has all permissions. Terraform reads the settings one last time and leaves them as they are.
 3. If you ever made a cache rule that says "cache everything", exclude both addresses from it.
 
 `setup.sh` makes the tunnel and the server's address. `npm run deploy` makes the website's address. Cloudflare provides the `https` certificates by itself. If the server's address already exists on your domain, `setup.sh` stops and does not change it; for the website's, `npm run deploy` asks first, so run it in a terminal. It never touches other addresses, and it cannot delete or move the domain.
@@ -62,7 +63,7 @@ npm run deploy
 
 Everything it makes is described in [main.tf](../deploy/terraform/main.tf). Terraform notes what it made in `deploy/terraform/terraform.tfstate`, a file that Git ignores. It holds no keys or tokens, but it does describe your project, so do not share it. **Keep it**, and run `setup.sh` from the same folder each time. Without the file, Terraform stops with "already exists" errors; see below.
 
-`npm run deploy` first installs the server on the machine and checks that it answers. Then it gives the website to Cloudflare. If you have more than one Cloudflare account, say which one with `export CLOUDFLARE_ACCOUNT_ID=…`; the number is in the dashboard's address.
+`npm run deploy` first installs the server on the machine and checks that it answers. Then it gives the website to Cloudflare. The website is called `seats-website` there. If your account already has a Worker with that name, it would be replaced without a question, so first change `name` in `deploy/wrangler.jsonc`. If you have more than one Cloudflare account, say which one with `export CLOUDFLARE_ACCOUNT_ID=…`; the number is in the dashboard's address.
 
 ### 5. First visit
 Open the website's address and sign in with the admin's Google account. At `/admin`, add the teachers' email addresses.

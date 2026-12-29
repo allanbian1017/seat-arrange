@@ -1,5 +1,6 @@
 // The website on Cloudflare: only the files in dist/. deploy.sh adds the address and the version.
 {
+  // Wrangler replaces a Worker that has this name already, without asking
   "name": "seats-website",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "../dist" },

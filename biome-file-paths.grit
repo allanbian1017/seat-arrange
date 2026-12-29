@@ -1,0 +1,6 @@
+// A path with a space or a Chinese character comes out of a URL encoded, as "School%20Files", and is then not found.
+language js
+
+`new URL($path, import.meta.url).pathname` as $found where {
+  register_diagnostic(span = $found, message = "This path is encoded, so it breaks in a folder whose name has a space. Use fileURLToPath(new URL(…)) from node:url.", severity = "error")
+}
