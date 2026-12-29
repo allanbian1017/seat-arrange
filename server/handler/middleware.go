@@ -49,3 +49,18 @@ func (h *Handler) adminOnly(c *gin.Context) {
 func caller(c *gin.Context) domain.Caller {
 	return domain.Caller{Email: c.GetString(emailKey)}
 }
+
+const visitorKey = "visitor" // where the name waits for the handler, during one request
+
+// visitor gives every browser a random name, to slow down guessing. It is never a network address,
+// because a school often shares one.
+func (h *Handler) visitor(c *gin.Context) {
+	cookie, err := c.Request.Cookie(h.secureName(visitorCookie))
+	if err == nil && domain.ValidID(cookie.Value) {
+		c.Set(visitorKey, cookie.Value)
+		return
+	}
+	id := domain.NewID()
+	c.Set(visitorKey, id)
+	h.setCookie(c, visitorCookie, id, 0)
+}

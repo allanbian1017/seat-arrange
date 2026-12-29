@@ -1,0 +1,170 @@
+// Package turns decides whose period it is in a round of student turns. It knows no clock and no
+// database: every function is told what time it is. See
+// docs/adr/0006-turns-worked-out-from-the-clock.md.
+package turns
+
+import "slices"
+
+// How long each student's period may be, in seconds.
+const (
+	MinLimit = 60
+	MaxLimit = 7 * 24 * 60 * 60
+)
+
+// A student who misses this many periods can no longer choose.
+const chances = 2
+
+// Round is one round of student turns. Times are UNIX timestamps in seconds. A period includes its
+// first second and not its last, so the next one can start right there.
+type Round struct {
+	Status       Status
+	EndReason    EndReason
+	OpenAt       int64
+	CloseAt      int64
+	LimitSeconds int64
+	Students     []Student // in the order the teacher chose
+	Queue        []Waiting // who still waits or is choosing, earliest first
+	Tail         int64     // when the last planned period ends
+}
+
+// Student is one of those who choose in this round.
+type Student struct {
+	StudentID string
+	No        string // copied from the chart, to show students their own number
+	Code      string
+	Misses    int
+	Pick      *Pick
+}
+
+// Pick is a confirmed seat. Rows and columns are counted from 1, as people see them.
+type Pick struct {
+	Row int   `json:"row"`
+	Col int   `json:"col"`
+	At  int64 `json:"at"`
+}
+
+// Waiting is a place in the queue.
+type Waiting struct {
+	StudentID string
+	StartAt   int64
+}
+
+// New plans one period per student, back to back from the opening time.
+func New(students []Student, openAt, closeAt, limit int64) Round {
+	r := Round{
+		Status: Running, OpenAt: openAt, CloseAt: closeAt, LimitSeconds: limit,
+		Students: students, Tail: openAt,
+	}
+	for _, s := range students {
+		r.append(s.StudentID)
+	}
+	return r
+}
+
+func (r *Round) append(id string) {
+	r.Queue = append(r.Queue, Waiting{id, r.Tail})
+	r.Tail += r.LimitSeconds
+}
+
+func (r *Round) IsRunning() bool { return r.Status == Running }
+
+// Find returns the student with this id, or nil.
+func (r *Round) Find(id string) *Student {
+	for i := range r.Students {
+		if r.Students[i].StudentID == id {
+			return &r.Students[i]
+		}
+	}
+	return nil
+}
+
+// Settle works out everything that has happened up to now. Doing it again, or in several steps,
+// gives the same result.
+func (r *Round) Settle(now int64) {
+	if !r.IsRunning() {
+		return
+	}
+	until := min(now, r.CloseAt)
+	for len(r.Queue) > 0 && r.Queue[0].StartAt+r.LimitSeconds <= until {
+		s := r.Find(r.Queue[0].StudentID)
+		r.Queue = slices.Delete(slices.Clone(r.Queue), 0, 1)
+		if s.Misses++; s.Misses < chances {
+			r.append(s.StudentID)
+		}
+	}
+	if len(r.Queue) == 0 {
+		r.End(Finished)
+	} else if now >= r.CloseAt {
+		r.End(Closed)
+	}
+}
+
+// End stops the round. Confirmed seats stay.
+func (r *Round) End(reason EndReason) {
+	if r.IsRunning() {
+		r.Status, r.EndReason, r.Queue = Ended, reason, []Waiting{}
+	}
+}
+
+// moveBack makes sure nobody's period starts before this moment. If the first one has to move,
+// everyone moves by the same amount, and an interrupted student starts again with a full period.
+func (r *Round) moveBack(to int64) {
+	if len(r.Queue) == 0 || r.Queue[0].StartAt >= to {
+		return
+	}
+	by := to - r.Queue[0].StartAt
+	r.Queue = slices.Clone(r.Queue)
+	for i := range r.Queue {
+		r.Queue[i].StartAt += by
+	}
+	r.Tail += by
+}
+
+// Choosing returns the id of the student whose period it is, or "". The round must be settled.
+func (r *Round) Choosing(now int64) string {
+	if r.IsRunning() && len(r.Queue) > 0 && r.Queue[0].StartAt <= now && now < r.CloseAt {
+		return r.Queue[0].StudentID
+	}
+	return ""
+}
+
+// Period returns the next or current period of a student who still waits.
+func (r *Round) Period(id string) (startAt, endAt int64, ok bool) {
+	for _, w := range r.Queue {
+		if w.StudentID == id {
+			return w.StartAt, w.StartAt + r.LimitSeconds, true
+		}
+	}
+	return 0, 0, false
+}
+
+// Confirm records the seat of the student whose period it is. The round must be settled.
+func (r *Round) Confirm(id string, row, col int, now int64) {
+	r.Find(id).Pick = &Pick{row, col, now}
+	r.Queue = slices.DeleteFunc(
+		slices.Clone(r.Queue),
+		func(w Waiting) bool { return w.StudentID == id },
+	)
+	if len(r.Queue) == 0 {
+		r.End(Finished)
+	}
+}
+
+// Cancel takes back a pick that someone else made with a student's code. The real student gets a
+// new code and chooses now; everyone else moves back as far as needed. The round must be running
+// and settled.
+func (r *Round) Cancel(id, newCode string, now int64) {
+	s := r.Find(id)
+	s.Pick, s.Code = nil, newCode
+	r.moveBack(now + r.LimitSeconds)
+	r.Queue = slices.Insert(slices.Clone(r.Queue), 0, Waiting{id, now})
+}
+
+// NeedsUntil is the closing time that leaves every waiting student all the chances they have left.
+func (r *Round) NeedsUntil() int64 {
+	until := r.Tail
+	for _, w := range r.Queue {
+		until += int64(chances-1-r.Find(w.StudentID).Misses) * r.LimitSeconds
+	}
+	return until
+}

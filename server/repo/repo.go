@@ -27,6 +27,7 @@ type Repo interface {
 // Reader answers domain.ErrNotFound for a document that does not exist.
 type Reader interface {
 	Chart(id string) (*domain.Chart, error)
+	Round(link string) (*domain.Round, error)
 	Teacher(email string) (*domain.Teacher, error)
 }
 
@@ -35,6 +36,10 @@ type Reader interface {
 type Tx interface {
 	Reader
 
+	RunningRoundsOf(owner string) ([]domain.Round, error)
+
 	SaveChart(chart *domain.Chart) error
+	CreateRound(round *domain.Round) error
+	SaveRound(round *domain.Round) error
 	SaveTeacher(teacher *domain.Teacher) error
 }

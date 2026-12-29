@@ -13,7 +13,8 @@ func TestClockOnlyMovesForward(t *testing.T) {
 	t.Parallel()
 	var clock usecase.TestClock
 	assert.WithinDuration(t, time.Now(), clock.Now(), time.Minute)
-	clock.Skip(domain.Day)
-	clock.Skip(-domain.Day)
-	assert.WithinDuration(t, time.Now().Add(24*time.Hour), clock.Now(), time.Minute)
+	tomorrow := time.Now().Add(24 * time.Hour)
+	assert.InDelta(t, tomorrow.Unix(), clock.Skip(domain.Day), 60)
+	assert.InDelta(t, tomorrow.Unix(), clock.Skip(-domain.Day), 60)
+	assert.WithinDuration(t, tomorrow, clock.Now(), time.Minute)
 }

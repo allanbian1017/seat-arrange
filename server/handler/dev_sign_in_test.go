@@ -17,7 +17,7 @@ func TestDevSignInAndClock(t *testing.T) {
 	s := newSite(t)
 	clock := mocks.NewMockTestClock(t)
 	s.settings.Test = clock
-	clock.EXPECT().Skip(int64(60)).Return(now + 60)
+	clock.EXPECT().Skip(int64(60)).Return(now + 60).Once()
 	s.access.EXPECT().SignIn(mock.Anything, lin).Return("token", nil).Once()
 	s.access.EXPECT().SignIn(mock.Anything, lin).Return("", domain.ErrNotAllowed).Once()
 

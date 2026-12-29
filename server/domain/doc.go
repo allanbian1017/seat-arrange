@@ -5,7 +5,7 @@
 // Package usecase implements the interfaces, and package handler calls them. This package knows no
 // web, no database and no clock, and imports no other layer.
 //
-// Charts and teachers are also the documents in Firestore, which enforces none of this. See
-// docs/student-seat-choice-plan.md, "Database schema". Every time is a UNIX timestamp in whole
+// Charts, rounds and teachers are also the documents in Firestore, which enforces none of this.
+// See docs/student-seat-choice-plan.md, "Database schema". Every time is a UNIX timestamp in whole
 // seconds. A nil pointer is stored as null.
 package domain

@@ -5,6 +5,7 @@ import (
 
 	"cloud.google.com/go/firestore"
 	"seats/domain"
+	"seats/domain/turns"
 )
 
 // transaction is one Firestore transaction, while it runs.
@@ -22,10 +23,24 @@ func (r *Firestore) Transaction(ctx context.Context, change func(Tx) error) erro
 	})
 }
 
+func (t transaction) RunningRoundsOf(owner string) ([]domain.Round, error) {
+	running := t.db.Collection("rounds").
+		Where("owner", "==", owner).Where("status", "==", turns.Running.String())
+	return all(t.tx.Documents(running), roundFrom)
+}
+
 func (t transaction) SaveChart(chart *domain.Chart) error {
-	return t.tx.Set(t.chart(chart.ID), chart)
+	return t.tx.Set(t.chart(chart.ID), newChartModel(chart))
+}
+
+func (t transaction) CreateRound(round *domain.Round) error {
+	return t.tx.Create(t.round(round.Link), newRoundModel(round))
+}
+
+func (t transaction) SaveRound(round *domain.Round) error {
+	return t.tx.Set(t.round(round.Link), newRoundModel(round))
 }
 
 func (t transaction) SaveTeacher(teacher *domain.Teacher) error {
-	return t.tx.Set(t.teacher(teacher.Email), teacher)
+	return t.tx.Set(t.teacher(teacher.Email), newTeacherModel(teacher))
 }

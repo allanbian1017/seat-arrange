@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"slices"
 	"unicode/utf8"
 )
 
@@ -16,37 +17,37 @@ const (
 type Student struct {
 	// ID is ours. The page makes it up, nobody sees it, and it never changes. Seats and locks name
 	// a student by it.
-	ID string `firestore:"id" json:"id"`
+	ID string `json:"id"`
 	// No is the school's student number, as the teacher typed it. It may be empty, change
 	// later, or be the same for two students.
-	No   string `firestore:"no"   json:"no"`
-	Name string `firestore:"name" json:"name"`
+	No   string `json:"no"`
+	Name string `json:"name"`
 }
 
 // Content is the part of a chart that a teacher edits and saves.
 type Content struct {
-	Title      string    `firestore:"title"      json:"title"`
-	Cols       int       `firestore:"cols"       json:"cols"`
-	Rows       int       `firestore:"rows"       json:"rows"`
-	FrontAtTop bool      `firestore:"frontAtTop" json:"frontAtTop"`
-	Students   []Student `firestore:"students"   json:"students"`
+	Title      string    `json:"title"`
+	Cols       int       `json:"cols"`
+	Rows       int       `json:"rows"`
+	FrontAtTop bool      `json:"frontAtTop"`
+	Students   []Student `json:"students"`
 	// Student ids, row by row from the front of the room. nil is an empty seat.
-	Seats []*string `firestore:"seats" json:"seats"`
+	Seats []*string `json:"seats"`
 	// Students who were seated before turns started or chose their own seat. Each one has a seat.
-	Locked []string `firestore:"locked" json:"locked"`
+	Locked []string `json:"locked"`
 }
 
 // Chart is one class in its room, with everything the server adds to it.
 type Chart struct {
 	Content
 
-	ID        string  `firestore:"-"` // the document name
-	Owner     string  `firestore:"owner"`
-	AllLocked bool    `firestore:"allLocked"`
-	Revision  int64   `firestore:"revision"`
-	RoundID   *string `firestore:"roundId"` // the latest round of student turns
-	UpdatedAt int64   `firestore:"updatedAt"`
-	DeletedAt *int64  `firestore:"deletedAt"` // nil, or when the teacher deleted it
+	ID        string // also in the address of the chart
+	Owner     string
+	AllLocked bool
+	Revision  int64
+	RoundID   *string // the latest round of student turns
+	UpdatedAt int64
+	DeletedAt *int64 // nil, or when the teacher deleted it
 }
 
 // SavedChart is a whole chart sent by a page, with the revision it was made from.
@@ -56,8 +57,15 @@ type SavedChart struct {
 	Revision int64 `json:"revision"`
 }
 
-// ChartState is a chart as it is stored now.
-type ChartState struct{ Chart *Chart }
+// ChartState is a chart with its latest round.
+type ChartState struct {
+	Chart *Chart
+	Round *Round // settled up to Now; nil if there never was one
+	Now   int64
+}
+
+// Running reports whether student turns are going on.
+func (s *ChartState) Running() bool { return s.Round != nil && s.Round.IsRunning() }
 
 // ChartUsecase is what teachers do with their charts. For someone else's chart, every function
 // answers ErrNotFound.
@@ -72,7 +80,8 @@ type ChartUsecase interface {
 
 	// Save refuses a chart made from an older revision than the stored one.
 	Save(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error)
-	// Lock saves the chart, and then keeps its seating as it is until Unlock.
+	// Lock saves the chart, and then keeps its seating as it is until Unlock. If turns are
+	// running, it ends them instead of saving.
 	Lock(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error)
 	Unlock(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error)
 }
@@ -160,6 +169,16 @@ func (c *Content) Normalize() {
 	if c.Locked == nil {
 		c.Locked = []string{}
 	}
+}
+
+// Unseat frees a student's seat, and with it the lock.
+func (c *Content) Unseat(id string) {
+	for i, other := range c.Seats {
+		if other != nil && *other == id {
+			c.Seats[i] = nil
+		}
+	}
+	c.Locked = slices.DeleteFunc(c.Locked, func(other string) bool { return other == id })
 }
 
 func value(p *string) string {

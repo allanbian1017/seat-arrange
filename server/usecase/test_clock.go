@@ -8,13 +8,10 @@ import (
 )
 
 // TestClock lets tests move the server's time forward instead of waiting. See DEV_SIGN_IN in
-// settings.go.
+// settings.go. The zero value shows the real time until it is moved.
 type TestClock struct{ ahead atomic.Int64 }
 
 var _ domain.TestClock = (*TestClock)(nil)
-
-// NewTestClock returns a clock that shows the real time until it is moved.
-func NewTestClock() *TestClock { return &TestClock{} }
 
 func (c *TestClock) Now() time.Time { return time.Now().Add(time.Duration(c.ahead.Load())) }
 

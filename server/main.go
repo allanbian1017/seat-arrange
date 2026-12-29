@@ -1,6 +1,6 @@
-// The server for the seating chart site. It signs teachers in and keeps their charts in Firestore.
-// The website is only files, and is served elsewhere. The server's settings come from the
-// environment; see docs/google-cloud.md.
+// The server for the seating chart site. It signs teachers in, keeps their charts in Firestore and
+// runs student turns. The website is only files, and is served elsewhere. The server's settings
+// come from the environment; see docs/google-cloud.md.
 package main
 
 //go:generate go run github.com/vektra/mockery/v3@v3.9.2
@@ -34,12 +34,15 @@ func newSite(set *settings, db *firestore.Client, google service.GoogleService) 
 	now := set.now
 	var test domain.TestClock
 	if set.dev {
-		clock := usecase.NewTestClock()
+		clock := &usecase.TestClock{}
 		now, test = clock.Now, clock
 	}
+	access := usecase.NewAccess(store, google, set.admin, set.key, now)
 	return handler.New(handler.UseCases{
-		Access: usecase.NewAccess(store, google, set.admin, set.key, now),
-		Charts: usecase.NewCharts(store, now),
+		Access:       access,
+		Charts:       usecase.NewCharts(store, now),
+		Rounds:       usecase.NewRounds(store, access, now),
+		StudentTurns: usecase.NewStudentTurns(store, now),
 	}, handler.Settings{
 		ClientID:  set.clientID,
 		WebOrigin: set.webOrigin,

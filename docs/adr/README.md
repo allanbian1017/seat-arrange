@@ -6,10 +6,10 @@ Why the site is built the way it is. Each record covers one decision, the choice
 |---|---|---|---|
 | [0001](0001-go-server-and-react-website.md) | Go server and React website | Accepted; `net/http` part superseded by 0020 | 2026-12-24 |
 | [0002](0002-firestore-with-whole-documents.md) | Firestore, with whole charts and rounds as documents | Accepted | 2026-12-24 |
-| [0003](0003-one-free-tier-machine.md) | One free-tier machine in Oregon | Accepted | 2026-12-24 |
+| [0003](0003-one-free-tier-machine.md) | One free-tier machine in Oregon | Accepted; new period after a stop superseded by 0033 | 2026-12-24 |
 | [0004](0004-cloudflare-tunnel.md) | Own domain through a Cloudflare Tunnel | Accepted; one address for everything superseded by 0025 | 2026-12-24 |
 | [0005](0005-google-email-and-jwt.md) | Google email address and JWT for teachers | Accepted; 30-day wait superseded by 0030 | 2026-12-24 |
-| [0006](0006-turns-worked-out-from-the-clock.md) | Turns worked out from a stored queue and the clock | Accepted | 2026-12-24 |
+| [0006](0006-turns-worked-out-from-the-clock.md) | Turns worked out from a stored queue and the clock | Accepted; check once a minute, and moving after a stop, superseded by 0033 | 2026-12-24 |
 | [0007](0007-long-student-codes.md) | Full `shortuuid` student codes | Accepted; erasing codes superseded by 0030 | 2026-12-24 |
 | [0008](0008-unix-timestamps.md) | Times as UNIX timestamps | Accepted; hourly clean-up superseded by 0030 | 2026-12-24 |
 | [0009](0009-unit-test-coverage-in-ci.md) | Unit test coverage in CI | Superseded by 0010 | 2026-12-24 |
@@ -23,10 +23,13 @@ Why the site is built the way it is. Each record covers one decision, the choice
 | [0024](0024-one-file-for-each-topic.md) | One file for each topic, and each interface next to what it is about | Accepted | 2026-12-24 |
 | [0025](0025-website-and-api-apart.md) | The website and the API each have an address of their own | Accepted | 2026-12-24 |
 | [0027](0027-names-for-requests-answers-and-constructors.md) | Names for requests, answers and constructors in the server | Accepted | 2026-12-24 |
-| [0028](0028-use-cases-have-a-clock.md) | Use cases ask a clock of their own, and take no time as input | Accepted | 2026-12-28 |
+| [0028](0028-use-cases-have-a-clock.md) | Use cases ask a clock of their own, and take no time as input | Accepted; the point about `Uptime` superseded by 0033 | 2026-12-28 |
 | [0029](0029-test-sign-in-in-a-build-of-its-own.md) | The sign-in for tests is only in a build of its own | Accepted | 2026-12-28 |
 | [0030](0030-deleting-only-marks-a-record.md) | Deleting only marks a record as deleted | Accepted | 2026-12-28 |
 | [0031](0031-makefile-for-the-server.md) | The server's commands are in a Makefile, not in npm | Accepted | 2026-12-28 |
+| [0032](0032-enums-stored-as-words.md) | A fixed set of values is an enum in Go, and a word everywhere else | Accepted | 2026-12-29 |
+| [0033](0033-no-new-period-after-a-server-stop.md) | No new period after a server stop | Accepted | 2026-12-29 |
+| [0034](0034-stored-models-in-repo.md) | What is stored has models of its own, in `repo` | Accepted | 2026-12-29 |
 
 **Decided by** in each record says who made the choice: the user in chat, the plan where Spec v8 leaves the choice to it (its `[Delegated]` line), or Claude for choices made while building.
 

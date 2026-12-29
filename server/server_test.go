@@ -35,9 +35,11 @@ const (
 
 // world is a server on an empty database of its own, with a clock the test moves by hand.
 type world struct {
-	handler http.Handler
-	t       *testing.T
-	seconds atomic.Int64
+	handler  http.Handler
+	db       *firestore.Client
+	settings *settings
+	t        *testing.T
+	seconds  atomic.Int64
 }
 
 // google accepts "google:" and an address in place of a real token.
@@ -57,17 +59,23 @@ func newWorld(t *testing.T) *world {
 	db, err := firestore.NewClient(t.Context(), "test-"+strings.ToLower(domain.NewID()))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, db.Close()) })
-	s := &world{t: t}
+	s := &world{t: t, db: db}
 	s.seconds.Store(start)
-	s.handler = newSite(&settings{
+	s.settings = &settings{
 		admin: admin, key: []byte(strings.Repeat("k", 32)), clientID: "client",
 		webOrigin: website,
 		now:       func() time.Time { return time.Unix(s.seconds.Load(), 0) },
-	}, db, google{})
+	}
+	s.restart()
 	return s
 }
 
-func (s *world) later(by int64) { s.seconds.Add(by) }
+// at sets the clock to so many seconds after start.
+func (s *world) at(seconds int64) { s.seconds.Store(start + seconds) }
+func (s *world) later(by int64)   { s.seconds.Add(by) }
+
+// restart replaces the server with a new one that remembers nothing. The database stays.
+func (s *world) restart() { s.handler = newSite(s.settings, s.db, google{}) }
 
 // browser keeps cookies, as a real one does.
 type browser struct {
