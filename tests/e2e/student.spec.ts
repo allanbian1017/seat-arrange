@@ -4,7 +4,14 @@ import { devices, type Page } from '@playwright/test';
 import type { ChartAnswer } from '../../src/api.ts';
 import { languages } from '../../src/i18n.ts';
 import { periodText } from '../../src/time.ts';
-import { api, comeBack, confirmSeat, enterCode, expect, fromServer, listOf, openChart, pasteList, room, type Site, startTurns, test } from '../site.ts';
+import { api, comeBack, confirmSeat, enterCode, expect, fromServer, listOf, openChart, pasteList, room, type Site, startTurns, test, type Turns } from '../site.ts';
+
+/** The teacher does something to the running turns, with the newest chart on screen. */
+async function change(site: Site, { cookie, path }: Pick<Turns, 'cookie' | 'path'>, what: string, body: object = {}) {
+  const { chart } = await (await fetch(api + path, { headers: { cookie } })).json() as ChartAnswer;
+  const answer = await site.post(`${path}/turns/${what}`, { revision: chart.revision, ...body }, cookie);
+  return (answer.body as unknown as ChartAnswer).round!;
+}
 
 const state = (page: Page, name: string) => expect(page.locator('main')).toHaveAttribute('data-state', name);
 
@@ -33,7 +40,7 @@ test('a cancelled code stops working on an open page', async ({ page, teacher, s
   await confirmSeat(site, round!, code, 3, 3);
   await enterCode(page, round!.link, code);
   await state(page, 'seated');
-  await site.post(`${path}/turns/cancel`, { link: round!.link, studentId, code }, cookie);
+  await change(site, { cookie, path }, 'cancel', { studentId });
   await comeBack(page);
   await state(page, 'code');
   await expect(page.locator('#trouble')).toContainText('這個代碼已失效');
@@ -91,7 +98,7 @@ test('a page left open says when choosing is closed', async ({ page, teacher, si
   const { round, cookie, path } = await startTurns(site, teacher);
   await enterCode(page, round!.link, round!.students[0]!.code);
   await state(page, 'choosing');
-  await site.post(`${path}/turns/end`, { link: round!.link }, cookie);
+  await change(site, { cookie, path }, 'end');
   await comeBack(page);
   await state(page, 'ended');
   await site.later(round!.closeAt - round!.openAt + 1);
@@ -104,7 +111,7 @@ test('a page of a student who missed every chance says when choosing is closed',
   await page.clock.install();
   const { round, cookie, path } = await startTurns(site, teacher, ['s1']);
   const closeAt = round!.closeAt + 600;
-  await site.post(`${path}/turns/closing`, { link: round!.link, closeAt }, cookie);
+  await change(site, { cookie, path }, 'closing', { closeAt });
   const now = await site.later(round!.closeAt - round!.openAt + 1);
   await enterCode(page, round!.link, round!.students[0]!.code);
   await state(page, 'out');
@@ -205,8 +212,7 @@ test('a moved period is read out, also when it no longer starts before choosing 
   for (const minutes of [5, 19, 9]) {
     await confirmSeat(site, round!, stolen, 3, 3);
     await site.later(minutes * 60);
-    const { body } = await site.post(`${path}/turns/cancel`, { link: round!.link, studentId, code: stolen }, cookie);
-    const [first, second] = (body as unknown as ChartAnswer).round!.students;
+    const [first, second] = (await change(site, { cookie, path }, 'cancel', { studentId })).students;
     stolen = first!.code;
     await comeBack(page);
     moved.push(periodText(languages['zh-Hant'], second!.startAt!, Math.min(second!.endAt!, round!.closeAt)));
@@ -220,7 +226,7 @@ test('a moved period is read out, also when it no longer starts before choosing 
   await page.locator('#enter').click();
   await state(page, 'choosing');
   const before = await news.textContent();
-  await site.post(`${path}/turns/closing`, { link: round!.link, closeAt: round!.closeAt + 60 }, cookie);
+  await change(site, { cookie, path }, 'closing', { closeAt: round!.closeAt + 60 });
   await comeBack(page);
   await expect(news).not.toHaveText(before!);
   await expect(news).toContainText(await page.locator('#period').textContent() ?? '');
