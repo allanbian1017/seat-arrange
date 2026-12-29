@@ -100,6 +100,18 @@ test('a page left open says when choosing is closed', async ({ page, teacher, si
   await expect(page.locator('h1')).toHaveText('選座位'); // no longer the student's number
 });
 
+test('a page of a student who missed every chance says when choosing is closed', async ({ page, teacher, site }) => { // R35
+  await page.clock.install();
+  const { round, cookie, path } = await startTurns(site, teacher, ['s1']);
+  const closeAt = round!.closeAt + 600;
+  await site.post(`${path}/turns/closing`, { link: round!.link, closeAt }, cookie);
+  const now = await site.later(round!.closeAt - round!.openAt + 1);
+  await enterCode(page, round!.link, round!.students[0]!.code);
+  await state(page, 'out');
+  await wait(page, site, closeAt - now + 1);
+  await state(page, 'closed');
+});
+
 /** Holds back the next answer of this kind, which the server has given already. Returns how to let it through. */
 async function holdAnswer(page: Page, to: 'status' | 'confirm') {
   let letGo = () => {};
