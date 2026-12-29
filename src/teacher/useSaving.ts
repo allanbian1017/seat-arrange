@@ -1,6 +1,6 @@
 /* Keeps the chart on this page and the one on the server together. Nothing is saved until the teacher says so,
  * and a copy that is not the newest can never replace it. */
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ask as request, type ChartAnswer, codeOf, contentOf, Refused } from '../api.ts';
 import { usePolling } from '../poll.ts';
 import type { Chart } from './useChart.ts';
@@ -14,6 +14,8 @@ export function useSaving(chart: Chart, paused: boolean) {
   const sending = useRef(false);
   const asking = useRef(false);
   const sent = useRef(0); // goes up with every change that is sent
+  const waits = useRef(paused); // for an answer that comes after the window was opened
+  useLayoutEffect(() => { waits.current = paused; });
   const path = `/charts/${chart.saved.id}`;
 
   /** Sends something about this chart. Returns the refusal, if it is one the caller has to explain. */
@@ -52,7 +54,7 @@ export function useSaving(chart: Chart, paused: boolean) {
     const before = sent.current;
     try {
       const answer = await request<ChartAnswer>('GET', path);
-      if (before !== sent.current) return;
+      if (before !== sent.current || waits.current) return;
       setTrouble(null);
       chart.news(answer);
     } catch (err) {

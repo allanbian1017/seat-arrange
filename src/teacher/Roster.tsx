@@ -7,6 +7,8 @@ import type { Chart } from './useChart.ts';
 
 interface Props {
   chart: Chart;
+  /** The answer to something sent may still change what can be done, so no window about the list opens until then. */
+  busy: boolean;
   /** Students chosen for student turns, in order. */
   order: readonly string[];
   onEdit: () => void;
@@ -14,9 +16,10 @@ interface Props {
   onDelete: () => void;
 }
 
-export function Roster({ chart, order, onEdit, onAdd, onDelete }: Props) {
+export function Roster({ chart, busy, order, onEdit, onAdd, onDelete }: Props) {
   const { T, t } = useWords();
   const { plan, picked } = chart;
+  const closed = chart.frozen || busy;
   const seatOf = new Map<string, number>();
   plan.seats.forEach((id, i) => { if (id) seatOf.set(id, i); });
   const sorted = plan.students.slice().sort(Core.byNumber);
@@ -62,9 +65,9 @@ export function Roster({ chart, order, onEdit, onAdd, onDelete }: Props) {
     <aside className="roster" id="roster" aria-label={T.classList}>
       <div className="roster-head">
         <h2 {...t('classList')} />
-        <button type="button" id="edit-list" disabled={chart.frozen} onClick={onEdit} {...t('editList')} />
-        <button type="button" id="add-student" disabled={chart.frozen} onClick={onAdd} {...t('addStudent')} />
-        <button type="button" id="delete-students" disabled={chart.frozen || !plan.students.length} onClick={onDelete} {...t('deleteStudents')} />
+        <button type="button" id="edit-list" disabled={closed} onClick={onEdit} {...t('editList')} />
+        <button type="button" id="add-student" disabled={closed} onClick={onAdd} {...t('addStudent')} />
+        <button type="button" id="delete-students" disabled={closed || !plan.students.length} onClick={onDelete} {...t('deleteStudents')} />
       </div>
       <div id="lists">
         {plan.students.length ? (
@@ -75,7 +78,7 @@ export function Roster({ chart, order, onEdit, onAdd, onDelete }: Props) {
         ) : (
           <div className="empty">
             <p>{T.emptyList}</p>
-            <button type="button" className="primary" disabled={chart.frozen} onClick={onEdit}>{T.importList}</button>
+            <button type="button" className="primary" disabled={closed} onClick={onEdit}>{T.importList}</button>
             <button type="button" disabled={chart.frozen} onClick={() => chart.adopt(T.sample.map((name, i) => ({ no: `A${1001 + i}`, name })))}>{T.trySample}</button>
           </div>
         )}

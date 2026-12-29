@@ -106,7 +106,7 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
 
       <div className="field"><label htmlFor="closing" data-t="laterClosing">{T.laterClosing}</label>
         <span className="pair">
-          <input id="closing" type="datetime-local" min={toBox(round.closeAt)} value={closing} onChange={(e) => setClosing(e.target.value)} />
+          <input id="closing" type="datetime-local" min={toBox(round.closeAt)} disabled={blocked} value={closing} onChange={(e) => setClosing(e.target.value)} />
           <button
             type="button" id="set-closing" disabled={blocked || later === null || later <= round.closeAt}
             onClick={setClosingTime} {...t('setClosing')}

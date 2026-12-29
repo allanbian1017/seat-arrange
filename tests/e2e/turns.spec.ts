@@ -272,7 +272,7 @@ async function refusedAsOld(page: Page) {
   await comeBack(page); // the page asks for news, but takes nothing over by itself
   await page.waitForResponse(/\/charts\/[^/]+$/);
   await expect(page.locator('#banner')).toBeVisible();
-  for (const button of ['turns-end', 'lock-all']) await expect(page.locator(`#${button}`), button).toBeDisabled();
+  for (const control of ['turns-end', 'lock-all', 'closing']) await expect(page.locator(`#${control}`), control).toBeDisabled();
   await page.locator('#show-newest').click();
   await expect(page.locator('#banner')).toHaveCount(0);
 }
@@ -369,6 +369,53 @@ test('an old question about the class list changes no newer chart', async ({ pag
   await page.waitForTimeout(300); // nothing may happen
   await expect(page.locator('#title')).toHaveValue('三年二班');
   await expect(page.locator('.seat.taken')).toHaveCount(6);
+});
+
+test('news that was on its way does not replace a class list being edited', async ({ page, teacher }) => { // R26
+  await openSeated(page, teacher, 6);
+  await save(page);
+  const { chart } = await fromServer(page);
+  const content = contentOf(chart);
+  const students = [...content.students, { id: 'added', no: '7', name: 'S7' }];
+  const saved = await page.request.put(`${api}/charts/${chart.id}`, { data: { ...content, students, revision: chart.revision } });
+  expect(saved.ok()).toBe(true);
+  let letGo = () => {};
+  const held = new Promise<void>((done) => { letGo = done; });
+  const path = /\/charts\/[^/]+$/;
+  const asked = page.waitForRequest(path);
+  await page.route(path, async (route) => { await held; await route.continue(); }, { times: 1 });
+  await comeBack(page);
+  await asked;
+  await page.locator('#edit-list').click();
+  const late = page.waitForResponse(path);
+  letGo();
+  await (await late).finished();
+  await page.waitForTimeout(300); // nothing may happen
+  await page.locator('#list-text').fill(listOf(5));
+  await page.locator('#list-save').click();
+  await page.locator('#save').click();
+  await expect(page.locator('#banner')).toContainText(languages['zh-Hant'].newerCopy);
+  expect((await fromServer(page)).chart.students).toHaveLength(7);
+});
+
+test('no window about the class list opens while something is being saved', async ({ page, teacher }) => {
+  await openSeated(page, teacher, 6);
+  let letGo = () => {};
+  const held = new Promise<void>((done) => { letGo = done; });
+  await page.route(/\/charts\/[^/]+$/, async (route) => { await held; await route.continue(); }, { times: 1 });
+  await page.locator('#save').click();
+  for (const button of ['edit-list', 'add-student', 'delete-students']) await expect(page.locator(`#${button}`), button).toBeDisabled();
+  await page.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['1,S1'], 'class.csv'));
+    document.body.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+  });
+  await page.waitForTimeout(300); // nothing may happen
+  await expect(page.locator('#list-dialog')).toHaveCount(0);
+  letGo();
+  await expect(page.locator('#saving')).toHaveText('已儲存');
+  await page.locator('#edit-list').click();
+  await expect(page.locator('#list-dialog')).toBeVisible();
 });
 
 test('an old question frees no seat while a newer chart waits', async ({ page, teacher }) => { // R33
