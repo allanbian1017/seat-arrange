@@ -19,7 +19,7 @@ The site is written in TypeScript with React and needs Node 24 or later to build
 - `npm run build` checks the types and remakes `dist`. `VITE_API_ORIGIN` says which server the pages use
 - `npm test` runs all the tests
 - `npm run lint` looks for likely mistakes in the code, and `npm run check` checks the types
-- `make -C server lint` does both for the server, and checks its style. The first run builds the linter, which takes about half a minute. `make -C server` lists the other commands of the server, which needs no Node
+- `make -C server lint` does both for the server, and checks its style. The first run builds the linter, which takes up to a minute. `make -C server` lists the other commands of the server, which needs no Node
 
 Edit the files in `src`, never the ones in `dist`, which each build replaces.
 

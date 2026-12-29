@@ -1,4 +1,4 @@
-package main
+package conventions
 
 import (
 	"fmt"
@@ -7,74 +7,15 @@ import (
 	"go/token"
 	"go/types"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/tools/go/packages"
+	"golang.org/x/tools/go/analysis"
 )
 
-// Remarks from reviews that a program can check. Each is a rule in conventions_rules_test.go, and
-// has samples below. See docs/adr/0035-review-remarks-become-checks.md.
-
-// source is one file of the server, and what the compiler knows about it.
-type source struct {
-	layer string // the package without "seats/", such as "domain/turns"
-	name  string // of the file
-	fset  *token.FileSet
-	file  *ast.File
-	pkg   *types.Package
-	info  *types.Info
-}
-
-// broken is a place that breaks a rule.
-type broken struct {
-	at      token.Pos
-	problem string
-}
-
-type rule struct {
-	name string
-	adr  string // the start of the record that explains it
-	find func(s source) []broken
-}
-
-func TestConventions(t *testing.T) {
-	t.Parallel()
-	loaded, err := packages.Load(&packages.Config{
-		Mode: packages.NeedName | packages.NeedImports | packages.NeedDeps |
-			packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo,
-		BuildFlags: []string{"-tags=dev"}, // so that handler/dev_sign_in.go is checked too
-	}, "./...")
-	require.NoError(t, err)
-	here, err := filepath.Abs(".")
-	require.NoError(t, err)
-	files := 0
-	for _, pkg := range loaded {
-		require.Empty(t, pkg.Errors)
-		layer := strings.TrimPrefix(pkg.PkgPath, "seats/")
-		if layer == "mocks" {
-			continue // generated
-		}
-		for _, file := range pkg.Syntax {
-			files++
-			path, err := filepath.Rel(here, pkg.Fset.Position(file.Package).Filename)
-			require.NoError(t, err)
-			s := source{layer, filepath.Base(path), pkg.Fset, file, pkg.Types, pkg.TypesInfo}
-			for _, r := range rules() {
-				for _, b := range r.find(s) {
-					t.Errorf("%s:%d: %s (rule %q, docs/adr/%s)",
-						path, s.fset.Position(b.at).Line, b.problem, r.name, r.adr)
-				}
-			}
-		}
-	}
-	require.Greater(t, files, 20, "the server's files were not found")
-}
-
 // Every rule has to find the mistake it was made for, and leave the right way alone.
-func TestConventionsFindMistakes(t *testing.T) {
+func TestRulesFindMistakes(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		rule string
@@ -82,8 +23,8 @@ func TestConventionsFindMistakes(t *testing.T) {
 		code string
 		want []string // the names each finding has to mention; empty if the code is right
 	}{
-		{"file name", "domain/usecase.go", ``, []string{"usecase.go"}},
-		{"file name", "domain/chart.go", ``, nil},
+		{"filename", "domain/usecase.go", ``, []string{"usecase.go"}},
+		{"filename", "domain/chart.go", ``, nil},
 
 		{"interface", "domain/access.go", `type ChartUsecase interface{}`, []string{"chart.go"}},
 		{"interface", "domain/repo.go", `type Repo interface{}`, []string{"Repo"}},
@@ -109,11 +50,11 @@ func TestConventionsFindMistakes(t *testing.T) {
 		},
 
 		{
-			"time name", "domain/turns/turns.go",
+			"timename", "domain/turns/turns.go",
 			`type Waiting struct { Start int64; Deleted *int64 }`, []string{"Start", "Deleted"},
 		},
 		{
-			"time name", "domain/turns/turns.go",
+			"timename", "domain/turns/turns.go",
 			`type Waiting struct { StartAt, LimitSeconds, Revision int64; Row int }`, nil,
 		},
 
@@ -142,20 +83,20 @@ func TestConventionsFindMistakes(t *testing.T) {
 		},
 
 		{
-			"stored model", "domain/round.go",
+			"storedmodel", "domain/round.go",
 			"type Round struct { Owner string `firestore:\"owner\"` }", []string{"Round"},
 		},
 		{
-			"stored model", "repo/round_model.go",
+			"storedmodel", "repo/round_model.go",
 			"type roundModel struct { Owner string `firestore:\"owner\"` }", nil,
 		},
 
 		{
-			"request and answer", "handler/chart.go",
+			"reqresp", "handler/chart.go",
 			"type chartView struct { ID string `json:\"id\"` }", []string{"chartView"},
 		},
 		{
-			"request and answer", "handler/chart.go", `
+			"reqresp", "handler/chart.go", `
 			type chartResp struct { ID string ` + "`json:\"id\"`" + ` }
 			type settings struct { ID string }`,
 			nil,
@@ -222,10 +163,10 @@ func TestConventionsFindMistakes(t *testing.T) {
 		t.Run(fmt.Sprintf("%s/%s/%d", tt.rule, tt.path, len(tt.want)), func(t *testing.T) {
 			t.Parallel()
 			require.Contains(t, known, tt.rule)
-			found := known[tt.rule].find(sample(t, tt.path, tt.code))
+			found := find(t, known[tt.rule], tt.path, tt.code)
 			require.Len(t, found, len(tt.want))
-			for i, b := range found {
-				assert.Contains(t, b.problem, tt.want[i])
+			for i, problem := range found {
+				assert.Contains(t, problem, tt.want[i])
 			}
 		})
 	}
@@ -234,19 +175,35 @@ func TestConventionsFindMistakes(t *testing.T) {
 	}
 }
 
-// sample is a file that exists only in a test. It imports nothing.
-func sample(t *testing.T, path, code string) source {
+// find runs a rule as golangci-lint does, on a file that exists only here and imports nothing.
+func find(t *testing.T, r rule, path, code string) []string {
 	t.Helper()
 	fset, layer := token.NewFileSet(), filepath.Dir(path)
-	name := filepath.Base(layer)
-	file, err := parser.ParseFile(fset, path, "package "+name+"\n"+code, 0)
+	file, err := parser.ParseFile(fset, path, "package "+filepath.Base(layer)+"\n"+code, 0)
 	require.NoError(t, err)
 	info := &types.Info{
 		Types: map[ast.Expr]types.TypeAndValue{},
 		Defs:  map[*ast.Ident]types.Object{},
 		Uses:  map[*ast.Ident]types.Object{},
 	}
-	pkg, err := (&types.Config{}).Check(layer, fset, []*ast.File{file}, info)
+	pkg, err := (&types.Config{}).Check("seats/"+layer, fset, []*ast.File{file}, info)
 	require.NoError(t, err)
-	return source{layer, filepath.Base(path), fset, file, pkg, info}
+	var found []string
+	_, err = r.analyzer().Run(&analysis.Pass{
+		Fset:      fset,
+		Files:     []*ast.File{file},
+		Pkg:       pkg,
+		TypesInfo: info,
+		Report:    func(d analysis.Diagnostic) { found = append(found, d.Message) },
+	})
+	require.NoError(t, err)
+	return found
+}
+
+func TestGolangciLintCanUseTheRules(t *testing.T) {
+	t.Parallel()
+	all, err := plugin{}.BuildAnalyzers()
+	require.NoError(t, err)
+	require.NoError(t, analysis.Validate(all))
+	assert.Len(t, all, len(rules()))
 }

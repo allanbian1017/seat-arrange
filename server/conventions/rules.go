@@ -1,4 +1,4 @@
-package main
+package conventions
 
 import (
 	"fmt"
@@ -13,16 +13,16 @@ import (
 	"unicode"
 )
 
-// To add a rule: write it here, and give it samples in conventions_test.go.
+// To add a rule: write it here, and give it samples in rules_test.go.
 func rules() []rule {
 	return []rule{
-		{"file name", "0024", vagueFileNames},
+		{"filename", "0024", vagueFileNames},
 		{"interface", "0024", misplacedInterfaces},
 		{"clock", "0028", useCasesToldTheTime},
-		{"time name", "0008", unclearTimes},
+		{"timename", "0008", unclearTimes},
 		{"enum", "0032", textsInsteadOfEnums},
-		{"stored model", "0034", storedOutsideRepo},
-		{"request and answer", "0027", unclearJSON},
+		{"storedmodel", "0034", storedOutsideRepo},
+		{"reqresp", "0027", unclearJSON},
 		{"middleware", "0035", misplacedMiddleware},
 		{"constructor", "0027", missingConstructors},
 		{"pointer", "0035", comparedPointers},
@@ -267,7 +267,7 @@ func misplacedMiddleware(s source) (found []broken) {
 				continue
 			}
 			before, ok := s.info.Uses[name].(*types.Func)
-			if !ok || before.Pkg() != s.pkg {
+			if !ok || before.Pkg() == nil || before.Pkg().Path() != s.pkg.Path() {
 				continue
 			}
 			file := filepath.Base(s.fset.Position(before.Pos()).Filename)

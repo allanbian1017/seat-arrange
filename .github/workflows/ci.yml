@@ -44,16 +44,15 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
+          cache-dependency-path: |
+            server/go.sum
+            server/conventions/go.sum
+            server/.golangci-lint-version
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 25
-      # The same check as make lint, without building the linter first.
-      - uses: golangci/golangci-lint-action@v10.0.0
-        with:
-          version-file: .golangci-lint-version
-          working-directory: server
+      - run: make -C server lint # builds the linter, mostly from the cache
       - run: make -C server coverage
       - uses: actions/upload-artifact@v7
         with:
