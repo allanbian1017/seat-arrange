@@ -32,11 +32,13 @@ func invalid(problem string) error {
 }
 
 // ownChart answers "not found" for someone else's chart too, so nobody learns that it exists.
-func ownChart(from repo.Reader, id, owner string) (*domain.Chart, error) {
+func ownChart(
+	read func(id string) (*domain.Chart, error), id, owner string,
+) (*domain.Chart, error) {
 	if !domain.ValidID(id) {
 		return nil, domain.ErrNotFound
 	}
-	chart, err := from.Chart(id)
+	chart, err := read(id)
 	if err != nil {
 		return nil, err
 	}
@@ -46,14 +48,10 @@ func ownChart(from repo.Reader, id, owner string) (*domain.Chart, error) {
 	return chart, nil
 }
 
-// load reads a chart of this teacher, and its latest round settled up to now.
-func load(
-	from repo.Reader, by domain.Caller, id string, now int64,
+// withRound adds the chart's latest round, settled up to now.
+func withRound(
+	from repo.Reader, chart *domain.Chart, now int64,
 ) (*domain.ChartState, error) {
-	chart, err := ownChart(from, id, by.Email)
-	if err != nil {
-		return nil, err
-	}
 	s := &domain.ChartState{Chart: chart, Now: now}
 	if chart.RoundID == nil {
 		return s, nil
@@ -70,10 +68,27 @@ func load(
 	return s, nil
 }
 
-type changeFunc func(tx repo.Tx, s *domain.ChartState) error
+// openChart is a chart as the teacher's page gets it.
+func openChart(
+	from repo.Reader, by domain.Caller, id string, now int64,
+) (*domain.ChartState, error) {
+	chart, err := ownChart(from.Chart, id, by.Email)
+	if err != nil {
+		return nil, err
+	}
+	if chart.DeletedAt != nil {
+		return nil, domain.ErrNotFound
+	}
+	return withRound(from, chart, now)
+}
 
-// changeChart changes a chart that is open on a page. It replaces only the revision the page
-// shows. The database checks that when it stores the change, whatever it was (ADR 0036).
+type (
+	findFunc   func(tx repo.Tx) (*domain.Chart, error)
+	changeFunc func(tx repo.Tx, s *domain.ChartState) error
+)
+
+// changeChart changes a chart that is open on a page. The database finds it only at the revision
+// the page shows, whatever the change is (ADR 0036).
 func changeChart(
 	ctx context.Context,
 	store repo.Repo,
@@ -82,40 +97,40 @@ func changeChart(
 	shown domain.ChartRef,
 	change changeFunc,
 ) (*domain.ChartState, error) {
-	checked := func(tx repo.Tx, s *domain.ChartState) error {
-		if s.Chart.DeletedAt != nil {
-			return domain.ErrNotFound
+	done, err := storeChange(ctx, store, now, func(tx repo.Tx) (*domain.Chart, error) {
+		chart, err := ownChart(func(id string) (*domain.Chart, error) {
+			return tx.ChartAt(id, shown.Revision)
+		}, shown.ID, by.Email)
+		if err == nil && chart.DeletedAt != nil {
+			return nil, domain.ErrNotFound
 		}
-		if err := change(tx, s); err != nil {
-			return err
-		}
-		s.Chart.Revision = shown.Revision
-		return nil
-	}
-	done, err := storeChange(ctx, store, now, by, shown.ID, checked)
+		return chart, err
+	}, change)
 	if !errors.Is(err, repo.ErrOutdated) {
 		return done, err
 	}
-	newest, err := load(store.Read(ctx), by, shown.ID, now)
+	newest, err := openChart(store.Read(ctx), by, shown.ID, now)
 	if err != nil {
 		return nil, err
 	}
 	return nil, refuse(newest, "stale") // R26
 }
 
-// storeChange stores a chart and its round all or nothing, and returns the result. It replaces the
-// newest revision unless change names another, so use changeChart for a chart that is open.
+// storeChange stores a chart and its round all or nothing, and returns the result.
 func storeChange(
 	ctx context.Context,
 	store repo.Repo,
 	now int64,
-	by domain.Caller,
-	id string,
+	find findFunc,
 	change changeFunc,
 ) (*domain.ChartState, error) {
 	var done *domain.ChartState
 	err := store.Transaction(ctx, func(tx repo.Tx) error {
-		s, err := load(tx, by, id, now)
+		chart, err := find(tx)
+		if err != nil {
+			return err
+		}
+		s, err := withRound(tx, chart, now)
 		if err != nil {
 			return err
 		}
@@ -153,7 +168,9 @@ func (c *Charts) change(
 func (c *Charts) mark(
 	ctx context.Context, by domain.Caller, id string, change changeFunc,
 ) error {
-	_, err := storeChange(ctx, c.repo, c.clock.now(), by, id, change)
+	_, err := storeChange(ctx, c.repo, c.clock.now(), func(tx repo.Tx) (*domain.Chart, error) {
+		return ownChart(tx.Chart, id, by.Email)
+	}, change)
 	return err
 }
 
@@ -205,14 +222,7 @@ func (c *Charts) Create(
 func (c *Charts) Open(
 	ctx context.Context, by domain.Caller, id string,
 ) (*domain.ChartState, error) {
-	s, err := load(c.repo.Read(ctx), by, id, c.clock.now())
-	if err != nil {
-		return nil, err
-	}
-	if s.Chart.DeletedAt != nil {
-		return nil, domain.ErrNotFound
-	}
-	return s, nil
+	return openChart(c.repo.Read(ctx), by, id, c.clock.now())
 }
 
 func (c *Charts) Save(

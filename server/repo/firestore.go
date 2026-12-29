@@ -34,11 +34,7 @@ type snapshot = firestore.DocumentSnapshot
 // The …Model types say how each document looks. The types in domain know nothing about that, so
 // these turn one into the other. See docs/adr/0034-stored-models-in-repo.md.
 
-func chartFrom(doc *snapshot) (domain.Chart, error) {
-	chart, err := from(doc, (*chartModel).chart)
-	chart.Revision = revisionAt(doc.UpdateTime)
-	return chart, err
-}
+func chartFrom(doc *snapshot) (domain.Chart, error) { return from(doc, (*chartModel).chart) }
 
 func roundFrom(doc *snapshot) (domain.Round, error) { return from(doc, (*roundModel).round) }
 
@@ -127,12 +123,9 @@ func (r *Firestore) ChartsOf(ctx context.Context, owner string) ([]domain.Chart,
 }
 
 func (r *Firestore) CreateChart(ctx context.Context, chart *domain.Chart) error {
-	stored, err := r.chart(chart.ID).Create(ctx, newChartModel(chart))
-	if err != nil {
-		return err
-	}
-	chart.Revision = revisionAt(stored.UpdateTime)
-	return nil
+	chart.Revision = 1
+	_, err := r.chart(chart.ID).Create(ctx, newChartModel(chart))
+	return err
 }
 
 func (r *Firestore) Teachers(ctx context.Context) ([]domain.Teacher, error) {

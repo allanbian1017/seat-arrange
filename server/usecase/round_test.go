@@ -62,7 +62,7 @@ func TestStartTurns(t *testing.T) {
 	in := plan()
 	in.Chart.Title = "new" // R32: saved with the start
 	tx := expectTransaction(t, repo)
-	tx.EXPECT().Chart(chart.ID).Return(chart, nil)
+	tx.EXPECT().ChartAt(chart.ID, int64(7)).Return(chart, nil)
 	tx.EXPECT().Teacher(lin).Return(&domain.Teacher{Email: lin}, nil)
 	tx.EXPECT().SaveChart(chart).Return(nil)
 	tx.EXPECT().CreateRound(mock.Anything).Return(nil)
@@ -94,7 +94,7 @@ func TestRemovedTeachersStartNoTurns(t *testing.T) {
 		rounds := newRounds(repo)
 		chart := stored()
 		tx := expectTransaction(t, repo)
-		tx.EXPECT().Chart(chart.ID).Return(chart, nil)
+		tx.EXPECT().ChartAt(chart.ID, int64(7)).Return(chart, nil)
 		if teacher != nil {
 			tx.EXPECT().Teacher(lin).Return(teacher, nil)
 		} else {
@@ -151,7 +151,7 @@ func TestWhatKeepsTurnsFromStarting(t *testing.T) {
 
 			// Starting refuses for the same reasons, and stores nothing.
 			tx := expectTransaction(t, repo)
-			tx.EXPECT().Chart(chart.ID).Return(chart, nil)
+			tx.EXPECT().ChartAt(chart.ID, int64(7)).Return(chart, nil)
 			tx.EXPECT().Teacher(lin).Return(&domain.Teacher{Email: lin}, nil)
 			_, err = rounds.Start(t.Context(), byLin(), chart.ID, in)
 			assert.Equal(t, tt.want, requireRefusal(t, err, domain.Conflict, "cannot_start"))
@@ -226,7 +226,8 @@ func duringTurns(
 	chart := stored()
 	round := roundOf(chart)
 	tx := expectTransaction(t, repo)
-	tx.EXPECT().Chart(chart.ID).Return(chart, nil)
+	tx.EXPECT().ChartAt(chart.ID, int64(7)).Return(chart, nil)
+	tx.EXPECT().Chart(chart.ID).Return(chart, nil).Maybe() // deleting names no revision
 	tx.EXPECT().Round(round.Link).Return(round, nil)
 	if stores {
 		expectBothSaved(tx, chart, round)
@@ -306,74 +307,57 @@ func ref(chart *domain.Chart) domain.ChartRef {
 }
 
 // Something changed since the page got its copy: a seat, the closing time, or the whole round.
-// What the teacher agreed to may no longer be what would happen (ADR 0036). The database refuses
-// it, so each change has to say which revision the page shows.
+// What the teacher agreed to may no longer be what would happen (ADR 0036).
 func TestAnOldPageGetsTheNewestChart(t *testing.T) { // R26
 	t.Parallel()
-	const old = 6
-	in := &domain.SavedChart{Content: moved(), Revision: old}
-	atOnce := plan()
-	atOnce.Chart.Revision = old
+	type changeFunc func(*mocks.MockRepo, domain.ChartRef) (*domain.ChartState, error)
 	tests := []struct {
-		name    string
-		running bool
-		change  func(c *usecase.Charts, r *usecase.Rounds, id string) error
+		name   string
+		change changeFunc
 	}{
-		{"cancel", true, func(_ *usecase.Charts, r *usecase.Rounds, id string) error {
-			shown := domain.ChartRef{ID: id, Revision: old}
-			_, err := r.CancelPick(t.Context(), byLin(), shown, "s2")
-			return err
+		{"cancel", func(r *mocks.MockRepo, shown domain.ChartRef) (*domain.ChartState, error) {
+			return newRounds(r).CancelPick(t.Context(), byLin(), shown, "s2")
 		}},
-		{"closing", true, func(_ *usecase.Charts, r *usecase.Rounds, id string) error {
-			shown := domain.ChartRef{ID: id, Revision: old}
-			_, err := r.SetClosing(t.Context(), byLin(), shown, now+2*domain.Hour)
-			return err
+		{"closing", func(r *mocks.MockRepo, shown domain.ChartRef) (*domain.ChartState, error) {
+			later := now + 2*domain.Hour
+			return newRounds(r).SetClosing(t.Context(), byLin(), shown, later)
 		}},
-		{"end", true, func(_ *usecase.Charts, r *usecase.Rounds, id string) error {
-			_, err := r.End(t.Context(), byLin(), domain.ChartRef{ID: id, Revision: old})
-			return err
+		{"end", func(r *mocks.MockRepo, shown domain.ChartRef) (*domain.ChartState, error) {
+			return newRounds(r).End(t.Context(), byLin(), shown)
 		}},
-		{"start", false, func(_ *usecase.Charts, r *usecase.Rounds, id string) error {
-			_, err := r.Start(t.Context(), byLin(), id, atOnce)
-			return err
+		{"start", func(r *mocks.MockRepo, shown domain.ChartRef) (*domain.ChartState, error) {
+			in := plan()
+			in.Chart.Revision = shown.Revision
+			return newRounds(r).Start(t.Context(), byLin(), shown.ID, in)
 		}},
-		{"save", false, func(c *usecase.Charts, _ *usecase.Rounds, id string) error {
-			_, err := c.Save(t.Context(), byLin(), id, in)
-			return err
+		{"save", func(r *mocks.MockRepo, shown domain.ChartRef) (*domain.ChartState, error) {
+			in := &domain.SavedChart{Content: moved(), Revision: shown.Revision}
+			return usecase.NewCharts(r, newWall().now).Save(t.Context(), byLin(), shown.ID, in)
 		}},
-		{"lock", true, func(c *usecase.Charts, _ *usecase.Rounds, id string) error {
-			_, err := c.Lock(t.Context(), byLin(), id, in)
-			return err
+		{"lock", func(r *mocks.MockRepo, shown domain.ChartRef) (*domain.ChartState, error) {
+			in := &domain.SavedChart{Content: moved(), Revision: shown.Revision}
+			return usecase.NewCharts(r, newWall().now).Lock(t.Context(), byLin(), shown.ID, in)
 		}},
-		{"unlock", false, func(c *usecase.Charts, _ *usecase.Rounds, id string) error {
-			_, err := c.Unlock(t.Context(), byLin(), id, in)
-			return err
+		{"unlock", func(r *mocks.MockRepo, shown domain.ChartRef) (*domain.ChartState, error) {
+			in := &domain.SavedChart{Content: moved(), Revision: shown.Revision}
+			charts := usecase.NewCharts(r, newWall().now)
+			return charts.Unlock(t.Context(), byLin(), shown.ID, in)
 		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			store := mocks.NewMockRepo(t)
-			tx, reader := expectOutdated(t, store, old), expectRead(t, store)
-			chart, newest := stored(), stored()
-			newest.ID, newest.Title = chart.ID, "newest"
-			want := &domain.ChartState{Chart: newest, Now: now}
-			tx.EXPECT().Chart(chart.ID).Return(chart, nil)
-			reader.EXPECT().Chart(chart.ID).Return(newest, nil)
-			if tt.running {
-				round := roundOf(chart)
-				round.Confirm("s2", 1, 2, now)
-				tx.EXPECT().Round(round.Link).Return(round, nil)
-				tx.EXPECT().SaveRound(round).Return(nil)
-				want.Round = roundOf(newest)
-				reader.EXPECT().Round(want.Round.Link).Return(want.Round, nil)
-			}
-			if tt.name == "start" {
-				tx.EXPECT().Teacher(lin).Return(&domain.Teacher{Email: lin}, nil)
-				tx.EXPECT().CreateRound(mock.Anything).Return(nil)
-			}
-			err := tt.change(usecase.NewCharts(store, newWall().now), newRounds(store), chart.ID)
-			assert.Equal(t, want, requireRefusal(t, err, domain.Conflict, "stale"))
+			store, chart := mocks.NewMockRepo(t), stored()
+			expectOutdated(t, store, chart)
+			_, err := tt.change(store, domain.ChartRef{ID: chart.ID, Revision: 6})
+			newest := &domain.ChartState{Chart: chart, Now: now}
+			assert.Equal(t, newest, requireRefusal(t, err, domain.Conflict, "stale"))
 		})
 	}
+
+	store, deleted := mocks.NewMockRepo(t), stored()
+	deleted.DeletedAt = new(now)
+	expectOutdated(t, store, deleted)
+	_, err := newRounds(store).End(t.Context(), byLin(), ref(deleted))
+	require.ErrorIs(t, err, domain.ErrNotFound)
 }

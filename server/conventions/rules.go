@@ -340,7 +340,7 @@ func comparedPointers(s source) (found []broken) {
 	return found
 }
 
-// The database compares the revision when it stores a chart, and gives it the next one.
+// The database compares revisions, and repo gives a chart the next one.
 func revisionsUsedInCode(s source) (found []broken) {
 	if s.layer == "repo" {
 		return nil
@@ -354,12 +354,12 @@ func revisionsUsedInCode(s source) (found []broken) {
 		case *ast.BinaryExpr:
 			if isRevision(n.X) || isRevision(n.Y) {
 				found = append(found, broken{n.OpPos, "Revision is used with " + n.Op.String() +
-					" here; save with the one the page shows, and the database compares it"})
+					" here; let the database find the chart at this revision, with ChartAt"})
 			}
 		case *ast.IncDecStmt:
 			if isRevision(n.X) {
 				found = append(found, broken{n.TokPos,
-					"Revision is counted here; the database gives a new one when it saves"})
+					"Revision is counted here; SaveChart does that"})
 			}
 		}
 		return true

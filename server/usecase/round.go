@@ -103,7 +103,7 @@ func (r *Rounds) Check(
 	id string,
 	in *domain.Plan,
 ) (*domain.PlanCheck, error) {
-	chart, err := ownChart(r.repo.Read(ctx), id, by.Email)
+	chart, err := ownChart(r.repo.Read(ctx).Chart, id, by.Email)
 	if err != nil {
 		return nil, err
 	}
@@ -137,13 +137,10 @@ func (r *Rounds) Start(
 				return domain.ErrSignedOut
 			}
 		}
-		if s.Chart.AllLocked { // R11; the page does not show that yet, or it could not have asked
-			return refuse(s, "all_locked")
-		}
 		if err := adopt(s, &in.Chart); err != nil {
 			return err
 		}
-		plan, obstacles := roundOf(in, false, s.Now)
+		plan, obstacles := roundOf(in, s.Chart.AllLocked, s.Now)
 		if len(obstacles) > 0 {
 			return &domain.Error{Kind: domain.Conflict, Code: "cannot_start", Detail: obstacles}
 		}

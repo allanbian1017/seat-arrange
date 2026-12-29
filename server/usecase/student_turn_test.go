@@ -109,7 +109,6 @@ func TestConfirm(t *testing.T) {
 	assert.Equal(t, domain.TurnSeated, turn.State)
 	assert.Equal(t, new("s2"), chart.Seats[3])
 	assert.Equal(t, []string{"s1", "s2"}, chart.Locked)
-	assert.Equal(t, int64(7), chart.Revision, "the database gives it a new one")
 	assert.Equal(t, now+60, chart.UpdatedAt)
 
 	// R7, R46: the same seat again, whatever is asked.

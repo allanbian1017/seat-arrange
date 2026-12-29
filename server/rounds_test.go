@@ -247,6 +247,9 @@ func TestAnOldPageChangesNothing(t *testing.T) { // R26
 	refused("POST", "/lock", outdated)
 	refused("POST", "/unlock", outdated)
 	refused("POST", "/turns", turnsFor(outdated, 0, 60*minutes, "s2"))
+	for _, never := range []int64{-1, 0, 1 << 60} {
+		refused("PUT", "", edit(g.chart, object{"revision": never}))
+	}
 }
 
 func TestLockingAndStartingAgain(t *testing.T) {
@@ -254,7 +257,7 @@ func TestLockingAndStartingAgain(t *testing.T) {
 	g := play(t, 1, 60*minutes, "s1", "s2")
 	old, link := edit(g.chart, nil), g.link
 	g.confirm("s1", 1, 1)
-	// s1 has chosen since
+	g.teacher.refused("PUT", g.path, old, http.StatusConflict, "stale") // s1 has chosen since
 	g.teacher.refused("POST", g.path+"/lock", old, http.StatusConflict, "stale")
 	g.refresh()
 	newest := edit(g.chart, nil)
@@ -265,9 +268,7 @@ func TestLockingAndStartingAgain(t *testing.T) {
 	g.expect("s2", "ended")
 
 	in := turnsFor(g.chart, 0, 60*minutes, "s2")
-	a := g.teacher.refused("POST", g.path+"/turns", in, http.StatusConflict, "all_locked") // R11
-	assert.Equal(t, true, part[object](t, a.body, "chart")["allLocked"],
-		"a page that does not know yet has to show it")
+	g.teacher.refused("POST", g.path+"/turns", in, http.StatusConflict, "cannot_start") // R11
 	g.chart = part[object](t, g.teacher.ok("POST", g.path+"/unlock", edit(g.chart, nil)), "chart")
 	in = turnsFor(g.chart, 0, 60*minutes, "s2")
 	g.take(g.teacher.ok("POST", g.path+"/turns", in))

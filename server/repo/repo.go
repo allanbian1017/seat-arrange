@@ -10,9 +10,8 @@ import (
 	"seats/domain"
 )
 
-// ErrOutdated means that nothing was stored, because a chart has changed since the revision that
-// was to be replaced.
-var ErrOutdated = errors.New("the chart has changed since")
+// ErrOutdated means that the chart does not have this revision any more.
+var ErrOutdated = errors.New("the chart has another revision")
 
 // Repo is where everything is stored. Firestore implements it.
 type Repo interface {
@@ -42,11 +41,12 @@ type Reader interface {
 type Tx interface {
 	Reader
 
+	// ChartAt finds a chart only if it still has this revision, and otherwise answers ErrOutdated.
+	// The database compares them. Until the transaction ends, nobody else can change the chart.
+	ChartAt(id string, revision int64) (*domain.Chart, error)
 	RunningRoundsOf(owner string) ([]domain.Round, error)
 
-	// SaveChart replaces the revision named in chart, and no other: the database compares them,
-	// and Transaction then answers ErrOutdated. For a number that never was a revision it may be
-	// another error. Once everything is stored, chart has its new revision.
+	// SaveChart gives the chart its next revision.
 	SaveChart(chart *domain.Chart) error
 	CreateRound(round *domain.Round) error
 	SaveRound(round *domain.Round) error

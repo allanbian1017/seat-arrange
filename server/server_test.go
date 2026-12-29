@@ -236,7 +236,7 @@ func TestATeacherFromStartToEnd(t *testing.T) {
 	school := home.copy()
 	path, chart := home.create(class(3, 2, 5, 1))
 	saved := part[object](t, home.ok("PUT", path, edit(chart, object{"title": "home"})), "chart")
-	assert.Greater(t, saved["revision"], chart["revision"])
+	assert.InEpsilon(t, 2, saved["revision"], 0)
 
 	// R26: the old copy does not get in, and its page gets the newest chart.
 	a := school.refused(

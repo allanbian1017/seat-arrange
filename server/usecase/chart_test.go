@@ -123,7 +123,7 @@ func TestSave(t *testing.T) {
 				tt.stored(chart)
 			}
 			tx := expectTransaction(t, repo)
-			tx.EXPECT().Chart(chart.ID).Return(chart, nil)
+			tx.EXPECT().ChartAt(chart.ID, int64(7)).Return(chart, nil)
 			if tt.code == "" {
 				tx.EXPECT().SaveChart(chart).Return(nil)
 			}
@@ -148,7 +148,7 @@ func TestLockAndUnlock(t *testing.T) {
 	charts, repo, _ := newCharts(t)
 	chart := stored()
 	tx := expectTransaction(t, repo)
-	tx.EXPECT().Chart(chart.ID).Return(chart, nil)
+	tx.EXPECT().ChartAt(chart.ID, int64(7)).Return(chart, nil)
 	tx.EXPECT().SaveChart(chart).Return(nil)
 
 	in := &domain.SavedChart{Content: moved(), Revision: 7}
@@ -195,7 +195,9 @@ func TestSomeoneElsesChartIsNotFound(t *testing.T) { // R49
 	t.Parallel()
 	charts, repo, _ := newCharts(t)
 	chart := stored()
-	expectTransaction(t, repo).EXPECT().Chart(chart.ID).Return(chart, nil)
+	tx := expectTransaction(t, repo)
+	tx.EXPECT().Chart(chart.ID).Return(chart, nil)
+	tx.EXPECT().ChartAt(chart.ID, int64(7)).Return(chart, nil)
 	expectRead(t, repo).EXPECT().Chart(chart.ID).Return(chart, nil)
 	in := &domain.SavedChart{Content: content(), Revision: 7}
 	by := domain.Caller{Email: chen}
@@ -271,7 +273,7 @@ func TestNothingIsReportedAsStoredWhenItWasNot(t *testing.T) {
 	charts, repo, _ := newCharts(t)
 	chart := stored()
 	tx := expectTransaction(t, repo)
-	tx.EXPECT().Chart(chart.ID).Return(chart, nil)
+	tx.EXPECT().ChartAt(chart.ID, int64(7)).Return(chart, nil)
 	tx.EXPECT().SaveChart(chart).Return(errBroken)
 	repo.EXPECT().CreateChart(mock.Anything, mock.Anything).Return(errBroken)
 

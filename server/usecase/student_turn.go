@@ -122,7 +122,7 @@ func (s *StudentTurns) Status(ctx context.Context, v domain.Visit) (*domain.Turn
 		}
 		var room *domain.Chart
 		if student != nil && round.Choosing(now) == student.StudentID {
-			if room, err = ownChart(from, round.ChartID, round.Owner); err != nil {
+			if room, err = ownChart(from.Chart, round.ChartID, round.Owner); err != nil {
 				return nil, err
 			}
 		}
@@ -150,7 +150,7 @@ func (s *StudentTurns) Confirm(
 				turn = turnOf(round, student, nil, now)
 				return nil
 			}
-			chart, err := ownChart(tx, round.ChartID, round.Owner)
+			chart, err := ownChart(tx.Chart, round.ChartID, round.Owner)
 			if err != nil {
 				return err
 			}

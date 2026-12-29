@@ -1,15 +1,8 @@
 package repo
 
-import (
-	"reflect"
-	"time"
+import "seats/domain"
 
-	"cloud.google.com/go/firestore"
-	"seats/domain"
-)
-
-// chartModel is a chart as the database holds it. Its id is the document name. Its revision is the
-// time of the last change, which Firestore keeps for every document by itself.
+// chartModel is a chart as the database holds it. Its id is the document name.
 type chartModel struct {
 	Owner      string         `firestore:"owner"`
 	Title      string         `firestore:"title"`
@@ -20,6 +13,7 @@ type chartModel struct {
 	Seats      []*string      `firestore:"seats"`
 	Locked     []string       `firestore:"locked"`
 	AllLocked  bool           `firestore:"allLocked"`
+	Revision   int64          `firestore:"revision"`
 	RoundID    *string        `firestore:"roundId"`
 	UpdatedAt  int64          `firestore:"updatedAt"`
 	DeletedAt  *int64         `firestore:"deletedAt"`
@@ -48,29 +42,12 @@ func newChartModel(c *domain.Chart) *chartModel {
 		Seats:      c.Seats,
 		Locked:     c.Locked,
 		AllLocked:  c.AllLocked,
+		Revision:   c.Revision,
 		RoundID:    c.RoundID,
 		UpdatedAt:  c.UpdatedAt,
 		DeletedAt:  c.DeletedAt,
 	}
 }
-
-// updates are all fields, for an update that names the revision it replaces. The counter makes
-// sure that every save changes the document. Otherwise Firestore would keep the time of the last
-// change, also if the round has changed.
-func (m *chartModel) updates() []firestore.Update {
-	updates := []firestore.Update{{Path: "saves", Value: firestore.Increment(1)}}
-	for field, value := range reflect.ValueOf(*m).Fields() {
-		name := field.Tag.Get("firestore")
-		updates = append(updates, firestore.Update{Path: name, Value: value.Interface()})
-	}
-	return updates
-}
-
-// A revision is a time in microseconds, as exact as Firestore keeps it.
-
-func revisionAt(t time.Time) int64 { return t.UnixMicro() }
-
-func timeOf(revision int64) time.Time { return time.UnixMicro(revision) }
 
 func (m *chartModel) chart(id string) (domain.Chart, error) {
 	return domain.Chart{
@@ -86,6 +63,7 @@ func (m *chartModel) chart(id string) (domain.Chart, error) {
 		ID:        id,
 		Owner:     m.Owner,
 		AllLocked: m.AllLocked,
+		Revision:  m.Revision,
 		RoundID:   m.RoundID,
 		UpdatedAt: m.UpdatedAt,
 		DeletedAt: m.DeletedAt,

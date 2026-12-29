@@ -275,7 +275,6 @@ func TestChartsOf(t *testing.T) {
 	assert.Equal(t, []domain.Chart{{
 		Content:   domain.Content{Title: deleted.Title}, // no students
 		ID:        deleted.ID,
-		Revision:  deleted.Revision,
 		UpdatedAt: now,
 		DeletedAt: deleted.DeletedAt,
 	}}, list)
@@ -318,7 +317,6 @@ func TestTransactionsAtTheSameMomentDoNotMix(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				found.Cols++
 				return tx.SaveChart(found)
 			}))
 		})
@@ -326,51 +324,70 @@ func TestTransactionsAtTheSameMomentDoNotMix(t *testing.T) {
 	wait.Wait()
 	got, err := r.Read(t.Context()).Chart(chart.ID)
 	require.NoError(t, err)
-	assert.Equal(t, chart.Cols+times, got.Cols)
+	assert.Equal(t, int64(1+times), got.Revision)
 }
 
 // The database compares the revisions, so nothing in our own code can forget it (ADR 0036).
-func TestOnlyTheNewestRevisionIsReplaced(t *testing.T) {
+func TestOnlyTheNewestRevisionIsFound(t *testing.T) {
+	t.Parallel()
+	r := newRepo(t)
+	chart := chartOf(lin)
+	create(t, r, chart, chartOf(lin))
+	assert.Equal(t, int64(1), chart.Revision)
+	saveChart(t, r, chart)
+	assert.Equal(t, int64(2), chart.Revision)
+
+	require.NoError(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
+		got, err := tx.ChartAt(chart.ID, 2)
+		assert.Equal(t, chart, got)
+		return err
+	}))
+	for _, other := range []int64{math.MinInt64, -1, 0, 1, 3, math.MaxInt64} {
+		require.ErrorIs(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
+			_, err := tx.ChartAt(chart.ID, other)
+			return err
+		}), repo.ErrOutdated, other)
+	}
+	require.ErrorIs(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
+		_, err := tx.ChartAt(domain.NewID(), 2)
+		return err
+	}), repo.ErrOutdated)
+}
+
+// Of several changes made from the same revision, at the same moment, only one is stored.
+func TestARevisionIsReplacedOnlyOnce(t *testing.T) {
 	t.Parallel()
 	r := newRepo(t)
 	chart := chartOf(lin)
 	create(t, r, chart)
-	old := chart.Revision
-	saveChart(t, r, chart) // changes nothing in it, but maybe in its round
-	newest := chart.Revision
-	require.Greater(t, newest, old)
-
-	replace := func(revision int64) error {
-		outdated, round := chartOf(lin), roundOf(chart)
-		outdated.ID, outdated.Title, outdated.Revision = chart.ID, "old", revision
-		err := r.Transaction(t.Context(), func(tx repo.Tx) error {
-			if err := tx.CreateRound(round); err != nil {
-				return err
-			}
-			return tx.SaveChart(outdated)
+	const times = 5
+	refused := make(chan error, times)
+	var wait sync.WaitGroup
+	for range times {
+		wait.Go(func() {
+			refused <- r.Transaction(t.Context(), func(tx repo.Tx) error {
+				found, err := tx.ChartAt(chart.ID, chart.Revision)
+				if err != nil {
+					return err
+				}
+				found.Cols++
+				return tx.SaveChart(found)
+			})
 		})
-		_, missing := r.Read(t.Context()).Round(round.Link)
-		require.ErrorIs(t, missing, domain.ErrNotFound, "stored without its chart")
-		return err
 	}
-	for _, revision := range []int64{old, newest - 1} {
-		require.ErrorIs(t, replace(revision), repo.ErrOutdated, revision)
+	wait.Wait()
+	close(refused)
+	stored := 0
+	for err := range refused {
+		if err == nil {
+			stored++
+		} else {
+			require.ErrorIs(t, err, repo.ErrOutdated)
+		}
 	}
-	for _, never := range []int64{math.MinInt64, -1, 0, newest + 1, math.MaxInt64} {
-		require.Error(t, replace(never), never)
-	}
+	assert.Equal(t, 1, stored)
 	got, err := r.Read(t.Context()).Chart(chart.ID)
 	require.NoError(t, err)
-	assert.Equal(t, chart, got)
-
-	round := roundOf(chart)
-	require.NoError(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
-		if err := tx.CreateRound(round); err != nil {
-			return err
-		}
-		return tx.SaveChart(chart)
-	}))
-	got, err = r.Read(t.Context()).Chart(chart.ID)
-	require.NoError(t, err)
-	assert.Equal(t, got.Revision, chart.Revision, "whatever else was stored with it")
+	assert.Equal(t, chart.Cols+1, got.Cols)
+	assert.Equal(t, chart.Revision+1, got.Revision)
 }

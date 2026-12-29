@@ -44,7 +44,7 @@ type Chart struct {
 	ID        string // also in the address of the chart
 	Owner     string
 	AllLocked bool
-	Revision  int64   // another number after every change, and always a higher one
+	Revision  int64   // goes up by one with every change of the chart or its round
 	RoundID   *string // the latest round of student turns
 	UpdatedAt int64
 	DeletedAt *int64 // nil, or when the teacher deleted it
@@ -84,7 +84,7 @@ type ChartUsecase interface {
 	Delete(ctx context.Context, by Caller, id string) error
 	Restore(ctx context.Context, by Caller, id string) error
 
-	// These three refuse a chart that was not made from the stored revision.
+	// These three refuse a chart made from an older revision than the stored one.
 
 	Save(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error)
 	// Lock saves the chart, and then keeps its seating as it is until Unlock. If turns are

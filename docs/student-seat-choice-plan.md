@@ -174,7 +174,7 @@ A tiny room of 3 columns × 2 rows, on 11 January 2027 at 10:05. Lin's five stud
             null, "s2", null],
   "locked": ["s5", "s2"],
   "allLocked": false,
-  "saves": 8,
+  "revision": 8,
   "roundId": "k7m2q9x4w8np",
   "updatedAt": 1799632920,
   "deletedAt": null
@@ -211,7 +211,7 @@ At 10:12, s4 confirms row 1, column 3. The server reads both documents, checks t
 |---|---|---|---|
 | chart | `seats` | `[s5, –, –, –, s2, –]` | `[s5, –, s4, –, s2, –]` |
 | chart | `locked` | `[s5, s2]` | `[s5, s2, s4]` |
-| chart | `saves` | 8 | 9. Firestore also notes when the chart was changed, so a page still showing the one before cannot save over it |
+| chart | `revision` | 8 | 9, so a page still showing 8 cannot save over it |
 | round | s4's `pick` | empty | row 1, column 3, 10:12 |
 | round | `queue` | `[s4]` | `[]` |
 | round | `status` | `running` | `ended`, because nobody is left to choose |
@@ -259,7 +259,7 @@ teachers ──< charts ──< rounds          one teacher has many charts;
 | `seats` | list of student `id` or empty, length `cols × rows` | Row by row from the front, as in `core.ts` today |
 | `locked` | list of student `id` | Arranged before turns, or chosen by the student. Each one must have a seat |
 | `allLocked` | yes/no | "Lock all seats" |
-| `saves` | number | Goes up by 1 on every save, so that Firestore always notices a change |
+| `revision` | number | Goes up by 1 on every change. A change by the teacher must name the current one (R26) |
 | `roundId` | text? | → `rounds`, the latest round |
 | `updatedAt` | time | |
 | `deletedAt` | time? | When the teacher deleted it. It can be restored at any time (R50) |
@@ -318,9 +318,9 @@ All at `https://api-seat.…`. Only the website above may use them from a browse
 
 - Student addresses ignore teacher sessions, and teacher addresses ignore codes (R27).
 - Teacher addresses check on every request that the JWT is valid, the email address is still allowed, and the chart is theirs. Someone else's chart answers "not found".
-- Every change to an open chart names the `revision` the page shows, which is the time Firestore last changed the chart. If the chart has moved on, Firestore refuses the change, and the server answers 409 with the newest chart and changes nothing. The page says so, and asks the teacher to load the newest one (R26, [0036](adr/0036-one-revision-for-every-change.md)).
+- Every change to an open chart names the `revision` the page shows. If the chart has moved on, the server answers 409 with the newest chart and changes nothing. The page says so, and asks the teacher to load the newest one (R26, [0036](adr/0036-one-revision-for-every-change.md)).
 - Student answers never contain a name. The only student number in them is the student's own. Seats are sent only during the student's period, as "taken" or "empty" (R13, C6).
-- All times in requests and answers are UNIX timestamps in seconds. A page only sends the `revision` back, and needs not know that it is a time.
+- All times in requests and answers are UNIX timestamps in seconds.
 
 ## Monthly cost
 
