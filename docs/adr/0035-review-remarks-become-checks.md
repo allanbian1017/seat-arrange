@@ -44,6 +44,6 @@ Some remarks stay with the reviewer: whether a name is clear, whether something 
 
 - A mistake of these kinds is found in seconds, and the message says what to do and which record explains it.
 - The rules know the code only by its names and types. A text in a map, or a time in a local variable, still gets through.
-- The ready-made golangci-lint does not know our rules. It has to be built from its source, which takes about 20 seconds, up to a minute the first time, and again after each change of a rule. It also needs the internet. After that, checking takes about a second.
+- The ready-made golangci-lint does not know our rules. It has to be built from its source, which takes a minute or two the first time, and about 20 seconds after each change of a rule. It also needs the internet. After that, checking takes about a second.
 - The version of golangci-lint is in two files, `.golangci-lint-version` and `.custom-gcl.yml`. `make lint` stops if they differ when it builds.
 - `conventions/` is a Go module of its own, so the server's `go.mod` does not list what only the linter needs.
