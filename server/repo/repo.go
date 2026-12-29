@@ -22,11 +22,6 @@ type Repo interface {
 	ChartsOf(ctx context.Context, owner string) ([]domain.Chart, error)
 	CreateChart(ctx context.Context, chart *domain.Chart) error
 	Teachers(ctx context.Context) ([]domain.Teacher, error)
-	RunningRounds(ctx context.Context) ([]domain.Round, error)
-
-	// Heartbeat is the last moment that SaveHeartbeat stored.
-	Heartbeat(ctx context.Context) (at int64, err error)
-	SaveHeartbeat(ctx context.Context, at int64) error
 }
 
 // Reader answers domain.ErrNotFound for a document that does not exist.

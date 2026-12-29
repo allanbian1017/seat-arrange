@@ -226,28 +226,32 @@ func TestLockingAndStartingAgain(t *testing.T) {
 	g.expect("s2", "choosing", 0, 10*minutes)
 }
 
-func TestTheServerStops(t *testing.T) { // R66
+// R66: a stop changes no times. Only the clock counts.
+func TestTheServerStops(t *testing.T) {
 	t.Parallel()
 	g := play(t, 0, 300*minutes, "s1", "s2", "s3")
 	g.confirm("s1", 1, 1)
-	g.stopped(12*minutes, 17*minutes)
-	g.expect("s2", "choosing", 17*minutes, 27*minutes)
-	g.expect("s3", "waiting", 27*minutes, 37*minutes)
+	g.at(12 * minutes)
+	g.expect("s2", "choosing", 10*minutes, 20*minutes)
+	g.restart()
+	g.at(17 * minutes)
+	g.expect("s2", "choosing", 10*minutes, 20*minutes)
+	g.restart()
+	g.at(24 * minutes) // s2 has missed the rest, and gets the usual second period (R5)
+	g.expect("s3", "choosing", 20*minutes, 30*minutes)
+	g.expect("s2", "waiting", 30*minutes, 40*minutes)
 	g.expectSeats("s1 - - - - -") // R47
 }
 
 func TestTurnsGoOnWithoutAnyPage(t *testing.T) { // R45
 	t.Parallel()
 	g := play(t, 0, 40*minutes, "s1", "s2")
-	for minute := range int64(41) {
-		g.at(minute * minutes)
-		require.NoError(t, g.uptime.Settle(t.Context()))
-	}
-	name := strings.TrimPrefix(g.link, "/c/")
-	doc, err := g.db.Collection("rounds").Doc(name).Get(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, "ended", doc.Data()["status"])
-	assert.Equal(t, "finished", doc.Data()["endReason"])
+	g.at(25 * minutes) // nobody has asked anything since the start
+	g.expect("s1", "choosing", 20*minutes, 30*minutes)
+	g.at(40 * minutes)
+	g.refresh()
+	assert.Equal(t, "ended", g.round["status"])
+	assert.Equal(t, "finished", g.round["endReason"])
 }
 
 func TestRemovingTheTeacherEndsTurns(t *testing.T) { // R52

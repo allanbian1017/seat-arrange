@@ -31,9 +31,6 @@ func (h *Handler) teacherOnly(c *gin.Context) {
 		return
 	}
 	email, err := h.use.Access.Verify(c.Request.Context(), cookie.Value)
-	if err == nil {
-		err = h.use.Uptime.Awake(c.Request.Context())
-	}
 	if err != nil {
 		refuse(c, err)
 		return

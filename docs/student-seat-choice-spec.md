@@ -1,4 +1,4 @@
-# Student seat choice in priority order — Spec v10 · 5c2c4471
+# Student seat choice in priority order — Spec v11 · 10b602e8
 
 ## Spec
 
@@ -46,7 +46,7 @@
 33. [Proposed] When a newer copy is saved elsewhere → an open page with no unsaved changes refreshes by itself. A page with unsaved changes says so, and those changes have to be made again after it refreshes
 34. [Proposed] When the time between opening and closing is too short for two periods per selected student → the turns cannot start, because Q9 gives each student a second chance. The message says how much time is needed
 35. [Proposed] When the closing time comes → the link and codes stop working for good, a page still open says choosing is closed, and the teacher seats everyone who has not chosen. The chart stays in the teacher's account
-36. [Proposed] When a cancelled pick or a server stop leaves too little time → the teacher is told and can set a later closing time
+36. [Proposed] When a cancelled pick leaves too little time → the teacher is told and can set a later closing time
 37. [Proposed] When the teacher chooses a student who already has a seat → the site asks before taking them off it, because arranged seats are locked. If the teacher says no, the student is not selected
 38. [Proposed] When there are fewer empty seats than selected students → the turns cannot start, and a message says how many seats are missing
 39. [Proposed] When the teacher starts → the site shows one class link and each student's code, to print as slips or copy one by one. Student numbers are not used as codes because classmates may know them
@@ -76,7 +76,7 @@
 63. [Proposed] When a student types a code → capital and small letters count as different, spaces are ignored, and pasting works
 64. [Proposed] When a student scans the QR code on their own slip → the student page opens with their code already filled in, so nobody has to type 22 characters on a phone
 65. [Proposed] When a student closes or reloads the page → the code has to be entered again, because the browser does not keep it. On a shared computer, a button clears the page for the next student
-66. When the server was stopped for longer than 1 minute → the student whose turn was interrupted gets a full time limit, and later periods move back. A shorter stop changes no periods (source: Q22)
+66. When the server was stopped, for however long → no period, opening time or closing time changes by itself. A student who lost their time because of it can ask the teacher, who sets a later closing time, starts new turns or seats them by hand (source: Q28)
 67. [Proposed] When a teacher has been signed in for 12 hours → they have to sign in again. Unsaved changes stay on the open page meanwhile
 68. When a student changes the time on their own device → it makes no difference. Only the server's clock decides whose period it is, and a seat chosen outside the student's period is refused (source: answer "User, PR #5 review 2026-12-24")
 
@@ -117,7 +117,7 @@
 - Student 1's code was stolen, and student 3 is choosing when the teacher cancels the pick → student 1 chooses now, then student 3 starts again
 - Student A1016 enters their code on a school computer → the page shows A1016 and their period, no names, and no other student's number
 - The teacher clears the list by mistake → undo brings everyone back. If they saved and closed the page, the list has to be imported again
-- The server restarts for 10 seconds during student 2's period → nothing moves. After a stop of 5 minutes, student 2 gets a full new period and later periods move back
+- The server stops from 10:12 to 10:17, during student 2's period → student 2 can still choose until 10:20, and student 3 starts at 10:20 as planned
 - Student 2 sets their device's clock from 10:02 to 10:10 → the page still says "not your turn yet". If they send a seat to the server anyway, it is refused and the seat stays empty
 
 **External contracts** — changed: a new server interface for student turns; your Cloudflare domain; Google sign-in for teachers and the admin; an admin page; the whole site is hosted on GCP; the folder version ends; charts move from the browser to the teacher's account, are saved with a button instead of automatically, and also record locks and turns · protected: charts in folder copies already handed out; Excel and CSV import; the PDF
@@ -155,7 +155,7 @@ Flow:
 | Money, data or irreversible actions | Showing classmates' names or numbers would reveal who sits where | Q18 |
 | Money, data or irreversible actions | Someone tries to guess another student's code | Q19, R41 |
 | Money, data or irreversible actions | A teacher deletes or clears students by mistake | Q17, Q20, R57 |
-| Failures, timing and repeats | A short server stop cannot be told apart from a normal restart | Q22 |
+| Failures, timing and repeats | A server stop takes time from the student whose period it is, and nothing makes up for it by itself | Q28 |
 | Other people or systems | An allowed email address is later given to another person | Q24, C18 |
 | Other people or systems | The site depends on one machine and on Cloudflare | Q25 |
 | Failures, timing and repeats | A student changes the clock on their device to choose early or late | R24, R68 |
@@ -182,10 +182,11 @@ Flow:
 - Q19 [Decided] Codes stay long, as the "shortuuid" package makes them, so that students cannot guess them and do not try (source: answer "User, chat 2026-12-24")
 - Q20 [Decided] The teacher can change the class list: add, delete and clear students (source: answer "User, chat 2026-12-24")
 - Q21 [Decided] Students may use a phone, a tablet or a computer (source: answer "User, chat 2026-12-24")
-- Q22 [Decided] Only a server stop longer than 1 minute gives a student a new full period (source: answer "User, chat 2026-12-24")
+- Q22 [Decided] Only a server stop longer than 1 minute gives a student a new full period. Q28 later dropped this (source: answer "User, chat 2026-12-24")
 - Q23 [Decided] Data does not have to stay in Taiwan. Names and numbers may be stored in the United States and pass through Cloudflare (source: answer "User, chat 2026-12-24")
 - Q24 [Decided] A teacher is recognized by the verified email address in Google's sign-in, compared with the allowed list. The Google account ID is not stored (source: answer "User, chat 2026-12-24")
 - Q25 [Decided] The site runs on one dedicated Google machine in the free tier, at a "seats" address on your own Cloudflare domain (source: answer "User, chat 2026-12-24")
 - Q26 [Decided] The server is written in Go and the website in React. Teachers stay signed in with a signed token (JWT), and times are stored as UNIX timestamps (source: answer "User, chat 2026-12-24")
 - Q27 [Decided] Deleting only marks a record as deleted. Nothing is erased from the database, for charts and for removed teachers alike (source: answer "User, chat 2026-12-28")
+- Q28 [Decided] Opening times, closing times and periods stay as they were set when the server stops. Nothing recovers by itself; the student asks the teacher (source: answer "User, chat 2026-12-29")
 - [Delegated] Other server technology, how codes are stored and checked, how student pages learn that a turn has opened, and the exact look of the student screen and slips, within the rules above

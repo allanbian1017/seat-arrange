@@ -80,7 +80,7 @@ func saveTeachers(t *testing.T, r *repo.Firestore, teachers ...*domain.Teacher) 
 func roundOf(chart *domain.Chart) *domain.Round {
 	students := []turns.Student{{StudentID: "s2", No: "2", Code: "code2", Misses: 1}}
 	round := &domain.Round{
-		Round:   turns.New(students, now, now+domain.Hour, domain.Minute, now),
+		Round:   turns.New(students, now, now+domain.Hour, domain.Minute),
 		Link:    domain.NewLink(),
 		ChartID: chart.ID,
 		Owner:   chart.Owner,
@@ -188,33 +188,18 @@ func TestRoundsAreStoredWithWords(t *testing.T) {
 	}
 }
 
-func TestRunningRounds(t *testing.T) {
+func TestRunningRoundsOf(t *testing.T) {
 	t.Parallel()
 	r := newRepo(t)
 	own, other, ended := roundOf(chartOf(lin)), roundOf(chartOf(chen)), roundOf(chartOf(lin))
 	ended.End(turns.ByTeacher)
 	createRounds(t, r, own, other, ended)
-	running, err := r.RunningRounds(t.Context())
-	require.NoError(t, err)
-	assert.ElementsMatch(t, []domain.Round{*own, *other}, running)
-	require.NoError(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
+	var running []domain.Round
+	require.NoError(t, r.Transaction(t.Context(), func(tx repo.Tx) (err error) {
 		running, err = tx.RunningRoundsOf(lin)
 		return err
 	}))
 	assert.Equal(t, []domain.Round{*own}, running)
-}
-
-func TestHeartbeat(t *testing.T) {
-	t.Parallel()
-	r := newRepo(t)
-	_, err := r.Heartbeat(t.Context())
-	require.ErrorIs(t, err, domain.ErrNotFound)
-	for _, at := range []int64{now, now + 20} {
-		require.NoError(t, r.SaveHeartbeat(t.Context(), at))
-		last, err := r.Heartbeat(t.Context())
-		require.NoError(t, err)
-		assert.Equal(t, at, last)
-	}
 }
 
 func TestChartsOf(t *testing.T) {

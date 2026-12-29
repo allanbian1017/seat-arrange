@@ -1,6 +1,6 @@
 # 0006: Turns worked out from a stored queue and the clock
 
-- **Status:** Accepted, 2026-12-24
+- **Status:** Accepted, 2026-12-24. The check once a minute, and moving periods after a stop, are superseded by [0033](0033-no-new-period-after-a-server-stop.md)
 - **Decided by:** the plan, as Spec v8 leaves this to it
 
 ## Context

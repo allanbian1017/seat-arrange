@@ -7,7 +7,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"seats/domain"
-	"seats/domain/turns"
 )
 
 // Firestore implements Repo.
@@ -28,10 +27,6 @@ func (r *Firestore) chart(id string) *firestore.DocumentRef {
 
 func (r *Firestore) round(link string) *firestore.DocumentRef {
 	return r.db.Collection("rounds").Doc(link)
-}
-
-func (r *Firestore) heartbeat() *firestore.DocumentRef {
-	return r.db.Collection("system").Doc("heartbeat")
 }
 
 type snapshot = firestore.DocumentSnapshot
@@ -123,27 +118,4 @@ func (r *Firestore) CreateChart(ctx context.Context, chart *domain.Chart) error 
 
 func (r *Firestore) Teachers(ctx context.Context) ([]domain.Teacher, error) {
 	return all(r.db.Collection("teachers").Documents(ctx), teacherFrom)
-}
-
-func (r *Firestore) RunningRounds(ctx context.Context) ([]domain.Round, error) {
-	running := r.db.Collection("rounds").Where("status", "==", turns.Running.String())
-	return all(running.Documents(ctx), roundFrom)
-}
-
-type beat struct {
-	At int64 `firestore:"at"`
-}
-
-func (r *Firestore) Heartbeat(ctx context.Context) (int64, error) {
-	doc, err := r.heartbeat().Get(ctx)
-	last, err := one(doc, err, func(doc *snapshot) (beat, error) { return into(doc, beat{}) })
-	if err != nil {
-		return 0, err
-	}
-	return last.At, nil
-}
-
-func (r *Firestore) SaveHeartbeat(ctx context.Context, at int64) error {
-	_, err := r.heartbeat().Set(ctx, beat{At: at})
-	return err
 }

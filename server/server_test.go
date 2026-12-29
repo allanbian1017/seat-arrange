@@ -35,8 +35,7 @@ const (
 
 // world is a server on an empty database of its own, with a clock the test moves by hand.
 type world struct {
-	*site
-
+	handler  http.Handler
 	db       *firestore.Client
 	settings *settings
 	t        *testing.T
@@ -67,29 +66,16 @@ func newWorld(t *testing.T) *world {
 		webOrigin: website,
 		now:       func() time.Time { return time.Unix(s.seconds.Load(), 0) },
 	}
-	s.site = newSite(s.settings, db, google{})
+	s.restart()
 	return s
 }
 
 // at sets the clock to so many seconds after start.
-func (s *world) at(seconds int64) { s.move(start + seconds) }
-func (s *world) later(by int64)   { s.move(s.seconds.Load() + by) }
+func (s *world) at(seconds int64) { s.seconds.Store(start + seconds) }
+func (s *world) later(by int64)   { s.seconds.Add(by) }
 
-// move changes only the clock. The server counts as having worked all along; see stopped for the
-// opposite.
-func (s *world) move(to int64) {
-	s.t.Helper()
-	require.NoError(s.t, s.uptime.WorkedUntil(s.t.Context(), to))
-	s.seconds.Store(to)
-}
-
-// stopped is a server that last worked at one moment and starts again at another. Its memory is
-// empty.
-func (s *world) stopped(from, to int64) {
-	s.at(from)
-	s.site = newSite(s.settings, s.db, google{})
-	s.seconds.Store(start + to)
-}
+// restart replaces the server with a new one that remembers nothing. The database stays.
+func (s *world) restart() { s.handler = newSite(s.settings, s.db, google{}) }
 
 // browser keeps cookies, as a real one does.
 type browser struct {

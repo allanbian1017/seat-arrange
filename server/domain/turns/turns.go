@@ -11,13 +11,8 @@ const (
 	MaxLimit = 7 * 24 * 60 * 60
 )
 
-// Limits that nobody can set.
-const (
-	// ShortStop is how long the server may stop without changing any period.
-	ShortStop = 60
-	// A student who misses this many periods can no longer choose.
-	chances = 2
-)
+// A student who misses this many periods can no longer choose.
+const chances = 2
 
 // Round is one round of student turns. Times are UNIX timestamps in seconds. A period includes its
 // first second and not its last, so the next one can start right there.
@@ -30,7 +25,6 @@ type Round struct {
 	Students     []Student `firestore:"students"` // in the order the teacher chose
 	Queue        []Waiting `firestore:"queue"`    // who still waits or is choosing, earliest first
 	Tail         int64     `firestore:"tail"`     // when the last planned period ends
-	SettledAt    int64     `firestore:"settledAt"`
 }
 
 // Student is one of those who choose in this round.
@@ -56,10 +50,10 @@ type Waiting struct {
 }
 
 // New plans one period per student, back to back from the opening time.
-func New(students []Student, openAt, closeAt, limit, now int64) Round {
+func New(students []Student, openAt, closeAt, limit int64) Round {
 	r := Round{
 		Status: Running, OpenAt: openAt, CloseAt: closeAt, LimitSeconds: limit,
-		Students: students, Tail: openAt, SettledAt: now,
+		Students: students, Tail: openAt,
 	}
 	for _, s := range students {
 		r.append(s.StudentID)
@@ -87,11 +81,9 @@ func (r *Round) Find(id string) *Student {
 // Settle works out everything that has happened up to now. Doing it again, or in several steps,
 // gives the same result.
 func (r *Round) Settle(now int64) {
-	now = max(now, r.SettledAt)
 	if !r.IsRunning() {
 		return
 	}
-	r.SettledAt = now
 	until := min(now, r.CloseAt)
 	for len(r.Queue) > 0 && r.Queue[0].StartAt+r.LimitSeconds <= until {
 		s := r.Find(r.Queue[0].StudentID)
@@ -126,19 +118,6 @@ func (r *Round) moveBack(to int64) {
 		r.Queue[i].StartAt += by
 	}
 	r.Tail += by
-}
-
-// Stopped takes a stop of the server into account. What happened before it is settled first. A
-// repeated call for the same stop changes nothing, because SettledAt is then already at its end.
-func (r *Round) Stopped(from, to int64) {
-	from = max(from, r.SettledAt)
-	if to-from > ShortStop {
-		r.Settle(from)
-		if r.IsRunning() {
-			r.moveBack(to)
-		}
-	}
-	r.Settle(to)
 }
 
 // Choosing returns the id of the student whose period it is, or "". The round must be settled.

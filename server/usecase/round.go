@@ -89,7 +89,7 @@ func roundOf(in *domain.Plan, allLocked bool, now int64) (turns.Round, []domain.
 		add("too_far", 0)
 		return turns.Round{}, obstacles
 	}
-	round := turns.New(chosen, in.OpenAt, in.CloseAt, limit, now)
+	round := turns.New(chosen, in.OpenAt, in.CloseAt, limit)
 	if needs := round.NeedsUntil(); needs > in.CloseAt {
 		add("too_short", needs) // R34
 	}

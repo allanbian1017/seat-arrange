@@ -19,13 +19,12 @@ The server has four layers, and one package, `domain`, that defines what they do
 | `chart.go` | `Chart` and its parts, `ChartUsecase`, and the checks that need only the chart itself, such as "is this a valid chart?" |
 | `round.go` | The teacher's side of student turns: `Round`, the `Plan` it starts from, and `RoundUsecase` |
 | `student_turn.go` | The students' side: `Visit`, `Turn` and `StudentTurnUsecase` |
-| `uptime.go` | `UptimeUsecase`, which makes up for the time the server was off |
 | `test_clock.go` | `TestClock`, which tests use to move the time |
 | `id_generator.go`, `link_generator.go` | The making of ids and codes that nobody can guess, and of class links |
 | `errors.go` | How a use case refuses |
 | `duration.go` | Lengths of time |
 
-The data types are also what is stored.
+The data types are also what is stored. Only a round has a type of its own in `repo/`, because its enums are stored as words; see [0032](adr/0032-enums-stored-as-words.md).
 
 The rules of student turns have a package of their own, `domain/turns/`. They are pure calculations, such as "whose period is it now?", and are told what time it is.
 

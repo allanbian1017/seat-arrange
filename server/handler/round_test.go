@@ -18,7 +18,7 @@ func round() *domain.Round {
 	r.Round = turns.New([]turns.Student{
 		{StudentID: "s2", No: "2", Code: "code2", Misses: 1},
 		{StudentID: "s3", No: "3", Code: "code3"},
-	}, now, now+domain.Hour, limit, now)
+	}, now, now+domain.Hour, limit)
 	seated := turns.Student{
 		StudentID: "s4", No: "4", Code: "code4", Pick: &turns.Pick{Row: 1, Col: 2, At: now},
 	}
@@ -71,7 +71,7 @@ func TestCheckTurns(t *testing.T) {
 	t.Parallel()
 	s := signedIn(t, lin)
 	students := []turns.Student{{StudentID: "s2"}, {StudentID: "s3"}}
-	planned := turns.New(students, now, now+domain.Hour, limit, now)
+	planned := turns.New(students, now, now+domain.Hour, limit)
 	s.rounds.EXPECT().Check(mock.Anything, byLin(), id, plan()).
 		Return(&domain.PlanCheck{
 			Round: planned, Obstacles: []domain.Obstacle{{Code: "all_locked"}}, Now: now,

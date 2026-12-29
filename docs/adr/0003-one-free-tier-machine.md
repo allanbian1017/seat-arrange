@@ -1,6 +1,6 @@
 # 0003: One free-tier machine in Oregon
 
-- **Status:** Accepted, 2026-12-24
+- **Status:** Accepted, 2026-12-24. The new period after a stop is superseded by [0033](0033-no-new-period-after-a-server-stop.md)
 - **Decided by:** the user, in chat (Spec v8, Q23 and Q25)
 
 ## Context

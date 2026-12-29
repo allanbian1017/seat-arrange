@@ -32,7 +32,7 @@ func roundOf(chart *domain.Chart) *domain.Round {
 		{StudentID: "s2", No: "2", Code: "code2"}, {StudentID: "s3", No: "3", Code: "code3"},
 	}
 	round := &domain.Round{
-		Round:   turns.New(students, now, now+domain.Hour, limit, now),
+		Round:   turns.New(students, now, now+domain.Hour, limit),
 		Link:    domain.NewLink(),
 		ChartID: chart.ID,
 		Owner:   chart.Owner,

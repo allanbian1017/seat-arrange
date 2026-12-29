@@ -12,17 +12,6 @@ import (
 	"seats/domain"
 )
 
-// R66: until a stop is made up for, no page may show turns.
-func TestTeachersWaitUntilTheServerIsAwake(t *testing.T) {
-	t.Parallel()
-	s := newSite(t)
-	s.cookies[cookieName] = &http.Cookie{Name: cookieName, Value: "token"}
-	s.access.EXPECT().Verify(mock.Anything, "token").Return(lin, nil)
-	s.uptime.EXPECT().Awake(mock.Anything).Return(errBroken)
-	w := s.send("GET", "/charts/"+id, "")
-	requireAnswer(t, w, http.StatusServiceUnavailable, `{"error":"unavailable"}`)
-}
-
 // The mocks behind the site expect nothing else, so no use case hears of these requests.
 func TestOnlySignedInTeachersGetIn(t *testing.T) {
 	t.Parallel()

@@ -15,9 +15,8 @@ import (
 // student comes from the code, and the time from the server's own clock (R23, R68). Nothing here
 // knows who is signed in as a teacher (R27).
 type StudentTurns struct {
-	repo   repo.Repo
-	uptime domain.UptimeUsecase
-	clock  clock
+	repo  repo.Repo
+	clock clock
 
 	guard guard
 }
@@ -25,10 +24,8 @@ type StudentTurns struct {
 var _ domain.StudentTurnUsecase = (*StudentTurns)(nil)
 
 // NewStudentTurns returns a StudentTurns that remembers nobody yet.
-func NewStudentTurns(
-	store repo.Repo, uptime domain.UptimeUsecase, now func() time.Time,
-) *StudentTurns {
-	return &StudentTurns{repo: store, uptime: uptime, clock: now, guard: newGuard()}
+func NewStudentTurns(store repo.Repo, now func() time.Time) *StudentTurns {
+	return &StudentTurns{repo: store, clock: now, guard: newGuard()}
 }
 
 func turnOf(r *domain.Round, student *turns.Student, room *domain.Chart, now int64) *domain.Turn {
@@ -84,16 +81,11 @@ func enter(
 
 // guarded puts the limits on guessing around both things a student can do.
 func (s *StudentTurns) guarded(
-	ctx context.Context,
 	v domain.Visit,
 	do func(now int64) (*domain.Turn, error),
 ) (*domain.Turn, error) {
 	wait := func(seconds int64) error {
 		return &domain.Error{Kind: domain.TooMany, Code: "wait", Detail: domain.Seconds(seconds)}
-	}
-	// First, because after a stop it moves the periods. A time from before could be too early.
-	if err := s.uptime.Awake(ctx); err != nil {
-		return nil, err
 	}
 	now := s.clock.now()
 	if seconds := s.guard.wait(v.Browser, now); seconds > 0 {
@@ -122,7 +114,7 @@ func (s *StudentTurns) guarded(
 }
 
 func (s *StudentTurns) Status(ctx context.Context, v domain.Visit) (*domain.Turn, error) {
-	return s.guarded(ctx, v, func(now int64) (*domain.Turn, error) {
+	return s.guarded(v, func(now int64) (*domain.Turn, error) {
 		from := s.repo.Read(ctx)
 		round, student, err := enter(from, v, now)
 		if err != nil {
@@ -146,7 +138,7 @@ func (s *StudentTurns) Confirm(
 	v domain.Visit,
 	row, col int,
 ) (*domain.Turn, error) {
-	return s.guarded(ctx, v, func(now int64) (*domain.Turn, error) {
+	return s.guarded(v, func(now int64) (*domain.Turn, error) {
 		var turn *domain.Turn
 		err := s.repo.Transaction(ctx, func(tx repo.Tx) error {
 			round, student, err := enter(tx, v, now)

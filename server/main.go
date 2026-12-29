@@ -28,39 +28,27 @@ import (
 // Set by the deploy script, so it can tell that the new version is the one answering.
 var version = "dev"
 
-// site is the whole server, put together. See docs/server-packages.md.
-type site struct {
-	handler http.Handler
-	uptime  domain.UptimeUsecase
-}
-
-func newSite(set *settings, db *firestore.Client, google service.GoogleService) *site {
+// newSite puts the whole server together. See docs/server-packages.md.
+func newSite(set *settings, db *firestore.Client, google service.GoogleService) http.Handler {
 	store := repo.New(db)
 	now := set.now
-	var uptime *usecase.Uptime
 	var test domain.TestClock
 	if set.dev {
-		// Only the clock moves; the server did not stop. So the heartbeat goes ahead first.
-		clock := usecase.NewTestClock(func(ctx context.Context, at int64) error {
-			return uptime.WorkedUntil(ctx, at)
-		})
+		clock := &usecase.TestClock{}
 		now, test = clock.Now, clock
 	}
-	uptime = usecase.NewUptime(store, now)
 	access := usecase.NewAccess(store, google, set.admin, set.key, now)
-	h := handler.New(handler.UseCases{
+	return handler.New(handler.UseCases{
 		Access:       access,
 		Charts:       usecase.NewCharts(store, now),
 		Rounds:       usecase.NewRounds(store, access, now),
-		StudentTurns: usecase.NewStudentTurns(store, uptime, now),
-		Uptime:       uptime,
+		StudentTurns: usecase.NewStudentTurns(store, now),
 	}, handler.Settings{
 		ClientID:  set.clientID,
 		WebOrigin: set.webOrigin,
 		Version:   version,
 		Test:      test,
-	})
-	return &site{handler: h.Routes(), uptime: uptime}
+	}).Routes()
 }
 
 func run() (err error) {
@@ -75,7 +63,6 @@ func run() (err error) {
 		return fmt.Errorf("connect to Firestore: %w", err)
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	s := newSite(set, db, service.New(set.clientID))
 
 	address := os.Getenv("ADDRESS")
 	if address == "" {
@@ -83,15 +70,12 @@ func run() (err error) {
 	}
 	web := &http.Server{
 		Addr:              address,
-		Handler:           s.handler,
+		Handler:           newSite(set, db, service.New(set.clientID)),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
-	background := make(chan struct{})
-	go func() { defer close(background); s.work(ctx) }()
-
 	failed := make(chan error, 1)
 	go func() { failed <- web.ListenAndServe() }()
 	log.Printf("Version %s, ready at %s", version, address)
@@ -103,41 +87,7 @@ func run() (err error) {
 	// Answer what has already arrived, then stop.
 	end, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	err = web.Shutdown(end)
-	<-background
-	return err
-}
-
-const beatEvery = 20 * time.Second
-
-// work does what nobody asks for, until ctx ends.
-func (s *site) work(ctx context.Context) {
-	beat, settle := time.NewTicker(beatEvery), time.NewTicker(time.Minute)
-	defer beat.Stop()
-	defer settle.Stop()
-	s.try(ctx, "heartbeat", s.uptime.Beat)
-	for {
-		select {
-		case <-ctx.Done():
-			// So that a planned restart is known to the second.
-			last, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			s.try(last, "last heartbeat", s.uptime.Beat)
-			return
-		case <-beat.C:
-			s.try(ctx, "heartbeat", s.uptime.Beat)
-		case <-settle.C:
-			s.try(ctx, "turns", s.uptime.Settle)
-		}
-	}
-}
-
-func (s *site) try(ctx context.Context, name string, job func(context.Context) error) {
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
-	defer cancel()
-	if err := job(ctx); err != nil && ctx.Err() == nil {
-		log.Printf("%s: %v", name, err)
-	}
+	return web.Shutdown(end)
 }
 
 func main() {

@@ -1,6 +1,6 @@
 # Student seat choice — implementation plan
 
-Plan for [Spec v10 · 5c2c4471](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Nothing here is built yet.
+Plan for [Spec v11 · 10b602e8](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Nothing here is built yet.
 
 **In short:** a Go server on one small, always-on Google machine keeps its data in Firestore, a NoSQL database. The React website is separate: only files, which Cloudflare serves for free. The machine and database fit Google's free tier, but the machine's internet address does not, so expect **about US$3.65 a month**. The work is seven pull requests. The first six can be built and tested on this computer without a Google Cloud account, but an early trial at the school after step 3 is worth doing.
 
@@ -13,7 +13,7 @@ Answers from chat on 2026-12-24. **Record** links to the decision record with th
 | Question | Decision | What follows | Record |
 |---|---|---|---|
 | Where is the data? | It does not have to be in Taiwan | Oregon, USA (`us-west1`). Google's free machine exists only in three US regions, and Oregon is the closest to Taiwan. The database cannot be moved later without copying the data | [0002](adr/0002-firestore-with-whole-documents.md), [0003](adr/0003-one-free-tier-machine.md) |
-| Can short server stops be ignored? | Yes | An always-on server notices stops better than first planned: any stop longer than **1 minute** counts, instead of 2½ | [0003](adr/0003-one-free-tier-machine.md), [0006](adr/0006-turns-worked-out-from-the-clock.md) |
+| Does a server stop change any period? | No | Q28 dropped the new period after a stop. The student asks the teacher | [0033](adr/0033-no-new-period-after-a-server-stop.md) |
 | Web address | `seat.` for the website and `api-seat.` for the server, both on your own Cloudflare domain | Set up **before the school trial after step 3**, because Google sign-in needs a proper `https` address. Steps 1 and 2 do not need it | [0004](adr/0004-cloudflare-tunnel.md), [0025](adr/0025-website-and-api-apart.md) |
 | Where does the server run? | One dedicated machine in the free tier | A Compute Engine `e2-micro` instead of Cloud Run. Cloud Run's free tier covers only the time spent answering requests, and keeping one instance always on there costs about $10 a month | [0003](adr/0003-one-free-tier-machine.md) |
 | May names and numbers be stored in the USA and pass through Cloudflare? | Yes | Settles C12. I understand this as the school having agreed | [0003](adr/0003-one-free-tier-machine.md), [0004](adr/0004-cloudflare-tunnel.md) |
@@ -53,7 +53,7 @@ I checked the riskiest fit: a small Go program with these packages built, and sa
 
 Why: decision record [0006](adr/0006-turns-worked-out-from-the-clock.md).
 
-The server stores the queue. Whenever anyone asks, and once a minute, it works out from the clock what has happened since. A turn therefore moves on even if every page is closed, and a restarted server carries on where it was.
+The server stores the queue. Whenever anyone asks, it works out from the clock what has happened since. A turn therefore moves on even if every page is closed, and a restarted server carries on where it was.
 
 `queue` holds the waiting students and their start times. `tail` is when the last planned period ends.
 
@@ -63,7 +63,7 @@ The server stores the queue. Whenever anyone asks, and once a minute, it works o
 | Period ends with no seat chosen | The student leaves the front. After the first miss they are added at `tail`, and `tail` moves one period later. After the second they are out (R5, R12) |
 | Seat confirmed | The student leaves the queue. Nobody else's time changes (R2) |
 | Teacher cancels a pick at time *t* | The real student gets *t* to *t* + limit. An interrupted student restarts after that with a full period. Everyone later, and `tail`, move back by the same amount (R43) |
-| Server was stopped from *a* to *b* | Events up to *a* are settled first. An interrupted student restarts at *b* with a full period, and later periods move back (R66). Stops of 1 minute or less change nothing |
+| Server was stopped | Nothing changes. Only the clock counts, so a period that passed meanwhile was missed (R66) |
 | Queue is empty, or closing time comes | The turns end (R12, R35) |
 
 "Enough time" (R34, R36) means `tail` plus one period for each waiting student who has not missed one yet. At the start that is two periods per student.
@@ -146,10 +146,8 @@ Firestore
 ├── charts/                              one document per class
 │   ├── K2JTw8eNF2LeQwqpPG5nto           owner: lin@school.example
 │   └── nR6wJ3kXy9QaVt5GhU2eLm           owner: lin@school.example
-├── rounds/                              one document per class link
-│   └── k7m2q9x4w8np                     chartId: K2JTw8eNF2LeQwqpPG5nto
-└── system/
-    └── heartbeat                        when the server last worked
+└── rounds/                              one document per class link
+    └── k7m2q9x4w8np                     chartId: K2JTw8eNF2LeQwqpPG5nto
 ```
 
 A teacher's chart list is the question "every document in `charts` whose `owner` is me". A student opening `/c/k7m2q9x4w8np` goes straight to that document in `rounds`.
@@ -199,8 +197,7 @@ A tiny room of 3 columns × 2 rows, on 11 January 2027 at 10:05. Lin's five stud
     { "studentId": "s4", "no": "A1018", "code": "D4vUSNSzE7f7bez238PSbs", "misses": 0, "pick": null }
   ],
   "queue": [{ "studentId": "s4", "startAt": 1799633400 }],
-  "tail": 1799634000,
-  "settledAt": 1799633100
+  "tail": 1799634000
 }
 ```
 
@@ -241,7 +238,6 @@ The exact fields. Firestore does not enforce them, so the Go types in `server/do
 ```
 teachers ──< charts ──< rounds          one teacher has many charts;
                                         one chart has many rounds, one running at most
-system                                  stands alone
 ```
 
 **`teachers/{email}`** — the document name is the email address in lower case.
@@ -280,9 +276,6 @@ system                                  stands alone
 | `students` | list, in the chosen order, of `{studentId, no, code, misses, pick?}` | `no` is copied from the chart to show the student their own number. `pick` is `{row, col, at}`. No names here |
 | `queue` | list of `{studentId, startAt}` | Waiting students only, earliest first |
 | `tail` | time | End of the last planned period |
-| `settledAt` | time | The clock has been worked through up to here |
-
-**`system/heartbeat`** — `at`, the last time the server was known to work.
 
 Wrong codes in a row are counted in the server's memory, not the database. A restart forgets them, which does no harm.
 
@@ -418,9 +411,8 @@ Nothing changes for teachers, except that this is where the folder version ends 
 - While turns run, saving and deleting that chart are refused. Locking all seats ends the turns (R42), and so does removing the teacher (R52).
 - After five wrong codes in a row, that browser waits 30 seconds. Browsers are told apart by a random cookie, never by network address, because a whole school often shares one (R41). Failed lookups of links are limited to 20 a second. Links already seen working are not affected.
 - After a round ends, students with a seat can still see it until the closing time (R40).
-- `server/usecase/uptime.go` (new): the server records every 20 seconds that it works. After a gap of more than 1 minute, from a stopped server or an unreachable database, it moves the periods of every running round back before it answers anyone. Doing this twice for the same stop must change nothing.
 
-**Done when** tests cover each decisive edge example that involves the server, plus: a student code refused by every teacher address, two confirmations at the same moment, a confirmation while the teacher cancels, a cancelled code used again, a request that adds its own time, and a stop of 20 minutes.
+**Done when** tests cover each decisive edge example that involves the server, plus: a student code refused by every teacher address, two confirmations at the same moment, a confirmation while the teacher cancels, a cancelled code used again, a request that adds its own time, and a stop of several minutes that changes no period.
 
 ### 5. Teacher's side of turns
 
@@ -463,7 +455,7 @@ For phones, tablets and computers.
 1. The domain and tunnel work, and Google sign-in accepts the address.
 2. The site works on the school's network, on a school computer, and on an iPhone and an Android phone using mobile data (C13).
 3. A school-managed Google account can sign in, if teachers will use one (C14).
-4. A full rehearsal with a sample class and at least three students, one of them on a computer: one student misses their period, one pick is cancelled, and the machine is stopped for five minutes.
+4. A full rehearsal with a sample class and at least three students, one of them on a computer: one student misses their period, one pick is cancelled, and the machine is stopped for five minutes, after which every period is as planned.
 5. Someone not on the allowed list has tried to sign in and was refused.
 6. Google's billing page after the rehearsal agrees with the estimate above.
 
@@ -483,12 +475,12 @@ For phones, tablets and computers.
 ## Good to know
 
 - **The last pick:** when the last waiting student confirms, the turns end by themselves (R12). If that pick, or any other, turns out to be someone else's, the teacher then moves the student by hand (Q3).
-- **Moved periods:** after a cancelled pick or a server stop, printed slips show old times. The student page shows the new ones.
+- **Moved periods:** after a cancelled pick, printed slips show old times. The student page shows the new ones.
 - **Interrupted student:** a cancelled pick shows on their screen within about 5 seconds. The server refuses their choice at once.
-- **One machine:** when it is down, the whole site is down. Running rounds pick up again as described in R66.
+- **One machine:** when it is down, the whole site is down. Periods go on by the clock meanwhile (R66), so the teacher may have to help a student who lost their time.
 - **Cloudflare or internet trouble:** if students cannot reach a server that is still working, it cannot tell, and periods keep running. The teacher can end the turns and start a new round.
 - **Distance:** each request travels to Oregon and back, so expect a short delay of a fraction of a second. The trial will show how it feels.
 - **Commits:** the checks before each commit will also start the Go server and the local database, so they need Go and Java and take a little longer.
-- **The seating chart spec** still says charts stay in the browser and are saved automatically. Spec v10 replaces those points. I suggest a new version of it after launch.
+- **The seating chart spec** still says charts stay in the browser and are saved automatically. Spec v11 replaces those points. I suggest a new version of it after launch.
 
 Sources: [Google sign-in and email addresses](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) · [shortuuid](https://github.com/lithammer/shortuuid) · [Google free tier](https://docs.cloud.google.com/free/docs/free-cloud-features) · [internet addresses and traffic](https://cloud.google.com/vpc/network-pricing) · [Firestore prices](https://cloud.google.com/firestore/pricing) · [Cloud Run prices](https://cloud.google.com/run/pricing) · [Firestore data model](https://firebase.google.com/docs/firestore/data-model) · [Firestore document size](https://docs.cloud.google.com/firestore/native/docs/storage-size) · [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/)

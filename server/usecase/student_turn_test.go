@@ -1,7 +1,6 @@
 package usecase_test
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -13,13 +12,10 @@ import (
 	"seats/usecase"
 )
 
-// newStudents has a server that never stopped.
 func newStudents(t *testing.T) (*usecase.StudentTurns, *mocks.MockRepo, *wall) {
 	t.Helper()
-	repo, uptime := mocks.NewMockRepo(t), mocks.NewMockUptimeUsecase(t)
-	uptime.EXPECT().Awake(mock.Anything).Return(nil).Maybe()
-	clock := newWall()
-	return usecase.NewStudentTurns(repo, uptime, clock.now), repo, clock
+	repo, clock := mocks.NewMockRepo(t), newWall()
+	return usecase.NewStudentTurns(repo, clock.now), repo, clock
 }
 
 func visit(round *domain.Round, code string) domain.Visit {
@@ -235,37 +231,4 @@ func TestUnknownLinksAreLimited(t *testing.T) {
 	require.NoError(t, err)
 	clock.seconds++
 	require.ErrorIs(t, stranger(domain.NewLink()), domain.ErrNotFound)
-}
-
-// R66: until a stop is made up for, nobody gets an answer about turns.
-func TestNoAnswerBeforeTheServerIsAwake(t *testing.T) {
-	t.Parallel()
-	uptime := mocks.NewMockUptimeUsecase(t)
-	uptime.EXPECT().Awake(mock.Anything).Return(errBroken)
-	students := usecase.NewStudentTurns(mocks.NewMockRepo(t), uptime, newWall().now)
-	_, err := students.Status(t.Context(), visit(roundOf(stored()), "code2"))
-	assert.ErrorIs(t, err, errBroken)
-}
-
-// The first request after a stop moves the periods to the moment the server is back. It must not
-// be refused for having arrived a second before that.
-func TestTheFirstRequestAfterAStop(t *testing.T) {
-	t.Parallel()
-	repo, uptime, clock := mocks.NewMockRepo(t), mocks.NewMockUptimeUsecase(t), newWall()
-	students := usecase.NewStudentTurns(repo, uptime, clock.now)
-	chart := stored()
-	round := roundOf(chart)
-	uptime.EXPECT().Awake(mock.Anything).RunAndReturn(func(context.Context) error {
-		clock.seconds += 301
-		round.Stopped(now, clock.seconds)
-		return nil
-	}).Once()
-	tx := expectTransaction(t, repo)
-	tx.EXPECT().Round(round.Link).Return(round, nil)
-	tx.EXPECT().Chart(chart.ID).Return(chart, nil)
-	expectBothSaved(tx, chart, round)
-
-	turn, err := students.Confirm(t.Context(), visit(round, "code2"), 2, 1)
-	require.NoError(t, err)
-	assert.Equal(t, domain.TurnSeated, turn.State)
 }

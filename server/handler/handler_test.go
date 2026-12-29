@@ -39,7 +39,6 @@ type site struct {
 	charts   *mocks.MockChartUsecase
 	rounds   *mocks.MockRoundUsecase
 	students *mocks.MockStudentTurnUsecase
-	uptime   *mocks.MockUptimeUsecase
 	settings handler.Settings
 	cookies  map[string]*http.Cookie
 }
@@ -52,7 +51,6 @@ func newSite(t *testing.T) *site {
 		charts:   mocks.NewMockChartUsecase(t),
 		rounds:   mocks.NewMockRoundUsecase(t),
 		students: mocks.NewMockStudentTurnUsecase(t),
-		uptime:   mocks.NewMockUptimeUsecase(t),
 		settings: handler.Settings{
 			ClientID:  "client",
 			WebOrigin: web,
@@ -68,7 +66,6 @@ func signedIn(t *testing.T, email string) *site {
 	s := newSite(t)
 	s.cookies[cookieName] = &http.Cookie{Name: cookieName, Value: "token"}
 	s.access.EXPECT().Verify(mock.Anything, "token").Return(email, nil)
-	s.uptime.EXPECT().Awake(mock.Anything).Return(nil).Maybe()
 	return s
 }
 
@@ -81,7 +78,6 @@ func (s *site) request(r *http.Request) *httptest.ResponseRecorder {
 		Charts:       s.charts,
 		Rounds:       s.rounds,
 		StudentTurns: s.students,
-		Uptime:       s.uptime,
 	}, s.settings)
 	w := httptest.NewRecorder()
 	h.Routes().ServeHTTP(w, r)

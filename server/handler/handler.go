@@ -15,7 +15,6 @@ type UseCases struct {
 	Charts       domain.ChartUsecase
 	Rounds       domain.RoundUsecase
 	StudentTurns domain.StudentTurnUsecase
-	Uptime       domain.UptimeUsecase
 }
 
 // Settings are what a Handler has to know about the site.

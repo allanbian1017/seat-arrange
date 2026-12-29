@@ -1,6 +1,6 @@
 # 0028: Use cases ask a clock of their own, and take no time as input
 
-- **Status:** Accepted, 2026-12-28
+- **Status:** Accepted, 2026-12-28. The last consequence, about `Uptime.Awake`, no longer applies since [0033](0033-no-new-period-after-a-server-stop.md)
 - **Decided by:** The user, in the review of the pull request. That each use case is given its clock when it is made, by Claude
 
 ## Context

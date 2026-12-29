@@ -18,7 +18,7 @@ func round(students int, limit, closes float64) *Round {
 	for i := range list {
 		list[i] = Student{StudentID: fmt.Sprint("s", i+1), Code: fmt.Sprint("code", i+1)}
 	}
-	r := New(list, at(0), at(closes), int64(limit*60), at(-60))
+	r := New(list, at(0), at(closes), int64(limit*60))
 	return &r
 }
 
@@ -136,51 +136,6 @@ func TestCancelledPickBetweenPeriods(t *testing.T) {
 	expectPeriod(t, r, "s3", 24, 34)
 }
 
-func TestServerStops(t *testing.T) { // R66
-	r := round(3, 10, 120)
-	r.Stopped(at(12), at(12)+10) // a restart of 10 seconds
-	expectPeriod(t, r, "s2", 10, 20)
-	r.Stopped(at(13), at(14)) // exactly 1 minute
-	expectPeriod(t, r, "s2", 10, 20)
-
-	r.Stopped(at(15), at(20))
-	for range 2 { // the same stop again
-		expectChoosing(t, r, 20, "s2")
-		expectPeriod(t, r, "s2", 20, 30)
-		expectPeriod(t, r, "s3", 30, 40)
-		expectPeriod(t, r, "s1", 40, 50) // missed the first period before the stop
-		r.Stopped(at(15), at(20)+30)
-	}
-}
-
-func TestLongStop(t *testing.T) { // 20 minutes: nobody loses a chance they did not have
-	r := round(3, 10, 120)
-	r.Stopped(at(-5), at(25))
-	expectPeriod(t, r, "s1", 25, 35)
-	for _, s := range r.Students {
-		if s.Misses != 0 {
-			t.Error(s.StudentID, "was counted as missing")
-		}
-	}
-	before := round(3, 10, 120)
-	before.Stopped(at(-50), at(-10)) // over before the opening
-	expectPeriod(t, before, "s1", 0, 10)
-
-	past := round(3, 10, 60)
-	past.Stopped(at(5), at(70)) // over after the closing time
-	if past.IsRunning() || past.EndReason != Closed || past.Find("s1").Misses != 0 {
-		t.Errorf("%+v", past)
-	}
-}
-
-func TestStopBetweenPeriods(t *testing.T) {
-	r := round(3, 10, 120)
-	r.Confirm("s1", 1, 1, at(2))
-	r.Stopped(at(5), at(12))
-	expectPeriod(t, r, "s2", 12, 22) // would have started at 10:10
-	expectPeriod(t, r, "s3", 22, 32)
-}
-
 func check(r *Round) error {
 	place := map[string]int{}
 	end := int64(0)
@@ -228,33 +183,15 @@ func TestRandomRounds(t *testing.T) {
 			from := now
 			now += int64(rnd.IntN(int(r.LimitSeconds)))
 			if rnd.IntN(12) == 0 {
-				r.Settle(from)
-				now += int64(rnd.IntN(3000))
-				choosing, misses := r.Choosing(from), 0
-				if choosing != "" {
-					misses = r.Find(choosing).Misses
-				}
-				r.Stopped(from, now)
-				if now-from > ShortStop && r.IsRunning() && choosing != "" {
-					if start, _, _ := r.Period(
-						choosing,
-					); start != now ||
-						r.Find(choosing).Misses != misses {
-						t.Fatalf("seed %d: the interrupted student got no full period", seed)
-					}
-				}
-			} else {
-				// One big step and two small ones have to agree.
-				other := r.copy()
-				other.Settle(from + (now-from)/2)
-				other.Settle(now)
-				r.Settle(now)
-				if !r.IsRunning() {
-					other.SettledAt = r.SettledAt // nothing is settled any more after the end
-				}
-				if !reflect.DeepEqual(r, other) {
-					t.Fatalf("seed %d: settling in steps differs:\n%+v\n%+v", seed, r, other)
-				}
+				now += int64(rnd.IntN(3000)) // nobody asked anything for several periods
+			}
+			// One big step and two small ones have to agree.
+			other := r.copy()
+			other.Settle(from + (now-from)/2)
+			other.Settle(now)
+			r.Settle(now)
+			if !reflect.DeepEqual(r, other) {
+				t.Fatalf("seed %d: settling in steps differs:\n%+v\n%+v", seed, r, other)
 			}
 			if id := r.Choosing(now); id != "" && rnd.IntN(3) == 0 {
 				r.Confirm(id, 1, 1, now)
