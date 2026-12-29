@@ -113,9 +113,11 @@ export function useChart(start: ChartAnswer) {
   const ask = useAsk();
   const [state, dispatch] = useReducer(update, start, (answer) => open(answer, null));
   const { plan, picked } = state;
-  /** Nobody can be moved, and the class list cannot change. */
+  /** The reason why nobody can be moved, and why the class list cannot change. */
   const why: 'turns' | 'locked' | null = isRunning(state.round) ? 'turns' : state.saved.allLocked ? 'locked' : null;
-  const frozen = why !== null;
+  /** The same while a newer chart waits: whatever is changed here would be lost. */
+  const behind = state.newer !== null;
+  const frozen = why !== null || behind;
   const seatName = (T: Words, i: number) => T.seatName(Math.floor(i / plan.cols) + 1, (i % plan.cols) + 1);
   const latest = useRef(plan);
   useLayoutEffect(() => { latest.current = plan; });
@@ -155,7 +157,7 @@ export function useChart(start: ChartAnswer) {
     pick,
     takeOff,
     seatStudent,
-    tweak: (next: Partial<Pick<Plan, 'title' | 'frontAtTop'>>) => { if (why !== 'turns') dispatch({ do: 'tweak', next }); },
+    tweak: (next: Partial<Pick<Plan, 'title' | 'frontAtTop'>>) => { if (why !== 'turns' && !behind) dispatch({ do: 'tweak', next }); },
     undo: () => { if (!frozen) dispatch({ do: 'undo' }); },
     redo: () => { if (!frozen) dispatch({ do: 'redo' }); },
     say: (note: Message | null) => dispatch({ do: 'say', note }),

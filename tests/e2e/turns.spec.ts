@@ -213,12 +213,13 @@ test('saving works while the page asks for news', async ({ page, teacher }) => {
   await page.locator('#title').fill('三年二班');
   let letGo = () => {};
   const held = new Promise<void>((done) => { letGo = done; });
+  let answered = () => {};
+  const old = new Promise<void>((done) => { answered = done; });
   const chart = /\/charts\/[^/]+$/;
-  const asked = page.waitForRequest(chart);
   // The server has answered already, so what is held back is the chart from before
-  await page.route(chart, async (route) => { const response = await route.fetch(); await held; await route.fulfill({ response }); }, { times: 1 });
+  await page.route(chart, async (route) => { const response = await route.fetch(); answered(); await held; await route.fulfill({ response }); }, { times: 1 });
   await comeBack(page);
-  await asked;
+  await old;
   await save(page);
   const late = page.waitForResponse(chart);
   letGo();
@@ -287,6 +288,9 @@ test('an old question cancels no newer pick', async ({ page, teacher, site }) =>
   const { chart } = await fromServer(page);
   const renewed = await elsewhere(page, '/turns/cancel', { revision: chart.revision, studentId });
   await confirmSeat(site, round, renewed.students[0]!.code, 2, 2);
+  // The page hears of it while the question is still open. The answer is still about what was asked.
+  await comeBack(page);
+  await expect(page.locator('#order li').first()).toContainText('已選第 2 橫排第 2 直排');
   await refusedAsOld(page);
   await expect(page.locator('#order li').first()).toContainText('已選第 2 橫排第 2 直排');
   await expect(page.locator('#new-code')).toHaveCount(0);
@@ -312,6 +316,50 @@ test('locking ends only the turns that are shown', async ({ page, teacher, site 
   await page.locator('#lock-all').click(); // now about the turns on screen
   await page.locator('#ask-yes').click();
   await expect(page.locator('#unlock-all')).toBeVisible();
+});
+
+test('nothing can be changed on an old page until the newest chart is loaded', async ({ page, teacher }) => { // R26, R33
+  await openSeated(page, teacher, 6);
+  await save(page);
+  const { chart } = await fromServer(page);
+  const saved = await page.request.put(`${api}/charts/${chart.id}`, { data: { ...contentOf(chart), title: '三年二班', revision: chart.revision } });
+  expect(saved.ok()).toBe(true);
+  await page.locator('#lock-all').click();
+  await expect(page.locator('#banner')).toContainText(languages['zh-Hant'].changedMeanwhile);
+  const off = ['shuffle', 'by-number', 'clear', 'edit-list', 'add-student', 'delete-students', 'undo', 'lock-all', 'choose-students', 'save'];
+  for (const button of off) await expect(page.locator(`#${button}`), button).toBeDisabled();
+  await expect(page.locator('#title')).toHaveAttribute('readonly');
+  await expect(page.locator('[data-front]:not([aria-pressed=true])')).toBeDisabled();
+  await page.locator('#show-newest').click();
+  await expect(page.locator('#title')).toHaveValue('三年二班');
+  await expect(page.locator('#shuffle')).toBeEnabled();
+});
+
+test('a refusal keeps who was being chosen', async ({ page, teacher }) => {
+  await choose(page, teacher);
+  await page.locator('#limit').fill('7');
+  await expect(page.locator('#turns-start')).toBeEnabled();
+  const { chart } = await fromServer(page);
+  const saved = await page.request.put(`${api}/charts/${chart.id}`, { data: { ...contentOf(chart), title: '三年二班', revision: chart.revision } });
+  expect(saved.ok()).toBe(true);
+  await page.locator('#turns-start').click();
+  await expect(page.locator('#banner')).toBeVisible();
+  await expect(page.locator('#order li')).toHaveCount(2);
+  await page.locator('.person', { hasText: 'S2' }).click(); // does nothing
+  await expect(page.locator('#order li')).toHaveCount(2);
+  await expect(page.locator('#limit')).toHaveValue('7');
+});
+
+test('turns whose time ran out while a question was open are simply over', async ({ page, teacher, site }) => { // R12
+  await choose(page, teacher);
+  const round = await start(page, site);
+  await page.locator('#turns-end').click();
+  await expect(page.locator('#ask-yes')).toBeVisible();
+  await site.later(round.closeAt - round.openAt + 1);
+  await page.locator('#ask-yes').click();
+  await expect(page.locator('#status')).toContainText('學生選位已結束。2 位學生沒有選位');
+  await expect(page.locator('#banner')).toHaveCount(0);
+  await expect(page.locator('#turns-end')).toHaveCount(0);
 });
 
 test('slips show only the time that is left', async ({ page, teacher, site }) => { // R64

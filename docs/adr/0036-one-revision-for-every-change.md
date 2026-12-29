@@ -13,7 +13,7 @@ A chart has a `revision` that goes up with every change to it or its round, also
 
 Every change a teacher makes to an open chart names the `revision` the page shows. For an action with a question, that is the one from when the question was asked. If it is not the stored one, the server changes nothing and answers `stale` with the newest chart. This is an optimistic lock, and `changeChart` in `server/usecase/chart.go` does it for all of them.
 
-The page then says that nothing was done, and asks the teacher to load the newest chart with a button. Until then it stays as it is, and the buttons for changes are off.
+The page then says that nothing was done, and asks the teacher to load the newest chart with a button. Until then it stays as it is, and nothing can be changed on it, because that would be lost.
 
 Deleting and restoring happen on the list of charts, which shows no revision. They only mark a chart and can be undone, so they name none. Deleting is still refused while turns run. They have a function of their own, so no number a page could send skips the check.
 
@@ -27,4 +27,4 @@ Deleting and restoring happen on the list of charts, which shows no revision. Th
 
 - One rule for everything, in one place. A new kind of change cannot leave it out, because `changeChart` asks for the revision.
 - A teacher is also refused if a student has chosen a seat in the few seconds since the page last heard news, or while a question was open. The teacher loads the newest chart and tries again. This is more likely with short time limits.
-- If the round ended by itself because its time ran out, nothing was stored, so the revision is the same. The server then answers `turns_ended`, and the page says the same.
+- If the round ended by itself because its time ran out, nothing was stored, so the revision is the same. The server then answers `turns_ended`, and the page shows that the turns are over.

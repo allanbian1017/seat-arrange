@@ -29,7 +29,10 @@ export function useSaving(chart: Chart, paused: boolean) {
     } catch (err) {
       const code = codeOf(err);
       if (code === 'unavailable' || code === 'signed_out' || code === 'not_found') setTrouble(code);
-      else if (err instanceof Refused && err.answer.chart) { // this page was behind, and the newest chart came along
+      else if (err instanceof Refused && code === 'turns_ended') { // their time ran out, and nothing else has changed
+        setTrouble(null);
+        chart.news(err.answer as unknown as ChartAnswer);
+      } else if (err instanceof Refused && err.answer.chart) { // this page was behind, and the newest chart came along
         setTrouble(null);
         chart.wasBehind(err.answer as unknown as ChartAnswer);
       } else if (code === 'cannot_start' || code === 'too_far') return err as Refused;

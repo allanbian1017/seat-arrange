@@ -71,7 +71,7 @@ export function Foot({ chart }: { chart: Chart }) {
   else text = T.seatCount(plan.seats.length);
 
   const front = (top: boolean, name: ReactNode) => (
-    <button type="button" data-front={top ? 'top' : 'bottom'} aria-pressed={plan.frontAtTop === top} disabled={chart.why === 'turns'} onClick={() => chart.tweak({ frontAtTop: top })}>
+    <button type="button" data-front={top ? 'top' : 'bottom'} aria-pressed={plan.frontAtTop === top} disabled={chart.why === 'turns' || !!chart.newer} onClick={() => chart.tweak({ frontAtTop: top })}>
       {name}
     </button>
   );

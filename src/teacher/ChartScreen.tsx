@@ -52,7 +52,7 @@ function ChartScreen({ start }: { start: ChartAnswer }) {
   const { plan, dirty } = real;
   // Students being chosen for student turns, in order. Meanwhile a click chooses, and nothing else works.
   const [chosen, setChosen] = useState<string[] | null>(null);
-  const order = real.frozen ? [] : chosen?.filter((id) => real.person(id)) ?? [];
+  const order = real.why ? [] : chosen?.filter((id) => real.person(id)) ?? [];
   async function choose(id: string) {
     if (order.includes(id)) return setChosen(order.filter((x) => x !== id));
     const who = real.person(id);
@@ -60,11 +60,12 @@ function ChartScreen({ start }: { start: ChartAnswer }) {
     if (plan.seats.includes(id) && !await real.freeSeat(who)) return; // R37
     setChosen([...order, id]);
   }
-  const choosing = chosen !== null && !real.frozen;
+  const choosing = chosen !== null && !real.why;
+  const mayChoose = () => !saving.starting && !real.newer;
   const chart: Chart = !choosing ? real : {
     ...real, frozen: true, why: 'choosing', canUndo: false, canRedo: false, undo: () => {}, redo: () => {},
-    clickPerson: (id) => { if (!saving.starting) choose(id); },
-    clickSeat: (i) => { real.focusOn(i); const id = plan.seats[i]; if (id && !saving.starting) choose(id); },
+    clickPerson: (id) => { if (mayChoose()) choose(id); },
+    clickSeat: (i) => { real.focusOn(i); const id = plan.seats[i]; if (id && mayChoose()) choose(id); },
     takeOff: () => {},
     tweak: (next) => { if (!saving.starting) real.tweak(next); },
   };
@@ -133,7 +134,7 @@ function ChartScreen({ start }: { start: ChartAnswer }) {
         <h1 className="title">
           <input
             id="title" aria-label={T.className} placeholder={T.className} maxLength={80} autoComplete="off" spellCheck={false}
-            readOnly={running !== null || saving.starting} value={plan.title} onChange={(e) => chart.tweak({ title: e.target.value })}
+            readOnly={running !== null || saving.starting || !!chart.newer} value={plan.title} onChange={(e) => chart.tweak({ title: e.target.value })}
             onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
           />
         </h1>
