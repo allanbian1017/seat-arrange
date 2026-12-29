@@ -194,6 +194,37 @@ test('turns start only with the periods that are shown', async ({ page, teacher 
   await expect(page.locator('#turns-start')).toBeEnabled();
 });
 
+test('a refusal to start goes away with the next change', async ({ page, teacher, site }) => {
+  await choose(page, teacher);
+  await expect(page.locator('#turns-start')).toBeEnabled();
+  const now = await site.later(3600); // the opening time passes while the page is open
+  await page.locator('#turns-start').click();
+  await expect(page.locator('#turns-problems .issue')).toHaveText(languages['zh-Hant'].problems.open_past());
+  await page.locator('#opens').fill(toBox(now + 3600));
+  await expect(page.locator('#turns-start')).toBeEnabled();
+  await expect(page.locator('#turns-problems .issue')).toHaveCount(0);
+});
+
+test('saving works while the page asks for news', async ({ page, teacher }) => {
+  await openSeated(page, teacher, 6);
+  await save(page);
+  await page.locator('#title').fill('三年二班');
+  let letGo = () => {};
+  const held = new Promise<void>((done) => { letGo = done; });
+  const chart = /\/charts\/[^/]+$/;
+  const asked = page.waitForRequest(chart);
+  // The server has answered already, so what is held back is the chart from before
+  await page.route(chart, async (route) => { const response = await route.fetch(); await held; await route.fulfill({ response }); }, { times: 1 });
+  await comeBack(page);
+  await asked;
+  await save(page);
+  const late = page.waitForResponse(chart);
+  letGo();
+  await late;
+  await expect(page.locator('#title')).toHaveValue('三年二班');
+  expect((await fromServer(page)).chart.title).toBe('三年二班');
+});
+
 test('an action works while the page asks for news', async ({ page, teacher, site }) => {
   await choose(page, teacher);
   const round = await start(page, site);
