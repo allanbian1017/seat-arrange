@@ -27,6 +27,7 @@ func rules() []rule {
 		{"constructor", "0027", missingConstructors},
 		{"pointer", "0035", comparedPointers},
 		{"revision", "0036", revisionsUsedInCode},
+		{"roundchart", "0036", roundsSavedAlone},
 	}
 }
 
@@ -364,5 +365,38 @@ func revisionsUsedInCode(s source) (found []broken) {
 		}
 		return true
 	})
+	return found
+}
+
+// The revision of a chart also stands for its round, so both are saved together.
+func roundsSavedAlone(s source) (found []broken) {
+	if s.layer != "usecase" {
+		return nil
+	}
+	for _, d := range s.file.Decls {
+		var rounds []broken
+		withChart := false
+		ast.Inspect(d, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			to, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			switch to.Sel.Name {
+			case "SaveChart":
+				withChart = true
+			case "SaveRound", "CreateRound":
+				rounds = append(rounds, broken{to.Sel.Pos(), to.Sel.Name +
+					" is called without SaveChart, so the chart keeps its revision; save both"})
+			}
+			return true
+		})
+		if !withChart {
+			found = append(found, rounds...)
+		}
+	}
 	return found
 }

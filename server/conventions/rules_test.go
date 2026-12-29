@@ -173,6 +173,19 @@ func TestRulesFindMistakes(t *testing.T) {
 			func isNew(c *Chart) bool { return c.Revision == 0 }`,
 			nil,
 		},
+
+		{
+			"roundchart", "usecase/access.go", `
+			type Tx interface { SaveRound(); CreateRound() }
+			func remove(tx Tx) { tx.SaveRound(); func() { tx.CreateRound() }() }`,
+			[]string{"SaveRound", "CreateRound"},
+		},
+		{
+			"roundchart", "usecase/chart.go", `
+			type Tx interface { SaveChart(); SaveRound() }
+			func change(tx Tx) { tx.SaveChart(); tx.SaveRound() }`,
+			nil,
+		},
 	}
 	known, tested := map[string]rule{}, map[string]bool{}
 	for _, r := range rules() {

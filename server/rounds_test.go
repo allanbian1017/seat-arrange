@@ -309,12 +309,16 @@ func TestRemovingTheTeacherEndsTurns(t *testing.T) { // R52
 	t.Parallel()
 	g := play(t, 0, 60*minutes, "s1", "s2")
 	g.confirm("s1", 1, 1)
+	g.refresh()
+	old := edit(g.chart, nil)
 	g.world.teacher(admin).ok("DELETE", "/teachers", object{"email": lin})
 	g.expect("s1", "seated")
 	g.expect("s2", "ended")
 	g.teacher = g.world.teacher(lin)
 	g.expectSeats("s1 - - - - -")
 	assert.Equal(t, "teacher_removed", g.round["endReason"])
+	// Added again, the teacher may still have the page from before (R26).
+	g.teacher.refused("POST", g.path+"/lock", old, http.StatusConflict, "stale")
 }
 
 func TestAnOldLinkSaysClosed(t *testing.T) { // R35

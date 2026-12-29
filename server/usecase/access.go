@@ -160,7 +160,20 @@ func (a *Access) RemoveTeacher(ctx context.Context, address string) error {
 		if err != nil {
 			return err
 		}
+		charts := make([]*domain.Chart, len(running)) // read before anything is stored
 		for i := range running {
+			charts[i], err = tx.Chart(running[i].ChartID)
+			if err != nil && !errors.Is(err, domain.ErrNotFound) { // erased by hand, see ADR 0030
+				return err
+			}
+		}
+		for i, chart := range charts {
+			if chart != nil {
+				chart.UpdatedAt = now
+				if err := tx.SaveChart(chart); err != nil {
+					return err
+				}
+			}
 			running[i].Settle(now)
 			running[i].End(turns.TeacherRemoved)
 			if err := tx.SaveRound(&running[i]); err != nil {

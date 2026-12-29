@@ -260,13 +260,17 @@ func TestRemovingATeacherEndsTheirTurns(t *testing.T) { // R52
 	t.Parallel()
 	access, repo, _ := newAccess(t)
 	tx := expectTransaction(t, repo)
-	running := roundOf(stored())
+	chart, erased := stored(), stored()
+	rounds := []domain.Round{*roundOf(chart), *roundOf(erased)}
 	tx.EXPECT().Teacher(lin).Return(&domain.Teacher{Email: lin}, nil)
-	tx.EXPECT().RunningRoundsOf(lin).Return([]domain.Round{*running}, nil)
+	tx.EXPECT().RunningRoundsOf(lin).Return(rounds, nil)
+	tx.EXPECT().Chart(chart.ID).Return(chart, nil)
+	tx.EXPECT().Chart(erased.ID).Return(nil, domain.ErrNotFound)
+	tx.EXPECT().SaveChart(chart).Return(nil).Once() // for its revision (ADR 0036)
 	tx.EXPECT().SaveRound(mock.Anything).Return(nil).Run(func(round *domain.Round) {
 		assert.Equal(t, turns.Ended, round.Status)
 		assert.Equal(t, turns.TeacherRemoved, round.EndReason)
-	}).Once()
+	}).Times(len(rounds))
 	tx.EXPECT().SaveTeacher(mock.Anything).Return(nil)
 	require.NoError(t, access.RemoveTeacher(t.Context(), lin))
 }
