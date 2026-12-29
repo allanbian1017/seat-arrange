@@ -5,9 +5,14 @@ package repo
 
 import (
 	"context"
+	"errors"
 
 	"seats/domain"
 )
+
+// ErrOutdated means that nothing was stored, because a chart has changed since the revision that
+// was to be replaced.
+var ErrOutdated = errors.New("the chart has changed since")
 
 // Repo is where everything is stored. Firestore implements it.
 type Repo interface {
@@ -20,6 +25,7 @@ type Repo interface {
 
 	// ChartsOf leaves out the students and seats.
 	ChartsOf(ctx context.Context, owner string) ([]domain.Chart, error)
+	// CreateChart gives the chart its first revision.
 	CreateChart(ctx context.Context, chart *domain.Chart) error
 	Teachers(ctx context.Context) ([]domain.Teacher, error)
 }
@@ -38,6 +44,9 @@ type Tx interface {
 
 	RunningRoundsOf(owner string) ([]domain.Round, error)
 
+	// SaveChart replaces the revision named in chart, and no other: the database compares them,
+	// and Transaction then answers ErrOutdated. For a number that never was a revision it may be
+	// another error. Once everything is stored, chart has its new revision.
 	SaveChart(chart *domain.Chart) error
 	CreateRound(round *domain.Round) error
 	SaveRound(round *domain.Round) error

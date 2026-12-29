@@ -44,6 +44,24 @@ func expectTransaction(t *testing.T, stored *mocks.MockRepo) *mocks.MockTx {
 	return tx
 }
 
+// expectOutdated is a database whose chart has changed since the page got it. It notices that when
+// the change is stored: saved has to name the revision of the page, which is not the newest.
+func expectOutdated(t *testing.T, stored *mocks.MockRepo, revision int64) *mocks.MockTx {
+	t.Helper()
+	tx := mocks.NewMockTx(t)
+	stored.EXPECT().Transaction(mock.Anything, mock.Anything).
+		RunAndReturn(func(_ context.Context, change func(repo.Tx) error) error {
+			if err := change(tx); err != nil {
+				return err
+			}
+			return repo.ErrOutdated
+		})
+	tx.EXPECT().SaveChart(mock.MatchedBy(func(chart *domain.Chart) bool {
+		return chart.Revision == revision
+	})).Return(nil)
+	return tx
+}
+
 // requireRefusal checks that err is a refusal the page can explain, and returns its detail.
 func requireRefusal(t *testing.T, err error, kind domain.Kind, code string) any {
 	t.Helper()

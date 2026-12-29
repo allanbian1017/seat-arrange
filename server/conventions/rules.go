@@ -26,6 +26,7 @@ func rules() []rule {
 		{"middleware", "0035", misplacedMiddleware},
 		{"constructor", "0027", missingConstructors},
 		{"pointer", "0035", comparedPointers},
+		{"revision", "0036", revisionsUsedInCode},
 	}
 }
 
@@ -333,6 +334,33 @@ func comparedPointers(s source) (found []broken) {
 		if ok && (c.Op == token.EQL || c.Op == token.NEQ) && isPointer(c.X) && isPointer(c.Y) {
 			found = append(found, broken{c.OpPos, c.Op.String() +
 				" compares two pointers, not what they point to; compare what identifies the two"})
+		}
+		return true
+	})
+	return found
+}
+
+// The database compares the revision when it stores a chart, and gives it the next one.
+func revisionsUsedInCode(s source) (found []broken) {
+	if s.layer == "repo" {
+		return nil
+	}
+	isRevision := func(e ast.Expr) bool {
+		field, ok := e.(*ast.SelectorExpr)
+		return ok && field.Sel.Name == "Revision"
+	}
+	ast.Inspect(s.file, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.BinaryExpr:
+			if isRevision(n.X) || isRevision(n.Y) {
+				found = append(found, broken{n.OpPos, "Revision is used with " + n.Op.String() +
+					" here; save with the one the page shows, and the database compares it"})
+			}
+		case *ast.IncDecStmt:
+			if isRevision(n.X) {
+				found = append(found, broken{n.TokPos,
+					"Revision is counted here; the database gives a new one when it saves"})
+			}
 		}
 		return true
 	})

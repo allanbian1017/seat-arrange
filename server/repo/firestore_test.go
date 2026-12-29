@@ -2,6 +2,7 @@ package repo_test
 
 import (
 	"errors"
+	"math"
 	"os"
 	"reflect"
 	"strings"
@@ -67,6 +68,13 @@ func create(t *testing.T, r *repo.Firestore, charts ...*domain.Chart) {
 	}
 }
 
+func saveChart(t *testing.T, r *repo.Firestore, chart *domain.Chart) {
+	t.Helper()
+	require.NoError(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
+		return tx.SaveChart(chart)
+	}))
+}
+
 func saveTeachers(t *testing.T, r *repo.Firestore, teachers ...*domain.Teacher) {
 	t.Helper()
 	require.NoError(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
@@ -121,9 +129,12 @@ func TestEveryFieldIsStored(t *testing.T) {
 	createRounds(t, r, round)
 	saveTeachers(t, r, teacher)
 	reader := r.Read(t.Context())
-	gotChart, err := reader.Chart(chart.ID)
-	require.NoError(t, err)
-	assert.Equal(t, chart, gotChart)
+	for _, how := range []string{"created", "saved"} {
+		gotChart, err := reader.Chart(chart.ID)
+		require.NoError(t, err)
+		assert.Equal(t, chart, gotChart, how)
+		saveChart(t, r, chart)
+	}
 	gotRound, err := reader.Round(round.Link)
 	require.NoError(t, err)
 	assert.Equal(t, round, gotRound)
@@ -264,6 +275,7 @@ func TestChartsOf(t *testing.T) {
 	assert.Equal(t, []domain.Chart{{
 		Content:   domain.Content{Title: deleted.Title}, // no students
 		ID:        deleted.ID,
+		Revision:  deleted.Revision,
 		UpdatedAt: now,
 		DeletedAt: deleted.DeletedAt,
 	}}, list)
@@ -306,7 +318,7 @@ func TestTransactionsAtTheSameMomentDoNotMix(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				found.Revision++
+				found.Cols++
 				return tx.SaveChart(found)
 			}))
 		})
@@ -314,5 +326,51 @@ func TestTransactionsAtTheSameMomentDoNotMix(t *testing.T) {
 	wait.Wait()
 	got, err := r.Read(t.Context()).Chart(chart.ID)
 	require.NoError(t, err)
-	assert.Equal(t, int64(1+times), got.Revision)
+	assert.Equal(t, chart.Cols+times, got.Cols)
+}
+
+// The database compares the revisions, so nothing in our own code can forget it (ADR 0036).
+func TestOnlyTheNewestRevisionIsReplaced(t *testing.T) {
+	t.Parallel()
+	r := newRepo(t)
+	chart := chartOf(lin)
+	create(t, r, chart)
+	old := chart.Revision
+	saveChart(t, r, chart) // changes nothing in it, but maybe in its round
+	newest := chart.Revision
+	require.Greater(t, newest, old)
+
+	replace := func(revision int64) error {
+		outdated, round := chartOf(lin), roundOf(chart)
+		outdated.ID, outdated.Title, outdated.Revision = chart.ID, "old", revision
+		err := r.Transaction(t.Context(), func(tx repo.Tx) error {
+			if err := tx.CreateRound(round); err != nil {
+				return err
+			}
+			return tx.SaveChart(outdated)
+		})
+		_, missing := r.Read(t.Context()).Round(round.Link)
+		require.ErrorIs(t, missing, domain.ErrNotFound, "stored without its chart")
+		return err
+	}
+	for _, revision := range []int64{old, newest - 1} {
+		require.ErrorIs(t, replace(revision), repo.ErrOutdated, revision)
+	}
+	for _, never := range []int64{math.MinInt64, -1, 0, newest + 1, math.MaxInt64} {
+		require.Error(t, replace(never), never)
+	}
+	got, err := r.Read(t.Context()).Chart(chart.ID)
+	require.NoError(t, err)
+	assert.Equal(t, chart, got)
+
+	round := roundOf(chart)
+	require.NoError(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
+		if err := tx.CreateRound(round); err != nil {
+			return err
+		}
+		return tx.SaveChart(chart)
+	}))
+	got, err = r.Read(t.Context()).Chart(chart.ID)
+	require.NoError(t, err)
+	assert.Equal(t, got.Revision, chart.Revision, "whatever else was stored with it")
 }

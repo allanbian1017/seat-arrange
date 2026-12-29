@@ -64,7 +64,7 @@ func TestCreate(t *testing.T) {
 	assert.Same(t, kept, state.Chart)
 	assert.True(t, domain.ValidID(kept.ID))
 	assert.Equal(t, &domain.Chart{
-		Content: content(), ID: kept.ID, Owner: lin, Revision: 1, UpdatedAt: now,
+		Content: content(), ID: kept.ID, Owner: lin, UpdatedAt: now,
 	}, kept)
 }
 
@@ -85,46 +85,33 @@ func TestSave(t *testing.T) {
 	bad := content()
 	bad.Seats = nil
 	tests := []struct {
-		name     string
-		stored   func(chart *domain.Chart)
-		in       domain.Content
-		revision int64
-		kind     domain.Kind
-		code     string
-		detail   func(chart *domain.Chart) any
+		name   string
+		stored func(chart *domain.Chart)
+		in     domain.Content
+		kind   domain.Kind
+		code   string
+		detail any
 	}{
-		{name: "the newest copy", in: moved(), revision: 7},
+		{name: "moved", in: moved()},
 		{
-			name:     "an old copy",
-			in:       moved(),
-			revision: 6,
-			kind:     domain.Conflict,
-			code:     "stale", // R26
-			detail: func(chart *domain.Chart) any {
-				return &domain.ChartState{Chart: chart, Now: now}
-			},
-		},
-		{
-			name: "a bad chart", in: bad, revision: 7, kind: domain.Invalid, code: "invalid",
-			detail: func(*domain.Chart) any { return domain.Problem("seats") },
+			name: "a bad chart", in: bad, kind: domain.Invalid, code: "invalid",
+			detail: domain.Problem("seats"),
 		},
 		{
 			name: "a deleted chart", stored: func(c *domain.Chart) { c.DeletedAt = new(now) },
-			in: moved(), revision: 7, kind: domain.NotFound, code: "not_found",
+			in: moved(), kind: domain.NotFound, code: "not_found",
 		},
 		{
-			name:     "a move while all is locked",
-			stored:   func(c *domain.Chart) { c.AllLocked = true },
-			in:       moved(),
-			revision: 7,
-			kind:     domain.Conflict,
-			code:     "all_locked", // R59
+			name:   "a move while all is locked",
+			stored: func(c *domain.Chart) { c.AllLocked = true },
+			in:     moved(),
+			kind:   domain.Conflict,
+			code:   "all_locked", // R59
 		},
 		{
-			name:     "a new title while all is locked",
-			stored:   func(c *domain.Chart) { c.AllLocked = true },
-			in:       renamed,
-			revision: 7,
+			name:   "a new title while all is locked",
+			stored: func(c *domain.Chart) { c.AllLocked = true },
+			in:     renamed,
 		},
 	}
 	for _, tt := range tests {
@@ -140,18 +127,17 @@ func TestSave(t *testing.T) {
 			if tt.code == "" {
 				tx.EXPECT().SaveChart(chart).Return(nil)
 			}
-			in := &domain.SavedChart{Content: tt.in, Revision: tt.revision}
+			in := &domain.SavedChart{Content: tt.in, Revision: 7}
 			state, err := charts.Save(t.Context(), byLin(), chart.ID, in)
 			if tt.code != "" {
 				detail := requireRefusal(t, err, tt.kind, tt.code)
 				if tt.detail != nil {
-					assert.Equal(t, tt.detail(chart), detail)
+					assert.Equal(t, tt.detail, detail)
 				}
 				return
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.in, state.Chart.Content)
-			assert.Equal(t, int64(8), state.Chart.Revision)
 			assert.Equal(t, now, state.Chart.UpdatedAt)
 		})
 	}
@@ -171,9 +157,6 @@ func TestLockAndUnlock(t *testing.T) {
 	assert.True(t, state.Chart.AllLocked)
 	assert.Equal(t, moved(), state.Chart.Content)
 
-	_, err = charts.Unlock(t.Context(), byLin(), chart.ID, in)
-	requireRefusal(t, err, domain.Conflict, "stale")
-	in.Revision = state.Chart.Revision
 	state, err = charts.Unlock(t.Context(), byLin(), chart.ID, in)
 	require.NoError(t, err)
 	assert.False(t, state.Chart.AllLocked)

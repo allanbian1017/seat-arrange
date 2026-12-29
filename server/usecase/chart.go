@@ -72,8 +72,8 @@ func load(
 
 type changeFunc func(tx repo.Tx, s *domain.ChartState) error
 
-// changeChart changes a chart that is open on a page. It refuses if the chart has changed since
-// the page got it, whatever the change was (ADR 0036).
+// changeChart changes a chart that is open on a page. It replaces only the revision the page
+// shows. The database checks that when it stores the change, whatever it was (ADR 0036).
 func changeChart(
 	ctx context.Context,
 	store repo.Repo,
@@ -86,16 +86,25 @@ func changeChart(
 		if s.Chart.DeletedAt != nil {
 			return domain.ErrNotFound
 		}
-		if shown.Revision != s.Chart.Revision {
-			return refuse(s, "stale") // R26
+		if err := change(tx, s); err != nil {
+			return err
 		}
-		return change(tx, s)
+		s.Chart.Revision = shown.Revision
+		return nil
 	}
-	return storeChange(ctx, store, now, by, shown.ID, checked)
+	done, err := storeChange(ctx, store, now, by, shown.ID, checked)
+	if !errors.Is(err, repo.ErrOutdated) {
+		return done, err
+	}
+	newest, err := load(store.Read(ctx), by, shown.ID, now)
+	if err != nil {
+		return nil, err
+	}
+	return nil, refuse(newest, "stale") // R26
 }
 
-// storeChange stores a chart and its round all or nothing, and returns the result. It does not
-// check how new the page is, so use changeChart for a chart that is open.
+// storeChange stores a chart and its round all or nothing, and returns the result. It replaces the
+// newest revision unless change names another, so use changeChart for a chart that is open.
 func storeChange(
 	ctx context.Context,
 	store repo.Repo,
@@ -114,7 +123,6 @@ func storeChange(
 		if err := change(tx, s); err != nil {
 			return err
 		}
-		s.Chart.Revision++
 		s.Chart.UpdatedAt = now
 		s.Chart.Normalize()
 		done = s
@@ -185,7 +193,6 @@ func (c *Charts) Create(
 		Content:   in,
 		ID:        domain.NewID(),
 		Owner:     by.Email,
-		Revision:  1,
 		UpdatedAt: now,
 	}
 	chart.Normalize()

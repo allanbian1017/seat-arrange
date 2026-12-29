@@ -220,12 +220,41 @@ func TestAtTheSameMoment(t *testing.T) {
 	}
 }
 
+// The database refuses it, whatever the teacher does (ADR 0036).
+func TestAnOldPageChangesNothing(t *testing.T) { // R26
+	t.Parallel()
+	g := play(t, 1, 60*minutes, "s1", "s2")
+	refused := func(method, what string, in object) {
+		t.Helper()
+		before := g.teacher.ok("GET", g.path, nil)
+		a := g.teacher.refused(method, g.path+what, in, http.StatusConflict, "stale")
+		assert.Equal(t, before["chart"], a.body["chart"], what)
+		assert.Equal(t, before["round"], a.body["round"], what)
+		assert.Equal(t, before, g.teacher.ok("GET", g.path, nil), what)
+	}
+
+	g.confirm("s1", 1, 1)
+	old := g.chart["revision"]
+	refused("POST", "/turns/cancel", object{"revision": old, "studentId": "s1"})
+	refused("POST", "/turns/closing", object{"revision": old, "closeAt": start + 90*minutes})
+	refused("POST", "/turns/end", object{"revision": old})
+	refused("POST", "/lock", edit(g.chart, nil))
+
+	g.change("end", object{})
+	outdated := edit(g.chart, nil)
+	g.teacher.ok("PUT", g.path, edit(g.chart, object{"title": "new"}))
+	refused("PUT", "", outdated)
+	refused("POST", "/lock", outdated)
+	refused("POST", "/unlock", outdated)
+	refused("POST", "/turns", turnsFor(outdated, 0, 60*minutes, "s2"))
+}
+
 func TestLockingAndStartingAgain(t *testing.T) {
 	t.Parallel()
 	g := play(t, 1, 60*minutes, "s1", "s2")
 	old, link := edit(g.chart, nil), g.link
 	g.confirm("s1", 1, 1)
-	g.teacher.refused("PUT", g.path, old, http.StatusConflict, "stale") // s1 has chosen since
+	// s1 has chosen since
 	g.teacher.refused("POST", g.path+"/lock", old, http.StatusConflict, "stale")
 	g.refresh()
 	newest := edit(g.chart, nil)

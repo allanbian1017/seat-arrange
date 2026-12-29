@@ -154,6 +154,25 @@ func TestRulesFindMistakes(t *testing.T) {
 			func same(a, b *round) bool { return a != nil && nil != b && a.link == b.link }`,
 			nil,
 		},
+
+		{
+			"revision", "usecase/chart.go", `
+			type Chart struct { Revision int64 }
+			func save(shown int64, c *Chart) bool { c.Revision++; return shown != c.Revision }`,
+			[]string{"counted", "!="},
+		},
+		{
+			"revision", "usecase/chart.go", `
+			type Chart struct { Revision int64 }
+			func save(shown int64, c *Chart) { c.Revision = shown }`,
+			nil,
+		},
+		{
+			"revision", "repo/firestore.go", `
+			type Chart struct { Revision int64 }
+			func isNew(c *Chart) bool { return c.Revision == 0 }`,
+			nil,
+		},
 	}
 	known, tested := map[string]rule{}, map[string]bool{}
 	for _, r := range rules() {
