@@ -38,6 +38,11 @@ case ${1:-} in
   install)
     version=${2:?version}
     old=$(current)
+    # An older one would count as the first to remove. It can come late, if someone else deployed while it was built.
+    if [ -n "$old" ] && [[ ! "$version" > "$old" ]]; then
+      echo "$version is not newer than $old, which is running. So nothing was changed. Run npm run deploy again." >&2
+      exit 1
+    fi
     here=$(cd "$(dirname "$0")" && pwd)
     mkdir -p "$root/versions/$version"
     cp -R "$here/." "$root/versions/$version/"

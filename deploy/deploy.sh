@@ -19,7 +19,7 @@ release() { on_machine "sudo bash /opt/seats/current/release.sh $1"; }
 back() {
   signed_in
   local before old website api
-  before=$(release before)
+  before=$(answer_of_machine "sudo bash /opt/seats/current/release.sh before")
   read -r old website api <<<"$before"
   if [ "$api" != "$API_ORIGIN" ]; then
     echo "The website of $old asks $api, but the server is now at $API_ORIGIN. So nothing was changed. To use that version again, run: git checkout ${old##*-} && npm ci && npm run deploy" >&2
@@ -52,7 +52,8 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 signed_in
 # By the clock of the machine, whichever computer this is: versions are sorted by their names.
-time=$(on_machine "date -u +%Y%m%d-%H%M%S")
+time=$(answer_of_machine "date -u +%Y%m%d-%H%M%S")
+[[ $time =~ ^[0-9]{8}-[0-9]{6}$ ]] || { echo "The machine did not say what time it is, but: $time" >&2; exit 1; }
 version="$time-$(git rev-parse --short HEAD)"
 
 echo "== Building $version"

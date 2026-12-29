@@ -38,3 +38,5 @@ MACHINE=seats
 gc() { gcloud --project="$PROJECT" --quiet "$@"; }
 # Runs a command on the machine. The connection goes through Google's sign-in; no port is open to the internet.
 on_machine() { gc compute ssh "$MACHINE" --zone="$ZONE" --tunnel-through-iap --command="$1"; }
+# The last line a command there answers with. On a new computer, gcloud first makes a key and says so in lines before it.
+answer_of_machine() { on_machine "$1" | tail -n 1; }

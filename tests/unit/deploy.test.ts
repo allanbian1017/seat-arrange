@@ -67,6 +67,16 @@ test('a new version runs, and the last three are kept', (t) => {
   assert.deepEqual(m.list(), ['20270104-d  (running)', '20270103-c', '20270102-b']);
 });
 
+test('a version that arrives after a newer one changes nothing', (t) => { // it would be the first to be removed, while it runs
+  const m = machine(t);
+  for (const v of ['20270102-a', '20270103-b', '20270104-c']) { m.install(v); m.online(v); }
+  const { status, stderr } = m.install('20270101-d');
+  assert.equal(status, 1);
+  assert.match(stderr, /not newer than 20270104-c/);
+  assert.equal(m.up(), '20270104-c');
+  assert.deepEqual(m.list(), ['20270104-c  (running)', '20270103-b', '20270102-a']);
+});
+
 test('after going back, the next version follows the one that ran, not the ones left behind', (t) => {
   const m = machine(t);
   for (const v of ['20270101-a', '20270102-b', '20270103-c']) { m.install(v); m.online(v); }
@@ -145,8 +155,10 @@ const onComputer = programs({
   sleep: ':',
   npm: log('build for $VITE_API_ORIGIN'),
   curl: `echo "$*" | grep -q https://api-seat.example.com/healthz && printf '{"version":"%s"}' "$(cat "$HERE/up")"`,
-  gcloud: `case "$*" in
-      *"date -u"*) echo 20270102-030405 ;;
+  // On a new computer it makes a key first, and says so where the answer comes.
+  gcloud: `echo "Generating public/private rsa key pair."
+    case "$*" in
+      *"date -u"*) [ -e "$HERE/no-time" ] || echo 20270102-030405 ;;
       *" install "*) cat >/dev/null; echo "$*" | sed 's/.* install \\([^ ]*\\) .*/\\1/' > "$HERE/up"; ${log('server install $(cat "$HERE/up")')} ;;
       *"release.sh before") [ ! -e "$HERE/nothing-before" ] || { echo "There is no version before 20270102-b." >&2; exit 1; }
         echo "20270101-a id-of-20270101-a https://api-seat.example.com" ;;
@@ -177,7 +189,7 @@ function computer(t: TestContext, settings: Record<string, string> = {}) {
   };
   writeFileSync(join(dir, 'deploy/settings'), Object.entries(all).map(([name, value]) => `${name}=${value}\n`).join(''));
   return {
-    set: (name: 'signed-out' | 'website-broken' | 'website-declined' | 'note-broken' | 'nothing-before') => writeFileSync(join(dir, name), ''),
+    set: (name: 'signed-out' | 'website-broken' | 'website-declined' | 'note-broken' | 'nothing-before' | 'no-time') => writeFileSync(join(dir, name), ''),
     noTunnel: () => { bin = `${withoutTunnel}:${onComputer}`; },
     /** A test is no terminal, so it says that it has checked the address. */
     run: (...args: string[]) => run(['bash', join(dir, 'deploy/deploy.sh'), ...args], { ADDRESS_CHECKED: 'yes' }),
@@ -195,6 +207,15 @@ test('the server goes online first, then the website that belongs to it, named b
   const { status, log } = computer(t).run();
   assert.equal(status, 0);
   assert.deepEqual(log, ['build for https://api-seat.example.com', 'server install 20270102-030405-abc1234', 'website seat.example.com', 'noted id-of-new https://api-seat.example.com']);
+});
+
+test('nothing is built if the machine does not say what time it is', (t) => {
+  const c = computer(t);
+  c.set('no-time');
+  const { status, stderr, log } = c.run();
+  assert.equal(status, 1);
+  assert.match(stderr, /did not say what time it is/);
+  assert.deepEqual(log, []);
 });
 
 test('the website stays as it is while the new server cannot be reached', (t) => {
