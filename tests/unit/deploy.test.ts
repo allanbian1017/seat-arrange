@@ -247,7 +247,7 @@ test('going back takes the website first, then the server, both to the same vers
 test('going back to a website that asks another address changes nothing', (t) => {
   const { status, stderr, log } = computer(t, { API_ORIGIN: 'https://api2.example.com' }).run('back');
   assert.equal(status, 1);
-  assert.match(stderr, /asks https:\/\/api-seat\.example\.com, but the server is now at https:\/\/api2\.example\.com[\s\S]*git checkout a;/);
+  assert.match(stderr, /asks https:\/\/api-seat\.example\.com, but the server is now at https:\/\/api2\.example\.com[\s\S]*git checkout a && npm ci && npm run deploy/);
   assert.deepEqual(log, []);
 });
 

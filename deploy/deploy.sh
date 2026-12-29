@@ -22,7 +22,7 @@ back() {
   before=$(release before)
   read -r old website api <<<"$before"
   if [ "$api" != "$API_ORIGIN" ]; then
-    echo "The website of $old asks $api, but the server is now at $API_ORIGIN. So nothing was changed. To use that version again, run: git checkout ${old##*-}; npm ci; npm run deploy" >&2
+    echo "The website of $old asks $api, but the server is now at $API_ORIGIN. So nothing was changed. To use that version again, run: git checkout ${old##*-} && npm ci && npm run deploy" >&2
     exit 1
   fi
 
