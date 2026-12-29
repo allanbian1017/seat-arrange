@@ -271,12 +271,12 @@ func TestSetClosing(t *testing.T) { // R36
 	t.Parallel()
 	repo, chart, round := duringTurns(t, true)
 	rounds := newRounds(repo)
-	for _, bad := range []int64{now + domain.Hour, now + 200*365*domain.Day} {
-		_, err := rounds.SetClosing(t.Context(), byLin(), ref(chart), bad)
-		requireRefusal(t, err, domain.Conflict, "not_later")
-	}
+	_, err := rounds.SetClosing(t.Context(), byLin(), ref(chart), now+domain.Hour)
+	requireRefusal(t, err, domain.Conflict, "not_later")
+	_, err = rounds.SetClosing(t.Context(), byLin(), ref(chart), now+200*365*domain.Day)
+	requireRefusal(t, err, domain.Invalid, "too_far")
 	const later = now + 2*domain.Hour
-	_, err := rounds.SetClosing(t.Context(), byLin(), ref(chart), later)
+	_, err = rounds.SetClosing(t.Context(), byLin(), ref(chart), later)
 	require.NoError(t, err)
 	assert.Equal(t, later, round.CloseAt)
 }
@@ -353,7 +353,7 @@ func TestAnOldPageChangesNothing(t *testing.T) { // R26
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			store, chart, round := duringTurns(t, false)
-			for _, revision := range []int64{0, chart.Revision - 1, chart.Revision + 1} {
+			for _, revision := range []int64{-1, 0, chart.Revision - 1, chart.Revision + 1} {
 				_, err := tt.change(store, domain.ChartRef{ID: chart.ID, Revision: revision})
 				newest := &domain.ChartState{Chart: chart, Round: round, Now: now}
 				assert.Equal(t, newest, requireRefusal(t, err, domain.Conflict, "stale"))

@@ -220,7 +220,10 @@ func (r *Rounds) SetClosing(
 	closeAt int64,
 ) (*domain.ChartState, error) {
 	return r.duringTurns(ctx, by, shown, func(s *domain.ChartState) error {
-		if closeAt <= s.Round.CloseAt || closeAt > s.Now+farAway {
+		if closeAt > s.Now+farAway {
+			return &domain.Error{Kind: domain.Invalid, Code: "too_far"}
+		}
+		if closeAt <= s.Round.CloseAt {
 			return refuse(s, "not_later") // R36
 		}
 		s.Round.CloseAt = closeAt

@@ -32,7 +32,7 @@ export function useSaving(chart: Chart, paused: boolean) {
       else if (err instanceof Refused && err.answer.chart) { // this page was behind, and the newest chart came along
         setTrouble(null);
         chart.wasBehind(err.answer as unknown as ChartAnswer);
-      } else if (code === 'cannot_start') return err as Refused;
+      } else if (code === 'cannot_start' || code === 'too_far') return err as Refused;
       else setTrouble('refused');
     } finally {
       sending.current = false;

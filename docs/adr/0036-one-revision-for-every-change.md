@@ -15,7 +15,7 @@ Every change a teacher makes to an open chart names the `revision` the page show
 
 The page then says that nothing was done, and asks the teacher to load the newest chart with a button. Until then it stays as it is, and the buttons for changes are off.
 
-Deleting and restoring happen on the list of charts, which shows no revision. They only mark a chart and can be undone, so they name none. Deleting is still refused while turns run.
+Deleting and restoring happen on the list of charts, which shows no revision. They only mark a chart and can be undone, so they name none. Deleting is still refused while turns run. They have a function of their own, so no number a page could send skips the check.
 
 ## Other options
 

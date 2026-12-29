@@ -72,12 +72,8 @@ func load(
 
 type changeFunc func(tx repo.Tx, s *domain.ChartState) error
 
-// anyRevision is for changes from the list of charts, which shows no revision. They only mark a
-// chart, and can be undone.
-const anyRevision = -1
-
-// changeChart stores a chart and its round all or nothing, and returns the result. It refuses if
-// the chart has changed since the page got it, whatever the change was (ADR 0036).
+// changeChart changes a chart that is open on a page. It refuses if the chart has changed since
+// the page got it, whatever the change was (ADR 0036).
 func changeChart(
 	ctx context.Context,
 	store repo.Repo,
@@ -86,19 +82,33 @@ func changeChart(
 	shown domain.ChartRef,
 	change changeFunc,
 ) (*domain.ChartState, error) {
+	checked := func(tx repo.Tx, s *domain.ChartState) error {
+		if s.Chart.DeletedAt != nil {
+			return domain.ErrNotFound
+		}
+		if shown.Revision != s.Chart.Revision {
+			return refuse(s, "stale") // R26
+		}
+		return change(tx, s)
+	}
+	return storeChange(ctx, store, now, by, shown.ID, checked)
+}
+
+// storeChange stores a chart and its round all or nothing, and returns the result. It does not
+// check how new the page is, so use changeChart for a chart that is open.
+func storeChange(
+	ctx context.Context,
+	store repo.Repo,
+	now int64,
+	by domain.Caller,
+	id string,
+	change changeFunc,
+) (*domain.ChartState, error) {
 	var done *domain.ChartState
 	err := store.Transaction(ctx, func(tx repo.Tx) error {
-		s, err := load(tx, by, shown.ID, now)
+		s, err := load(tx, by, id, now)
 		if err != nil {
 			return err
-		}
-		if shown.Revision != anyRevision {
-			if s.Chart.DeletedAt != nil {
-				return domain.ErrNotFound
-			}
-			if shown.Revision != s.Chart.Revision {
-				return refuse(s, "stale") // R26
-			}
 		}
 		before := s.Round
 		if err := change(tx, s); err != nil {
@@ -129,6 +139,14 @@ func (c *Charts) change(
 	ctx context.Context, by domain.Caller, shown domain.ChartRef, change changeFunc,
 ) (*domain.ChartState, error) {
 	return changeChart(ctx, c.repo, c.clock.now(), by, shown, change)
+}
+
+// mark is for changes from the list of charts, which shows no revision. They can be undone.
+func (c *Charts) mark(
+	ctx context.Context, by domain.Caller, id string, change changeFunc,
+) error {
+	_, err := storeChange(ctx, c.repo, c.clock.now(), by, id, change)
+	return err
 }
 
 // adopt puts a chart sent by a page in place of the stored one.
@@ -229,8 +247,7 @@ func (c *Charts) Unlock(
 }
 
 func (c *Charts) Delete(ctx context.Context, by domain.Caller, id string) error {
-	listed := domain.ChartRef{ID: id, Revision: anyRevision}
-	_, err := c.change(ctx, by, listed, func(_ repo.Tx, s *domain.ChartState) error {
+	return c.mark(ctx, by, id, func(_ repo.Tx, s *domain.ChartState) error {
 		if s.Running() {
 			return refuse(s, "turns_running")
 		}
@@ -239,14 +256,11 @@ func (c *Charts) Delete(ctx context.Context, by domain.Caller, id string) error 
 		}
 		return nil
 	})
-	return err
 }
 
 func (c *Charts) Restore(ctx context.Context, by domain.Caller, id string) error {
-	listed := domain.ChartRef{ID: id, Revision: anyRevision}
-	_, err := c.change(ctx, by, listed, func(_ repo.Tx, s *domain.ChartState) error {
+	return c.mark(ctx, by, id, func(_ repo.Tx, s *domain.ChartState) error {
 		s.Chart.DeletedAt = nil
 		return nil
 	})
-	return err
 }

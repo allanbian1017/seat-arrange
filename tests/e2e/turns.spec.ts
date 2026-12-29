@@ -382,7 +382,12 @@ test('too little time after a cancelled pick, and a later closing time', async (
   await expect(page.locator('#not-enough-time')).toHaveCount(0);
   const { closeAt } = (await fromServer(page)).round!;
   expect(closeAt).toBeGreaterThan(round.closeAt);
+  await page.locator('#closing').fill('2090-01-01T10:00');
+  await page.locator('#set-closing').click();
+  await expect(page.locator('#too-far')).toHaveText(languages['zh-Hant'].problems.too_far());
+  await expect(page.locator('#banner')).toHaveCount(0); // the page is not behind
   await page.locator('#closing').fill(toBox(closeAt + 3600));
+  await expect(page.locator('#too-far')).toHaveCount(0);
   await page.locator('#set-closing').click();
   await expect.poll(async () => (await fromServer(page)).round!.closeAt).toBe(closeAt + 3600);
 });

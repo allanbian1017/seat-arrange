@@ -15,6 +15,7 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
   /** The text copied last, or 'failed'. A student's text changes with a new code or period, and then counts as not copied. */
   const [copied, setCopied] = useState<string | null>(null);
   const [closing, setClosing] = useState('');
+  const [tooFar, setTooFar] = useState<string | null>(null); // the closing time the server refused
   const [fresh, setFresh] = useState<string | null>(null); // the student whose code was just replaced
 
   const blocked = saving.busy || chart.newer !== null;
@@ -37,6 +38,11 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
   }
   async function end() {
     if (await ask({ text: T.endTurnsAsk, yes: T.endTurns })) send('/end');
+  }
+
+  async function setClosingTime() {
+    const no = await send('/closing', { closeAt: later }, () => setClosing(''));
+    setTooFar(no && closing);
   }
 
   function news(s: RoundStudent) {
@@ -103,9 +109,10 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
           <input id="closing" type="datetime-local" min={toBox(round.closeAt)} value={closing} onChange={(e) => setClosing(e.target.value)} />
           <button
             type="button" id="set-closing" disabled={blocked || later === null || later <= round.closeAt}
-            onClick={() => send('/closing', { closeAt: later }, () => setClosing(''))} {...t('setClosing')}
+            onClick={setClosingTime} {...t('setClosing')}
           />
-        </span></div>
+        </span>
+        {tooFar === closing && <span className="issue" role="alert" id="too-far">{T.problems.too_far()}</span>}</div>
       <button type="button" id="turns-end" disabled={blocked} onClick={end} {...t('endTurns')} />
     </aside>
   );
