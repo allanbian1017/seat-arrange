@@ -114,6 +114,8 @@ async function holdAnswer(page: Page, to: 'status' | 'confirm') {
   }, { times: 1 });
   return { answer, letGo };
 }
+/** The clocks of the server and the page both go on. */
+const wait = async (page: Page, site: Site, seconds: number) => { await site.later(seconds); await page.clock.runFor(seconds * 1000); };
 const secondsLeft = async (page: Page) => {
   const [, minutes, seconds] = (await page.locator('#time-left').textContent())!.match(/(\d+):(\d\d)/)!;
   return Number(minutes) * 60 + Number(seconds);
@@ -125,7 +127,7 @@ test('a slow answer never gives more time than there is', async ({ page, teacher
   const first = await holdAnswer(page, 'status');
   await enterCode(page, round!.link, round!.students[0]!.code);
   await first.answer;
-  await page.clock.runFor(15_000);
+  await wait(page, site, 15);
   first.letGo();
   await state(page, 'choosing');
   expect(await secondsLeft(page)).toBeLessThanOrEqual(585);
@@ -137,15 +139,31 @@ test('a slow answer never gives more time than there is', async ({ page, teacher
   const later = await holdAnswer(page, 'status');
   await comeBack(page);
   await later.answer;
-  await page.clock.runFor(15_000);
+  await wait(page, site, 15);
   const before = await secondsLeft(page);
   later.letGo();
   await page.waitForTimeout(300); // nothing may happen
   expect(await secondsLeft(page)).toBeLessThanOrEqual(before);
 });
 
-/** The clocks of the server and the page both go on. */
-const wait = async (page: Page, site: Site, seconds: number) => { await site.later(seconds); await page.clock.runFor(seconds * 1000); };
+test('one slow request does not shorten the time for good', async ({ page, teacher, site }) => {
+  await page.clock.install();
+  const { round } = await startTurns(site, teacher);
+  let goOn = () => {};
+  const held = new Promise<void>((done) => { goOn = done; });
+  await page.route('**/status', async (route) => { await held; await route.continue(); }, { times: 1 });
+  await enterCode(page, round!.link, round!.students[0]!.code);
+  await wait(page, site, 15); // on its way to the server
+  goOn();
+  await state(page, 'choosing');
+  for (let i = 0; i < 3; i++) {
+    const answer = page.waitForResponse('**/status');
+    await comeBack(page);
+    await answer;
+  }
+  await expect.poll(() => secondsLeft(page)).toBeGreaterThan(575);
+  expect(await secondsLeft(page)).toBeLessThanOrEqual(585);
+});
 
 test('a page says at once when choosing closes, also after a slow confirmation', async ({ page, teacher, site }) => { // R35
   await page.clock.install();
@@ -184,7 +202,22 @@ test('a moved period is read out, also when it no longer starts before choosing 
   }
   expect(new Set(moved).size).toBe(3);
 
-  await site.later(390);
+  // The same for a student who is choosing, when the teacher moves the closing time
+  await page.locator('#another').click();
+  await page.locator('#code').fill(stolen);
+  await page.locator('#enter').click();
+  await state(page, 'choosing');
+  const before = await news.textContent();
+  await site.post(`${path}/turns/closing`, { link: round!.link, closeAt: round!.closeAt + 60 }, cookie);
+  await comeBack(page);
+  await expect(news).not.toHaveText(before!);
+  await expect(news).toContainText(await page.locator('#period').textContent() ?? '');
+  await page.locator('#another').click();
+  await page.locator('#code').fill(round!.students[1]!.code);
+  await page.locator('#enter').click();
+  await state(page, 'waiting');
+
+  await site.later(450);
   await comeBack(page);
   await wait(page, site, 31);
   await state(page, 'closed'); // without waiting for the check once a minute

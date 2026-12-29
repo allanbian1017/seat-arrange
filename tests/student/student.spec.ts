@@ -41,7 +41,7 @@ test('from the code to a seat', async ({ page, teacher, site }) => {
   await state(page, 'choosing');
   await expect(page.locator('#time-left')).toHaveText(/^剩下 (10:00|9:\d\d)$/);
   await expect(page.locator('#period')).toHaveText(periodText(languages['zh-Hant'], first!.startAt!, first!.endAt!)); // R22
-  await expect(page.getByRole('status').first()).toHaveText('輪到你了，請選一個座位'); // without the time, which changes every second
+  await expect(page.getByRole('status').first()).toHaveText(`輪到你了，請選一個座位. 你的時段： ${await page.locator('#period').textContent()}`); // without the time, which changes every second
   await expect(page.locator('[data-seat]')).toHaveCount(42);
   await expect(page.locator('.seat.full')).toHaveCount(2);
   await check(page);

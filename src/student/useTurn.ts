@@ -39,8 +39,8 @@ export function useTurn() {
   const [busy, setBusy] = useState(false);
   const [waitUntil, setWaitUntil] = useState(0); // after too many wrong codes, by ticking()
   const [, redraw] = useState(0);
-  /** From ticking() to the server's time: `least` can only be too little, by the time that answer took at most. */
-  const offset = useRef({ least: -Infinity, delay: 0 });
+  /** From ticking() to the server's time. It is somewhere between these two, which come closer with every quick answer. */
+  const offset = useRef({ least: -Infinity, most: Infinity });
   const round = useRef(0); // goes up when the page is cleared, so that late answers are dropped
   const sent = useRef(0); // requests so far
   const heard = useRef(0); // the newest request answered: answers to older ones are out of date
@@ -67,9 +67,10 @@ export function useTurn() {
   }, [clear]);
 
   function take(next: Status, askedAt: number) {
-    // The answer says what time it was before it was on its way. So a slow one knows less than a quick one before it.
-    const least = next.now - ticking();
-    if (least > offset.current.least) offset.current = { least, delay: ticking() - askedAt };
+    // The answer names a whole second between asking and now. So a slow answer says less than a quick one before it.
+    const [least, most] = [Math.max(offset.current.least, next.now - ticking()), Math.min(offset.current.most, next.now + 1 - askedAt)];
+    // Nothing is between them if a clock was changed, or if this device slept. Then only this answer counts.
+    offset.current = least <= most ? { least, most } : { least: next.now - ticking(), most: next.now + 1 - askedAt };
     setStatus(next);
   }
 
@@ -148,7 +149,7 @@ export function useTurn() {
     /** Seconds left of the wait after wrong codes. */
     waiting,
     /** What time it is for a countdown. It rather shows a moment too little than one the student no longer has. */
-    now: now() + offset.current.delay,
+    now: ticking() + offset.current.most,
     clear: () => clear(),
     picked: () => setTrouble((was) => (was === 'taken' ? null : was)),
     enter: () => act(() => send('status', readCode(typed), {}, true)),

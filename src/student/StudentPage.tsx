@@ -50,12 +50,12 @@ function Waiting({ status, now }: { status: Status; now: number }) {
  *  the period is part of it. The time left is not: it changes every second. */
 function news(T: Words, status: Status | null) {
   const { startAt = 0, endAt = 0, closeAt = 0, misses } = status ?? {};
+  const period = periodText(T, startAt, endAt);
   switch (status?.state) {
     case 'waiting':
       if (startAt >= closeAt) return `${T.notYourTurn}. ${T.closesBefore}`;
-      return misses ? `${T.missedOnce}. ${T.yourSecondPeriod} ${periodText(T, startAt, endAt)}`
-        : `${T.notYourTurn}. ${T.yourPeriod} ${periodText(T, startAt, endAt)}`;
-    case 'choosing': return T.yourTurn;
+      return misses ? `${T.missedOnce}. ${T.yourSecondPeriod} ${period}` : `${T.notYourTurn}. ${T.yourPeriod} ${period}`;
+    case 'choosing': return `${T.yourTurn}. ${T.yourPeriod} ${period}`;
     case 'seated': return status.seat && `${T.yourSeat}: ${T.seatName(status.seat.row, status.seat.col)}`;
     case 'out': return T.noMoreChances;
     case 'ended': return T.choosingOver;
