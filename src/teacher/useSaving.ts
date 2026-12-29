@@ -14,13 +14,16 @@ const BEHIND = ['stale', 'turns_running', 'turns_ended', 'all_locked', 'no_pick'
 export function useSaving(chart: Chart, paused: boolean) {
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   const [busy, setBusy] = useState(false);
-  const working = useRef(false);
+  const sending = useRef(false);
+  const asking = useRef(false);
+  const sent = useRef(0); // goes up with every change that is sent
   const path = `/charts/${chart.saved.id}`;
 
   /** Sends something about this chart. Returns the refusal, if it is one the caller has to explain. */
   async function send(method: 'PUT' | 'POST', to: string, body: unknown, answered: (answer: ChartAnswer) => void) {
-    if (working.current) return null;
-    working.current = true;
+    if (sending.current) return null;
+    sending.current = true;
+    sent.current++;
     setBusy(true);
     try {
       const answer = await request<ChartAnswer>(method, path + to, body);
@@ -35,7 +38,7 @@ export function useSaving(chart: Chart, paused: boolean) {
       } else if (code === 'cannot_start') return err as Refused;
       else setTrouble('refused');
     } finally {
-      working.current = false;
+      sending.current = false;
       setBusy(false);
     }
     return null;
@@ -43,17 +46,21 @@ export function useSaving(chart: Chart, paused: boolean) {
   const mine = () => ({ ...contentOf(chart.plan), revision: chart.saved.revision });
 
   usePolling(chart.running ? 5 : 30, async () => {
-    if (working.current || paused) return;
-    working.current = true;
+    if (sending.current || asking.current || paused) return;
+    asking.current = true;
+    // Nobody has to wait for this check. If something is sent meanwhile, the answer to that is newer than this one.
+    const before = sent.current;
     try {
       const answer = await request<ChartAnswer>('GET', path);
+      if (before !== sent.current) return;
       setTrouble(null);
       chart.news(answer);
     } catch (err) {
+      if (before !== sent.current) return;
       const code = codeOf(err);
       setTrouble(code === 'signed_out' || code === 'not_found' ? code : 'unavailable');
     } finally {
-      working.current = false;
+      asking.current = false;
     }
   });
 

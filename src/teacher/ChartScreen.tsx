@@ -13,7 +13,7 @@ import { AddDialog, DeleteDialog } from './StudentDialogs.tsx';
 import { Foot, Tools } from './Tools.tsx';
 import { Running } from './turns/Running.tsx';
 import { Setup } from './turns/Setup.tsx';
-import { type Chart, label, useChart } from './useChart.ts';
+import { type Chart, useChart } from './useChart.ts';
 import { useDrag } from './useDrag.ts';
 import { useSaving } from './useSaving.ts';
 
@@ -56,12 +56,8 @@ function ChartScreen({ start }: { start: ChartAnswer }) {
   async function choose(id: string) {
     if (order.includes(id)) return setChosen(order.filter((x) => x !== id));
     const who = real.person(id);
-    const seat = plan.seats.indexOf(id);
     if (!who) return;
-    if (seat !== -1) { // R37
-      if (!await ask({ text: T.freeSeatAsk(label(who), real.seatName(T, seat)), yes: T.freeSeat })) return;
-      real.freeSeat(id);
-    }
+    if (plan.seats.includes(id) && !await real.freeSeat(who)) return; // R37
     setChosen([...order, id]);
   }
   const choosing = chosen !== null && !real.frozen;

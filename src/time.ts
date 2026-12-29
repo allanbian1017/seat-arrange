@@ -3,10 +3,14 @@ import type { Words } from './i18n.ts';
 
 export const toDate = (seconds: number) => new Date(seconds * 1000);
 
+/** Moments of a student's turn show their seconds, unless there are none: a student can use every one of them. */
+const hasSeconds = (...moments: number[]) => moments.some((n) => n % 60 !== 0);
+export const momentText = (T: Words, seconds: number) => T.dateTime(toDate(seconds), hasSeconds(seconds));
+
 /** "24 Dec 12:40 – 12:50", with the date twice only if it changes. */
 export function periodText(T: Words, start: number, end: number) {
-  const [from, to] = [toDate(start), toDate(end)];
-  return T.period(T.dateTime(from), from.toDateString() === to.toDateString() ? T.time(to) : T.dateTime(to));
+  const [from, to, exact] = [toDate(start), toDate(end), hasSeconds(start, end)];
+  return T.period(T.dateTime(from, exact), from.toDateString() === to.toDateString() ? T.time(to, exact) : T.dateTime(to, exact));
 }
 
 const two = (n: number) => String(n).padStart(2, '0');

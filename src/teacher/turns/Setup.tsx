@@ -27,7 +27,7 @@ export function Setup({ chart, saving, order, setOrder, onClose }: Props) {
   const [closes, setCloses] = useState<string | null>(null); // null: as early as possible
   const [amount, setAmount] = useState('10');
   const [unit, setUnit] = useState<keyof Words['units']>(60);
-  const [check, setCheck] = useState<TurnsCheck | null>(null);
+  const [checked, setChecked] = useState<{ text: string; answer: TurnsCheck } | null>(null); // `text` is what was asked
   const [trouble, setTrouble] = useState<string | null>(null);
 
   const openAt = fromBox(opens);
@@ -41,12 +41,12 @@ export function Setup({ chart, saving, order, setOrder, onClose }: Props) {
   const text = JSON.stringify(body);
   useEffect(() => {
     const mine = ++asking.current;
-    if (text === 'null') return setCheck(null);
+    if (text === 'null') return setChecked(null);
     const timer = setTimeout(async () => {
       try {
         const answer = await request<TurnsCheck>('POST', `${saving.path}/turns/check`, JSON.parse(text));
         if (mine !== asking.current) return;
-        setCheck(answer);
+        setChecked({ text, answer });
         setTrouble(null);
       } catch (err) {
         if (mine === asking.current) setTrouble(codeOf(err));
@@ -55,16 +55,19 @@ export function Setup({ chart, saving, order, setOrder, onClose }: Props) {
     return () => clearTimeout(timer);
   }, [text, saving.path]);
 
+  const check = checked?.answer;
+  const upToDate = checked?.text === text; // otherwise the periods shown are not the ones the students would get
   // Until the teacher sets a closing time, it is the earliest one that is long enough.
   const soonest = check?.needsUntil ? upToMinute(check.needsUntil) : null;
   const closeAt = closes === null ? soonest : wanted;
   const problems = (check?.problems ?? []).filter((p) => !(closes === null && p.code === 'too_short'));
-  const [refused, setRefused] = useState<Problem[]>([]);
-  const canStart = check !== null && !problems.length && !trouble && closeAt !== null && !chart.newer && !saving.busy;
+  const [refusal, setRefusal] = useState<{ text: string; problems: Problem[] } | null>(null);
+  const refused = refusal?.text === text ? refusal.problems : [];
+  const canStart = upToDate && !problems.length && !trouble && closeAt !== null && !chart.newer && !saving.busy;
 
   async function start() {
-    const refusal = await saving.send('POST', '/turns', { ...body, closeAt }, (answer) => { onClose(); chart.news(answer, true); });
-    setRefused((refusal?.answer.problems as Problem[] | undefined) ?? []);
+    const no = await saving.send('POST', '/turns', { ...body, closeAt }, (answer) => { onClose(); chart.news(answer, true); });
+    setRefusal(no && { text, problems: (no.answer.problems as Problem[] | undefined) ?? [] });
   }
   function swap(i: number, k: number) {
     const next = order.slice();

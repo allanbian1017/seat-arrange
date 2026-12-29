@@ -71,6 +71,13 @@ func (g *game) take(answer object) {
 
 func (g *game) refresh() { g.t.Helper(); g.take(g.teacher.ok("GET", g.path, nil)) }
 
+// change is something the teacher does to the running round.
+func (g *game) change(what string, in object) {
+	g.t.Helper()
+	in["link"] = g.round["link"]
+	g.take(g.teacher.ok("POST", g.path+"/turns/"+what, in))
+}
+
 func (g *game) student(id string) object {
 	g.t.Helper()
 	for _, s := range part[[]any](g.t, g.round, "students") {
@@ -152,7 +159,7 @@ func TestStolenCode(t *testing.T) { // R6, R43
 	g.confirm("s2", 1, 2)
 	g.at(24 * minutes)
 	g.expect("s3", "choosing")
-	g.take(g.teacher.ok("POST", g.path+"/turns/cancel", object{"studentId": "s1"}))
+	g.change("cancel", object{"studentId": "s1"})
 	g.expectSeats("- s2 - - - -")
 	in := object{"code": stolen, "row": 1, "col": 1}
 	g.browser().refused("POST", g.link+"/confirm", in, http.StatusForbidden, "wrong_code")
@@ -161,7 +168,7 @@ func TestStolenCode(t *testing.T) { // R6, R43
 	g.expect("s4", "waiting", 44*minutes, 54*minutes)
 	needs := start + 84*minutes // R36
 	assert.InDelta(t, needs, g.round["needsUntil"], 0)
-	g.take(g.teacher.ok("POST", g.path+"/turns/closing", object{"closeAt": needs}))
+	g.change("closing", object{"closeAt": needs})
 	assert.InDelta(t, needs, g.round["closeAt"], 0)
 }
 
@@ -189,8 +196,10 @@ func TestAtTheSameMoment(t *testing.T) {
 			// s2 confirms while the teacher cancels s1's pick. Either order is fine, but not half
 			// of each.
 			g.at(10 * minutes)
+			link := g.round["link"]
 			both(func() { one = g.confirm("s2", 2, 1) }, func() {
-				g.teacher.ok("POST", g.path+"/turns/cancel", object{"studentId": "s1"})
+				in := object{"link": link, "studentId": "s1"}
+				g.teacher.ok("POST", g.path+"/turns/cancel", in)
 			})
 			seats := g.seats()
 			has := strings.Contains(seats, "s2")

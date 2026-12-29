@@ -15,6 +15,13 @@ type Round struct {
 	Owner   string
 }
 
+// RoundRef says which round a teacher means. A page may still show one that is over, while the
+// chart already has the next.
+type RoundRef struct {
+	ChartID string
+	Link    string
+}
+
 // Plan is what a teacher fills in to start turns.
 type Plan struct {
 	Chart        SavedChart `json:"chart"`
@@ -47,8 +54,8 @@ type RoundUsecase interface {
 	Start(ctx context.Context, by Caller, chartID string, in *Plan) (*ChartState, error)
 	// CancelPick frees a seat that someone else took with a student's code. The student gets a new
 	// code.
-	CancelPick(ctx context.Context, by Caller, chartID, studentID string) (*ChartState, error)
+	CancelPick(ctx context.Context, by Caller, in RoundRef, studentID string) (*ChartState, error)
 	// SetClosing only accepts a later closing time.
-	SetClosing(ctx context.Context, by Caller, chartID string, closeAt int64) (*ChartState, error)
-	End(ctx context.Context, by Caller, chartID string) (*ChartState, error)
+	SetClosing(ctx context.Context, by Caller, in RoundRef, closeAt int64) (*ChartState, error)
+	End(ctx context.Context, by Caller, in RoundRef) (*ChartState, error)
 }

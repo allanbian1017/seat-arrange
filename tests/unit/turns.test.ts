@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { grouped, readCode } from '../../src/code.ts';
 import { languages } from '../../src/i18n.ts';
-import { fromBox, nextRound, periodText, toBox, upToMinute } from '../../src/time.ts';
+import { fromBox, momentText, nextRound, periodText, toBox, upToMinute } from '../../src/time.ts';
 
 test('codes are shown in groups and read without spaces', () => {
   const code = 'D4vUSNSzE7f7bez238PSbs';
@@ -27,4 +27,12 @@ test('a period names its date once, or twice if it passes midnight', () => {
   const noon = new Date(2027, 0, 11, 12).getTime() / 1000;
   assert.equal(periodText(languages['zh-Hant'], noon, noon + 600), '1月11日 12:00 – 12:10');
   assert.equal(periodText(languages.en, noon, noon + 13 * 3600), 'Jan 11, 12:00 – Jan 12, 01:00');
+});
+
+test('a period shows seconds only if there are any', () => { // after a cancelled pick, or with a limit of 1.5 minutes
+  const noon = new Date(2027, 0, 11, 12).getTime() / 1000;
+  assert.equal(periodText(languages['zh-Hant'], noon + 59, noon + 119), '1月11日 12:00:59 – 12:01:59');
+  assert.equal(periodText(languages.en, noon, noon + 90), 'Jan 11, 12:00:00 – 12:01:30');
+  assert.equal(momentText(languages['zh-Hant'], noon + 119), '1月11日 12:01:59');
+  assert.equal(momentText(languages.en, noon), 'Jan 11, 12:00');
 });

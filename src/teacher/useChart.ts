@@ -111,16 +111,19 @@ export function useChart(start: ChartAnswer) {
   /** Nobody can be moved, and the class list cannot change. */
   const why: 'turns' | 'locked' | null = isRunning(state.round) ? 'turns' : state.saved.allLocked ? 'locked' : null;
   const frozen = why !== null;
+  const seatName = (T: Words, i: number) => T.seatName(Math.floor(i / plan.cols) + 1, (i % plan.cols) + 1);
   const latest = useRef(plan);
   useLayoutEffect(() => { latest.current = plan; });
+
+  /** Asks first. The answer counts only if the chart is still the one the question was about. */
+  const agreed = async (text: string, yes: string) => await ask({ text, yes }) && latest.current === plan;
 
   async function change(next: Plan, note: Message | null = null) {
     if (frozen) return;
     const moved = Core.lockedMoved(plan, next);
     if (moved.length) {
       const names = moved.slice(0, 3).map(label);
-      if (!await ask({ text: T.lockedMove(names, moved.length), yes: T.goOn })) return;
-      if (latest.current !== plan) return; // the chart was refreshed while the question was open
+      if (!await agreed(T.lockedMove(names, moved.length), T.goOn)) return;
     }
     dispatch({ do: 'change', next, note });
   }
@@ -142,7 +145,7 @@ export function useChart(start: ChartAnswer) {
     canUndo: !frozen && state.past.length > 0,
     canRedo: !frozen && state.future.length > 0,
     person: (id: string | null | undefined) => plan.students.find((s) => s.id === id),
-    seatName: (T: Words, i: number) => T.seatName(Math.floor(i / plan.cols) + 1, (i % plan.cols) + 1),
+    seatName,
     change,
     pick,
     takeOff,
@@ -153,8 +156,12 @@ export function useChart(start: ChartAnswer) {
     say: (note: Message | null) => dispatch({ do: 'say', note }),
     wasSaved: (answer: ChartAnswer) => dispatch({ do: 'saved', answer }),
     news: (answer: ChartAnswer, anyway = false) => dispatch({ do: 'news', answer, anyway }),
-    /** Frees the seat of a student who is going to choose one. The teacher has already agreed. */
-    freeSeat: (id: string) => dispatch({ do: 'change', next: Core.unseat(plan, id), note: null }),
+    /** Frees the seat of a student who is going to choose one, if the teacher agrees. */
+    async freeSeat(who: Student) {
+      if (!await agreed(T.freeSeatAsk(label(who), seatName(T, plan.seats.indexOf(who.id))), T.freeSeat)) return false;
+      dispatch({ do: 'change', next: Core.unseat(plan, who.id), note: null });
+      return true;
+    },
     focusOn: (seat: number) => dispatch({ do: 'focus', seat }),
 
     clickSeat(i: number) {

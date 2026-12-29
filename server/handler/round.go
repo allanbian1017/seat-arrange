@@ -11,12 +11,19 @@ import (
 // planReq is who may choose and when, to check or to start.
 type planReq struct{ domain.Plan }
 
+// The link in these says which round is meant.
+type endTurnsReq struct {
+	Link string `json:"link"`
+}
+
 type cancelPickReq struct {
+	Link      string `json:"link"`
 	StudentID string `json:"studentId"`
 }
 
 type closingReq struct {
-	CloseAt int64 `json:"closeAt"`
+	Link    string `json:"link"`
+	CloseAt int64  `json:"closeAt"`
 }
 
 // roundResp is a round as its teacher's page gets it, codes included, for printing slips.
@@ -119,7 +126,8 @@ func (h *Handler) cancelPick(c *gin.Context) {
 	if !read(c, &in) {
 		return
 	}
-	s, err := h.use.Rounds.CancelPick(c.Request.Context(), caller(c), c.Param("id"), in.StudentID)
+	round := roundRef(c, in.Link)
+	s, err := h.use.Rounds.CancelPick(c.Request.Context(), caller(c), round, in.StudentID)
 	answerState(c, s, err)
 }
 
@@ -128,11 +136,20 @@ func (h *Handler) setClosing(c *gin.Context) {
 	if !read(c, &in) {
 		return
 	}
-	s, err := h.use.Rounds.SetClosing(c.Request.Context(), caller(c), c.Param("id"), in.CloseAt)
+	round := roundRef(c, in.Link)
+	s, err := h.use.Rounds.SetClosing(c.Request.Context(), caller(c), round, in.CloseAt)
 	answerState(c, s, err)
 }
 
 func (h *Handler) endTurns(c *gin.Context) {
-	s, err := h.use.Rounds.End(c.Request.Context(), caller(c), c.Param("id"))
+	var in endTurnsReq
+	if !read(c, &in) {
+		return
+	}
+	s, err := h.use.Rounds.End(c.Request.Context(), caller(c), roundRef(c, in.Link))
 	answerState(c, s, err)
+}
+
+func roundRef(c *gin.Context, link string) domain.RoundRef {
+	return domain.RoundRef{ChartID: c.Param("id"), Link: link}
 }

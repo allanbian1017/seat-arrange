@@ -312,7 +312,7 @@ All at `https://api-seat.…`. Only the website above may use them from a browse
 | Teacher | `GET, POST /charts` · `GET, PUT, DELETE /charts/{id}` · `POST …/restore` | List, create, open, save, delete, restore |
 | Teacher | `POST /charts/{id}/lock` · `…/unlock` | Save and lock or unlock all seats |
 | Teacher | `POST /charts/{id}/turns/check` | Every student's period and whatever is missing, without starting (R30) |
-| Teacher | `POST /charts/{id}/turns` · `…/turns/cancel` · `…/turns/closing` · `…/turns/end` | Save and start, cancel a pick, set a later closing time, end |
+| Teacher | `POST /charts/{id}/turns` · `…/turns/cancel` · `…/turns/closing` · `…/turns/end` | Save and start, cancel a pick, set a later closing time, end. The last three name the round by its link |
 | Admin | `GET, POST, DELETE /teachers` | The allowed list only |
 | Student | `POST /c/{link}/status` · `…/confirm` | Own period and seats, choose |
 

@@ -32,6 +32,7 @@ Why the site is built the way it is. Each record covers one decision, the choice
 | [0033](0033-no-new-period-after-a-server-stop.md) | No new period after a server stop | Accepted | 2026-12-29 |
 | [0034](0034-stored-models-in-repo.md) | What is stored has models of its own, in `repo` | Accepted | 2026-12-29 |
 | [0035](0035-review-remarks-become-checks.md) | Review remarks become checks where a program can find them | Accepted | 2026-12-29 |
+| [0036](0036-changes-name-their-round.md) | A change to running turns names its round | Accepted | 2026-12-29 |
 
 **Decided by** in each record says who made the choice: the user in chat, the plan where Spec v8 leaves the choice to it (its `[Delegated]` line), or Claude for choices made while building.
 

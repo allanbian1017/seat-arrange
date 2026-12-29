@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { Round, RoundStudent } from '../../api.ts';
 import { useWords } from '../../language.tsx';
-import { fromBox, periodText, toBox, toDate, upToMinute } from '../../time.ts';
+import { fromBox, momentText, periodText, toBox, upToMinute } from '../../time.ts';
 import { useAsk } from '../Ask.tsx';
 import { type Chart, label } from '../useChart.ts';
 import type { Saving } from '../useSaving.ts';
@@ -15,9 +15,11 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
   const [closing, setClosing] = useState('');
   const [fresh, setFresh] = useState<string | null>(null); // the student whose code was just replaced
 
-  const when = (seconds: number) => T.dateTime(toDate(seconds));
+  const when = (seconds: number) => momentText(T, seconds);
   const nameOf = (s: RoundStudent) => { const who = chart.person(s.studentId); return who ? label(who) : '?'; };
-  const send = (to: string, body?: unknown) => saving.send('POST', `/turns${to}`, body, chart.news);
+  /** The link says which round is meant: this page may not know yet that it is over, and that the next one runs. */
+  const send = (to: string, body: object = {}, worked = () => {}) =>
+    saving.send('POST', `/turns${to}`, { link: round.link, ...body }, (answer) => { chart.news(answer); worked(); });
   const slips = (students: RoundStudent[]) => students.map((student) => ({ student, who: chart.person(student.studentId) }));
 
   async function copy(key: string, text: string) {
@@ -28,7 +30,7 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
   }
   async function cancel(s: RoundStudent) {
     if (!await ask({ text: T.cancelPickAsk(nameOf(s)), yes: T.cancelPick })) return;
-    await saving.send('POST', '/turns/cancel', { studentId: s.studentId }, (answer) => { chart.news(answer); setFresh(s.studentId); });
+    await send('/cancel', { studentId: s.studentId }, () => setFresh(s.studentId));
   }
   async function end() {
     if (await ask({ text: T.endTurnsAsk, yes: T.endTurns })) send('/end');
@@ -96,7 +98,7 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
           <input id="closing" type="datetime-local" min={toBox(round.closeAt)} value={closing} onChange={(e) => setClosing(e.target.value)} />
           <button
             type="button" id="set-closing" disabled={saving.busy || later === null || later <= round.closeAt}
-            onClick={() => { send('/closing', { closeAt: later }); setClosing(''); }} {...t('setClosing')}
+            onClick={() => send('/closing', { closeAt: later }, () => setClosing(''))} {...t('setClosing')}
           />
         </span></div>
       <button type="button" id="turns-end" disabled={saving.busy} onClick={end} {...t('endTurns')} />

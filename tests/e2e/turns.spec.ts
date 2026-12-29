@@ -1,7 +1,8 @@
 /* The teacher's side of student turns. R numbers are in docs/student-seat-choice-spec.md. */
 import type { Page } from '@playwright/test';
+import { contentOf } from '../../src/api.ts';
 import { toBox } from '../../src/time.ts';
-import { comeBack, confirmSeat, expect, fromServer, listOf, openChart, openSeated, pasteList, room, save, type Site, test } from '../site.ts';
+import { api, comeBack, confirmSeat, expect, fromServer, listOf, openChart, openSeated, pasteList, room, save, type Site, test } from '../site.ts';
 
 /** A class of 6, with 5 and 6 seated in front. Then 3, 1 and 5 are chosen for turns. */
 async function choose(page: Page, teacher: string) {
@@ -118,6 +119,56 @@ test('what stands in the way is explained before starting', async ({ page, teach
   await page.locator('#turns-cancel').click();
   await expect(page.locator('#turns')).toHaveCount(0);
   await expect(page.locator('#shuffle')).toBeEnabled();
+});
+
+test('an answer to an old question does not undo what changed since', async ({ page, teacher }) => { // R26, R37
+  await openSeated(page, teacher, 6);
+  await save(page);
+  await page.locator('#choose-students').click();
+  await page.locator('[data-seat="4"]').click();
+  await expect(page.locator('#ask-yes')).toBeVisible();
+  // Meanwhile another computer takes student 6 off the chart
+  const { chart } = await fromServer(page);
+  const seats = chart.seats.map((id) => (id === chart.students[5]!.id ? null : id));
+  const saved = await page.request.put(`${api}/charts/${chart.id}`, { data: { ...contentOf(chart), seats, revision: chart.revision } });
+  expect(saved.ok()).toBe(true);
+  await comeBack(page);
+  await expect(page.locator('.seat.taken')).toHaveCount(5);
+  await page.locator('#ask-yes').click();
+  await expect(page.locator('#ask-yes')).toBeHidden();
+  await page.waitForTimeout(300); // nothing may happen
+  await expect(page.locator('#order li')).toHaveCount(0);
+  expect((await room(page)).at(-1)).toEqual(['1', '2', '3', '4', '5', '', '']);
+  await expect(page.locator('#saving')).toHaveText('已儲存');
+});
+
+test('turns start only with the periods that are shown', async ({ page, teacher }) => { // R30
+  await choose(page, teacher);
+  await expect(page.locator('#turns-start')).toBeEnabled();
+  let answer = () => {};
+  const held = new Promise<void>((done) => { answer = done; });
+  await page.route('**/turns/check', async (route) => { await held; await route.continue(); });
+  await page.locator('#limit').fill('1');
+  await expect(page.locator('#turns-start')).toBeDisabled();
+  answer();
+  await expect(page.locator('#turns-start')).toBeEnabled();
+});
+
+test('an action works while the page asks for news', async ({ page, teacher, site }) => {
+  await choose(page, teacher);
+  const round = await start(page, site);
+  let answer = () => {};
+  const held = new Promise<void>((done) => { answer = done; });
+  const chart = /\/charts\/[^/]+$/;
+  const asked = page.waitForRequest(chart);
+  await page.route(chart, async (route) => { await held; await route.continue(); }, { times: 1 });
+  await comeBack(page);
+  await asked;
+  await page.locator('#closing').fill(toBox(round.closeAt + 3600));
+  await page.locator('#set-closing').click();
+  await expect(page.locator('#closing')).toHaveValue('');
+  answer();
+  await expect.poll(async () => (await fromServer(page)).round!.closeAt).toBe(round.closeAt + 3600);
 });
 
 test('too few empty seats', async ({ page, teacher }) => { // R38

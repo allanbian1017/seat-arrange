@@ -175,15 +175,15 @@ func freshCode(used map[string]bool) string {
 }
 
 // duringTurns changes a running round. Students keep changing the chart meanwhile, so no revision
-// is asked for.
+// is asked for. A round that is over cannot be changed, also when the next one already runs.
 func (r *Rounds) duringTurns(
 	ctx context.Context,
 	by domain.Caller,
-	id string,
+	in domain.RoundRef,
 	change func(s *domain.ChartState) error,
 ) (*domain.ChartState, error) {
-	return r.change(ctx, by, id, func(_ repo.Tx, s *domain.ChartState) error {
-		if !s.Running() {
+	return r.change(ctx, by, in.ChartID, func(_ repo.Tx, s *domain.ChartState) error {
+		if !s.Running() || s.Round.Link != in.Link {
 			return refuse(s, "turns_ended")
 		}
 		return change(s)
@@ -195,9 +195,10 @@ func (r *Rounds) duringTurns(
 func (r *Rounds) CancelPick(
 	ctx context.Context,
 	by domain.Caller,
-	id, studentID string,
+	in domain.RoundRef,
+	studentID string,
 ) (*domain.ChartState, error) {
-	return r.duringTurns(ctx, by, id, func(s *domain.ChartState) error {
+	return r.duringTurns(ctx, by, in, func(s *domain.ChartState) error {
 		student := s.Round.Find(studentID)
 		if student == nil || student.Pick == nil {
 			return refuse(s, "no_pick")
@@ -215,10 +216,10 @@ func (r *Rounds) CancelPick(
 func (r *Rounds) SetClosing(
 	ctx context.Context,
 	by domain.Caller,
-	id string,
+	in domain.RoundRef,
 	closeAt int64,
 ) (*domain.ChartState, error) {
-	return r.duringTurns(ctx, by, id, func(s *domain.ChartState) error {
+	return r.duringTurns(ctx, by, in, func(s *domain.ChartState) error {
 		if closeAt <= s.Round.CloseAt || closeAt > s.Now+farAway {
 			return refuse(s, "not_later") // R36
 		}
@@ -230,9 +231,9 @@ func (r *Rounds) SetClosing(
 func (r *Rounds) End(
 	ctx context.Context,
 	by domain.Caller,
-	id string,
+	in domain.RoundRef,
 ) (*domain.ChartState, error) {
-	return r.duringTurns(ctx, by, id, func(s *domain.ChartState) error {
+	return r.duringTurns(ctx, by, in, func(s *domain.ChartState) error {
 		s.Round.End(turns.ByTeacher) // R44
 		return nil
 	})

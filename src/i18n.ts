@@ -205,8 +205,8 @@ const zh = {
   slipScan: '或掃描 QR 碼',
   slipSecret: '請勿將代碼告訴別人。',
 
-  dateTime: (d: Date) => d.toLocaleString('zh-Hant-TW', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
-  time: (d: Date) => d.toLocaleTimeString('zh-Hant-TW', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
+  dateTime: (d: Date, exact = false) => d.toLocaleString('zh-Hant-TW', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', ...(exact && { second: '2-digit' }), hourCycle: 'h23' }),
+  time: (d: Date, exact = false) => d.toLocaleTimeString('zh-Hant-TW', { hour: '2-digit', minute: '2-digit', ...(exact && { second: '2-digit' }), hourCycle: 'h23' }),
 
   listHelp: '選擇 Excel 或 CSV 檔案，或從試算表複製後貼上。每行一位學生，先學號後姓名。',
   chooseFile: '選擇檔案',
@@ -446,8 +446,8 @@ const en: Words = {
   slipScan: 'or scan the QR code',
   slipSecret: 'Do not share your code.',
 
-  dateTime: (d: Date) => d.toLocaleString('en', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
-  time: (d: Date) => d.toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
+  dateTime: (d: Date, exact = false) => d.toLocaleString('en', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', ...(exact && { second: '2-digit' }), hourCycle: 'h23' }),
+  time: (d: Date, exact = false) => d.toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit', ...(exact && { second: '2-digit' }), hourCycle: 'h23' }),
 
   listHelp: 'Choose an Excel or CSV file, or paste from a spreadsheet. One student per line, number then name.',
   chooseFile: 'Choose file',
