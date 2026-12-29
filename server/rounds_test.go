@@ -71,6 +71,14 @@ func (g *game) take(answer object) {
 
 func (g *game) refresh() { g.t.Helper(); g.take(g.teacher.ok("GET", g.path, nil)) }
 
+// change is something the teacher does to the running round, with the newest chart on screen.
+func (g *game) change(what string, in object) {
+	g.t.Helper()
+	g.refresh()
+	in["revision"] = g.chart["revision"]
+	g.take(g.teacher.ok("POST", g.path+"/turns/"+what, in))
+}
+
 func (g *game) student(id string) object {
 	g.t.Helper()
 	for _, s := range part[[]any](g.t, g.round, "students") {
@@ -152,7 +160,7 @@ func TestStolenCode(t *testing.T) { // R6, R43
 	g.confirm("s2", 1, 2)
 	g.at(24 * minutes)
 	g.expect("s3", "choosing")
-	g.take(g.teacher.ok("POST", g.path+"/turns/cancel", object{"studentId": "s1"}))
+	g.change("cancel", object{"studentId": "s1"})
 	g.expectSeats("- s2 - - - -")
 	in := object{"code": stolen, "row": 1, "col": 1}
 	g.browser().refused("POST", g.link+"/confirm", in, http.StatusForbidden, "wrong_code")
@@ -161,7 +169,7 @@ func TestStolenCode(t *testing.T) { // R6, R43
 	g.expect("s4", "waiting", 44*minutes, 54*minutes)
 	needs := start + 84*minutes // R36
 	assert.InDelta(t, needs, g.round["needsUntil"], 0)
-	g.take(g.teacher.ok("POST", g.path+"/turns/closing", object{"closeAt": needs}))
+	g.change("closing", object{"closeAt": needs})
 	assert.InDelta(t, needs, g.round["closeAt"], 0)
 }
 
@@ -186,12 +194,19 @@ func TestAtTheSameMoment(t *testing.T) {
 			assert.Equal(t, one.body["seat"], other.body["seat"])
 			assert.Equal(t, 1, strings.Count(g.seats(), "s1"))
 
-			// s2 confirms while the teacher cancels s1's pick. Either order is fine, but not half
-			// of each.
+			// s2 confirms while the teacher cancels s1's pick. If s2 is first, the teacher's page
+			// is behind and has to try again. Either order is fine, but not half of each.
 			g.at(10 * minutes)
+			in := object{"revision": g.chart["revision"], "studentId": "s1"}
+			var cancelled answer
 			both(func() { one = g.confirm("s2", 2, 1) }, func() {
-				g.teacher.ok("POST", g.path+"/turns/cancel", object{"studentId": "s1"})
+				cancelled = g.teacher.send("POST", g.path+"/turns/cancel", in)
 			})
+			if cancelled.status != http.StatusOK {
+				assert.Equal(t, "stale", cancelled.errorCode())
+				assert.Equal(t, "seated", one.body["state"], one.text)
+				g.change("cancel", object{"studentId": "s1"})
+			}
 			seats := g.seats()
 			has := strings.Contains(seats, "s2")
 			require.Equal(t, "running", g.round["status"], "a student is still waiting")
@@ -205,14 +220,50 @@ func TestAtTheSameMoment(t *testing.T) {
 	}
 }
 
+// The database refuses it, whatever the teacher does (ADR 0036).
+func TestAnOldPageChangesNothing(t *testing.T) { // R26
+	t.Parallel()
+	g := play(t, 1, 60*minutes, "s1", "s2")
+	refused := func(method, what string, in object) {
+		t.Helper()
+		before := g.teacher.ok("GET", g.path, nil)
+		a := g.teacher.refused(method, g.path+what, in, http.StatusConflict, "stale")
+		assert.Equal(t, before["chart"], a.body["chart"], what)
+		assert.Equal(t, before["round"], a.body["round"], what)
+		assert.Equal(t, before, g.teacher.ok("GET", g.path, nil), what)
+	}
+
+	g.confirm("s1", 1, 1)
+	old := g.chart["revision"]
+	refused("POST", "/turns/cancel", object{"revision": old, "studentId": "s1"})
+	refused("POST", "/turns/closing", object{"revision": old, "closeAt": start + 90*minutes})
+	refused("POST", "/turns/end", object{"revision": old})
+	refused("POST", "/lock", edit(g.chart, nil))
+
+	g.change("end", object{})
+	outdated := edit(g.chart, nil)
+	g.teacher.ok("PUT", g.path, edit(g.chart, object{"title": "new"}))
+	refused("PUT", "", outdated)
+	refused("POST", "/lock", outdated)
+	refused("POST", "/unlock", outdated)
+	refused("POST", "/turns", turnsFor(outdated, 0, 60*minutes, "s2"))
+	for _, never := range []int64{-1, 0, 1 << 60} {
+		refused("PUT", "", edit(g.chart, object{"revision": never}))
+	}
+}
+
 func TestLockingAndStartingAgain(t *testing.T) {
 	t.Parallel()
 	g := play(t, 1, 60*minutes, "s1", "s2")
 	old, link := edit(g.chart, nil), g.link
 	g.confirm("s1", 1, 1)
-	g.teacher.refused("PUT", g.path, old, http.StatusConflict, "turns_running") // R42
-	g.take(g.teacher.ok("POST", g.path+"/lock", old))
-	g.expectSeats("s1 - - - - s10") // the old copy is not put back
+	g.teacher.refused("PUT", g.path, old, http.StatusConflict, "stale") // s1 has chosen since
+	g.teacher.refused("POST", g.path+"/lock", old, http.StatusConflict, "stale")
+	g.refresh()
+	newest := edit(g.chart, nil)
+	g.teacher.refused("PUT", g.path, newest, http.StatusConflict, "turns_running") // R42
+	g.take(g.teacher.ok("POST", g.path+"/lock", newest))
+	g.expectSeats("s1 - - - - s10")
 	g.expect("s1", "seated")
 	g.expect("s2", "ended")
 
@@ -258,12 +309,16 @@ func TestRemovingTheTeacherEndsTurns(t *testing.T) { // R52
 	t.Parallel()
 	g := play(t, 0, 60*minutes, "s1", "s2")
 	g.confirm("s1", 1, 1)
+	g.refresh()
+	old := edit(g.chart, nil)
 	g.world.teacher(admin).ok("DELETE", "/teachers", object{"email": lin})
 	g.expect("s1", "seated")
 	g.expect("s2", "ended")
 	g.teacher = g.world.teacher(lin)
 	g.expectSeats("s1 - - - - -")
 	assert.Equal(t, "teacher_removed", g.round["endReason"])
+	// Added again, the teacher may still have the page from before (R26).
+	g.teacher.refused("POST", g.path+"/lock", old, http.StatusConflict, "stale")
 }
 
 func TestAnOldLinkSaysClosed(t *testing.T) { // R35

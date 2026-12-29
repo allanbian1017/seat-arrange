@@ -1,9 +1,5 @@
 /* Signing in, saving to the account, locks and the class list. R numbers are in docs/student-seat-choice-spec.md. */
-import type { Page } from '@playwright/test';
-import { ADMIN, api, expect, listOf, openChart, openSeated, pasteList, room, save, seatAt, signIn, test } from '../site.ts';
-
-/** The page asks the server again when it comes back into view. */
-const comeBack = (page: Page) => page.evaluate(() => { window.dispatchEvent(new Event('focus')); });
+import { ADMIN, api, comeBack, expect, listOf, openChart, openSeated, pasteList, room, save, seatAt, signIn, test } from '../site.ts';
 
 test('signing in, and being refused', { tag: '@smoke' }, async ({ page, teacher }) => {
   await page.goto('/');
@@ -45,7 +41,7 @@ test('signing in with Google sends its token to the server once', async ({ site,
   await expect(page.getByRole('alert')).toContainText('登入沒有成功');
 });
 
-test('several charts: make, name, delete and restore', async ({ page, teacher, site }) => {
+test('several charts: make, name, delete and restore', async ({ page, teacher }) => {
   await signIn(page.context(), teacher);
   await page.goto('/');
   for (const name of ['三年甲班', '三年乙班']) { // R19
@@ -53,7 +49,6 @@ test('several charts: make, name, delete and restore', async ({ page, teacher, s
     await page.locator('#title').fill(name);
     await save(page);
     await page.locator('#my-charts').click();
-    await site.later(1); // the list is ordered by the second
   }
   await expect(page.locator('#charts a')).toHaveText(['三年乙班', '三年甲班']);
   await page.getByRole('button', { name: '刪除「三年甲班」' }).click();

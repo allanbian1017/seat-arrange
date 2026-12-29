@@ -38,7 +38,7 @@ type PlanCheck struct {
 }
 
 // RoundUsecase is the teacher's side of student turns. For someone else's chart, every function
-// answers ErrNotFound.
+// answers ErrNotFound. Every change is refused if the chart is no longer the one the page shows.
 type RoundUsecase interface {
 	// Check works out every student's period before anything is shared, and what keeps turns
 	// from starting.
@@ -47,8 +47,10 @@ type RoundUsecase interface {
 	Start(ctx context.Context, by Caller, chartID string, in *Plan) (*ChartState, error)
 	// CancelPick frees a seat that someone else took with a student's code. The student gets a new
 	// code.
-	CancelPick(ctx context.Context, by Caller, chartID, studentID string) (*ChartState, error)
+	CancelPick(
+		ctx context.Context, by Caller, chart ChartRef, studentID string,
+	) (*ChartState, error)
 	// SetClosing only accepts a later closing time.
-	SetClosing(ctx context.Context, by Caller, chartID string, closeAt int64) (*ChartState, error)
-	End(ctx context.Context, by Caller, chartID string) (*ChartState, error)
+	SetClosing(ctx context.Context, by Caller, chart ChartRef, closeAt int64) (*ChartState, error)
+	End(ctx context.Context, by Caller, chart ChartRef) (*ChartState, error)
 }

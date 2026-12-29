@@ -27,9 +27,9 @@ func NewRounds(
 }
 
 func (r *Rounds) change(
-	ctx context.Context, by domain.Caller, id string, change changeFunc,
+	ctx context.Context, by domain.Caller, shown domain.ChartRef, change changeFunc,
 ) (*domain.ChartState, error) {
-	return changeChart(ctx, r.repo, r.clock.now(), by, id, change)
+	return changeChart(ctx, r.repo, r.clock.now(), by, shown, change)
 }
 
 const farAway = 10 * 365 * domain.Day // keeps times well inside what can be added up
@@ -103,7 +103,7 @@ func (r *Rounds) Check(
 	id string,
 	in *domain.Plan,
 ) (*domain.PlanCheck, error) {
-	chart, err := ownChart(r.repo.Read(ctx), id, by.Email)
+	chart, err := ownChart(r.repo.Read(ctx).Chart, id, by.Email)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +122,8 @@ func (r *Rounds) Start(
 	id string,
 	in *domain.Plan,
 ) (*domain.ChartState, error) {
-	return r.change(ctx, by, id, func(tx repo.Tx, s *domain.ChartState) error {
+	shown := domain.ChartRef{ID: id, Revision: in.Chart.Revision}
+	return r.change(ctx, by, shown, func(tx repo.Tx, s *domain.ChartState) error {
 		if s.Running() {
 			return refuse(s, "turns_running")
 		}
@@ -174,15 +175,14 @@ func freshCode(used map[string]bool) string {
 	}
 }
 
-// duringTurns changes a running round. Students keep changing the chart meanwhile, so no revision
-// is asked for.
+// duringTurns changes a running round. The page may still show one whose time has just run out.
 func (r *Rounds) duringTurns(
 	ctx context.Context,
 	by domain.Caller,
-	id string,
+	shown domain.ChartRef,
 	change func(s *domain.ChartState) error,
 ) (*domain.ChartState, error) {
-	return r.change(ctx, by, id, func(_ repo.Tx, s *domain.ChartState) error {
+	return r.change(ctx, by, shown, func(_ repo.Tx, s *domain.ChartState) error {
 		if !s.Running() {
 			return refuse(s, "turns_ended")
 		}
@@ -195,9 +195,10 @@ func (r *Rounds) duringTurns(
 func (r *Rounds) CancelPick(
 	ctx context.Context,
 	by domain.Caller,
-	id, studentID string,
+	shown domain.ChartRef,
+	studentID string,
 ) (*domain.ChartState, error) {
-	return r.duringTurns(ctx, by, id, func(s *domain.ChartState) error {
+	return r.duringTurns(ctx, by, shown, func(s *domain.ChartState) error {
 		student := s.Round.Find(studentID)
 		if student == nil || student.Pick == nil {
 			return refuse(s, "no_pick")
@@ -215,11 +216,14 @@ func (r *Rounds) CancelPick(
 func (r *Rounds) SetClosing(
 	ctx context.Context,
 	by domain.Caller,
-	id string,
+	shown domain.ChartRef,
 	closeAt int64,
 ) (*domain.ChartState, error) {
-	return r.duringTurns(ctx, by, id, func(s *domain.ChartState) error {
-		if closeAt <= s.Round.CloseAt || closeAt > s.Now+farAway {
+	return r.duringTurns(ctx, by, shown, func(s *domain.ChartState) error {
+		if closeAt > s.Now+farAway {
+			return &domain.Error{Kind: domain.Invalid, Code: "too_far"}
+		}
+		if closeAt <= s.Round.CloseAt {
 			return refuse(s, "not_later") // R36
 		}
 		s.Round.CloseAt = closeAt
@@ -230,9 +234,9 @@ func (r *Rounds) SetClosing(
 func (r *Rounds) End(
 	ctx context.Context,
 	by domain.Caller,
-	id string,
+	shown domain.ChartRef,
 ) (*domain.ChartState, error) {
-	return r.duringTurns(ctx, by, id, func(s *domain.ChartState) error {
+	return r.duringTurns(ctx, by, shown, func(s *domain.ChartState) error {
 		s.Round.End(turns.ByTeacher) // R44
 		return nil
 	})

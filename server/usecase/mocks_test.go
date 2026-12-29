@@ -44,6 +44,14 @@ func expectTransaction(t *testing.T, stored *mocks.MockRepo) *mocks.MockTx {
 	return tx
 }
 
+// expectOutdated is a database whose chart has changed since the page got it.
+func expectOutdated(t *testing.T, stored *mocks.MockRepo, newest *domain.Chart) {
+	t.Helper()
+	expectTransaction(t, stored).EXPECT().
+		ChartAt(newest.ID, mock.Anything).Return(nil, repo.ErrOutdated)
+	expectRead(t, stored).EXPECT().Chart(newest.ID).Return(newest, nil)
+}
+
 // requireRefusal checks that err is a refusal the page can explain, and returns its detail.
 func requireRefusal(t *testing.T, err error, kind domain.Kind, code string) any {
 	t.Helper()

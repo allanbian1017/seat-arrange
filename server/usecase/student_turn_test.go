@@ -109,15 +109,12 @@ func TestConfirm(t *testing.T) {
 	assert.Equal(t, domain.TurnSeated, turn.State)
 	assert.Equal(t, new("s2"), chart.Seats[3])
 	assert.Equal(t, []string{"s1", "s2"}, chart.Locked)
-	assert.Equal(t, int64(8), chart.Revision)
-	assert.Equal(t, now+60, chart.UpdatedAt)
 
 	// R7, R46: the same seat again, whatever is asked.
 	clock.seconds++
 	turn, err = students.Confirm(t.Context(), visit(round, "code2"), 1, 2)
 	require.NoError(t, err)
 	assert.Equal(t, 2, turn.Student.Pick.Row)
-	assert.Equal(t, int64(8), chart.Revision)
 }
 
 // The mock expects no saving here.

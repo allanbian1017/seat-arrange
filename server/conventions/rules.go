@@ -26,6 +26,9 @@ func rules() []rule {
 		{"middleware", "0035", misplacedMiddleware},
 		{"constructor", "0027", missingConstructors},
 		{"pointer", "0035", comparedPointers},
+		{"revision", "0036", revisionsUsedInCode},
+		{"roundchart", "0036", roundsSavedAlone},
+		{"updatedat", "0039", changesTimedInCode},
 	}
 }
 
@@ -333,6 +336,95 @@ func comparedPointers(s source) (found []broken) {
 		if ok && (c.Op == token.EQL || c.Op == token.NEQ) && isPointer(c.X) && isPointer(c.Y) {
 			found = append(found, broken{c.OpPos, c.Op.String() +
 				" compares two pointers, not what they point to; compare what identifies the two"})
+		}
+		return true
+	})
+	return found
+}
+
+// The database compares revisions, and repo gives a chart the next one.
+func revisionsUsedInCode(s source) (found []broken) {
+	if s.layer == "repo" {
+		return nil
+	}
+	isRevision := func(e ast.Expr) bool {
+		field, ok := e.(*ast.SelectorExpr)
+		return ok && field.Sel.Name == "Revision"
+	}
+	ast.Inspect(s.file, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.BinaryExpr:
+			if isRevision(n.X) || isRevision(n.Y) {
+				found = append(found, broken{n.OpPos, "Revision is used with " + n.Op.String() +
+					" here; let the database find the chart at this revision, with ChartAt"})
+			}
+		case *ast.IncDecStmt:
+			if isRevision(n.X) {
+				found = append(found, broken{n.TokPos,
+					"Revision is counted here; SaveChart does that"})
+			}
+		}
+		return true
+	})
+	return found
+}
+
+// The revision of a chart also stands for its round, so both are saved together.
+func roundsSavedAlone(s source) (found []broken) {
+	if s.layer != "usecase" {
+		return nil
+	}
+	for _, d := range s.file.Decls {
+		var rounds []broken
+		withChart := false
+		ast.Inspect(d, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			to, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			switch to.Sel.Name {
+			case "SaveChart":
+				withChart = true
+			case "SaveRound", "CreateRound":
+				rounds = append(rounds, broken{to.Sel.Pos(), to.Sel.Name +
+					" is called without SaveChart, so the chart keeps its revision; save both"})
+			}
+			return true
+		})
+		if !withChart {
+			found = append(found, rounds...)
+		}
+	}
+	return found
+}
+
+// Firestore knows when each document was last changed.
+func changesTimedInCode(s source) (found []broken) {
+	if s.layer != "usecase" {
+		return nil
+	}
+	refuse := func(name *ast.Ident) {
+		if name.Name == "UpdatedAt" {
+			found = append(found, broken{name.Pos(),
+				"UpdatedAt is set here; leave it out, the database keeps the time of each change"})
+		}
+	}
+	ast.Inspect(s.file, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			for _, to := range n.Lhs {
+				if field, ok := to.(*ast.SelectorExpr); ok {
+					refuse(field.Sel)
+				}
+			}
+		case *ast.KeyValueExpr:
+			if name, ok := n.Key.(*ast.Ident); ok {
+				refuse(name)
+			}
 		}
 		return true
 	})

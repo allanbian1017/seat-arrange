@@ -665,6 +665,74 @@ func (_c *MockTx_Chart_Call) RunAndReturn(run func(id string) (*domain.Chart, er
 	return _c
 }
 
+// ChartAt provides a mock function for the type MockTx
+func (_mock *MockTx) ChartAt(id string, revision int64) (*domain.Chart, error) {
+	ret := _mock.Called(id, revision)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ChartAt")
+	}
+
+	var r0 *domain.Chart
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string, int64) (*domain.Chart, error)); ok {
+		return returnFunc(id, revision)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string, int64) *domain.Chart); ok {
+		r0 = returnFunc(id, revision)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*domain.Chart)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(string, int64) error); ok {
+		r1 = returnFunc(id, revision)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockTx_ChartAt_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ChartAt'
+type MockTx_ChartAt_Call struct {
+	*mock.Call
+}
+
+// ChartAt is a helper method to define mock.On call
+//   - id string
+//   - revision int64
+func (_e *MockTx_Expecter) ChartAt(id any, revision any) *MockTx_ChartAt_Call {
+	return &MockTx_ChartAt_Call{Call: _e.mock.On("ChartAt", id, revision)}
+}
+
+func (_c *MockTx_ChartAt_Call) Run(run func(id string, revision int64)) *MockTx_ChartAt_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		var arg1 int64
+		if args[1] != nil {
+			arg1 = args[1].(int64)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTx_ChartAt_Call) Return(chart *domain.Chart, err error) *MockTx_ChartAt_Call {
+	_c.Call.Return(chart, err)
+	return _c
+}
+
+func (_c *MockTx_ChartAt_Call) RunAndReturn(run func(id string, revision int64) (*domain.Chart, error)) *MockTx_ChartAt_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateRound provides a mock function for the type MockTx
 func (_mock *MockTx) CreateRound(round *domain.Round) error {
 	ret := _mock.Called(round)

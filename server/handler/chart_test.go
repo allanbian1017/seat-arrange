@@ -28,13 +28,13 @@ func content() domain.Content {
 
 func state() *domain.ChartState {
 	return &domain.ChartState{Now: now, Chart: &domain.Chart{
-		Content: content(), ID: id, Owner: lin, AllLocked: true, Revision: 7, UpdatedAt: now,
+		Content: content(), ID: id, Owner: lin, AllLocked: true, Revision: 7,
 	}}
 }
 
 // stateJSON is state as a page gets it. The owner stays on the server.
 const stateJSON = `{"chart": {
-	"id": "` + id + `", "allLocked": true, "revision": 7, "updatedAt": 1799632800,
+	"id": "` + id + `", "allLocked": true, "revision": 7,
 	"title": "三年甲班", "cols": 2, "rows": 1, "frontAtTop": true,
 	"students": [{"id": "s1", "no": "1", "name": "Ann"}], "seats": [null, "s1"], "locked": ["s1"]
 }, "round": null, "now": 1799632800}`

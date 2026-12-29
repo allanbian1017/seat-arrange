@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"slices"
 
 	"cloud.google.com/go/firestore"
 	"google.golang.org/grpc/codes"
@@ -34,7 +35,12 @@ type snapshot = firestore.DocumentSnapshot
 // The …Model types say how each document looks. The types in domain know nothing about that, so
 // these turn one into the other. See docs/adr/0034-stored-models-in-repo.md.
 
-func chartFrom(doc *snapshot) (domain.Chart, error) { return from(doc, (*chartModel).chart) }
+// chartFrom also says when the chart was last changed, which Firestore knows of every document.
+func chartFrom(doc *snapshot) (domain.Chart, error) {
+	chart, err := from(doc, (*chartModel).chart)
+	chart.UpdatedAt = doc.UpdateTime.Unix()
+	return chart, err
+}
 
 func roundFrom(doc *snapshot) (domain.Round, error) { return from(doc, (*roundModel).round) }
 
@@ -82,8 +88,13 @@ func all[T any](docs *firestore.DocumentIterator, read func(*snapshot) (T, error
 	if err != nil {
 		return nil, err
 	}
-	list := make([]T, len(found))
-	for i, doc := range found {
+	return readAll(found, read)
+}
+
+func readAll[T any](docs []*snapshot, read func(*snapshot) (T, error)) ([]T, error) {
+	list := make([]T, len(docs))
+	for i, doc := range docs {
+		var err error
 		if list[i], err = read(doc); err != nil {
 			return nil, err
 		}
@@ -118,11 +129,18 @@ func (r reader) Teacher(email string) (*domain.Teacher, error) {
 }
 
 func (r *Firestore) ChartsOf(ctx context.Context, owner string) ([]domain.Chart, error) {
-	return all(r.db.Collection("charts").Where("owner", "==", owner).
-		Select("title", "updatedAt", "deletedAt").Documents(ctx), chartFrom)
+	docs, err := r.db.Collection("charts").Where("owner", "==", owner).
+		Select("title", "deletedAt").Documents(ctx).GetAll()
+	if err != nil {
+		return nil, err
+	}
+	// UpdatedAt has whole seconds only, which is too little to tell two quick changes apart.
+	slices.SortFunc(docs, func(a, b *snapshot) int { return b.UpdateTime.Compare(a.UpdateTime) })
+	return readAll(docs, chartFrom)
 }
 
 func (r *Firestore) CreateChart(ctx context.Context, chart *domain.Chart) error {
+	chart.Revision = 1
 	_, err := r.chart(chart.ID).Create(ctx, newChartModel(chart))
 	return err
 }

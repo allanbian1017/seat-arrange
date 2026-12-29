@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { languages } from '../../src/i18n.ts';
-import { ADMIN, expect, openChart, openSeated, signIn, test } from '../site.ts';
+import { ADMIN, expect, listOf, openChart, openSeated, pasteList, signIn, test } from '../site.ts';
 
 const site = fileURLToPath(new URL('../../.test-site/web/', import.meta.url));
 
@@ -71,6 +71,17 @@ test.describe('accessibility', () => {
     await signIn(page.context(), ADMIN);
     await page.goto('/admin');
     await expect(page.locator('#teachers li').first()).toBeVisible();
+    await check(page);
+  });
+  test('setting up and running student turns', async ({ page, teacher }) => {
+    await openChart(page, teacher);
+    await pasteList(page, listOf(3));
+    await page.locator('#choose-students').click();
+    for (const person of await page.locator('.person').all()) await person.click();
+    await expect(page.locator('#turns-start')).toBeEnabled();
+    await check(page);
+    await page.locator('#turns-start').click();
+    await expect(page.locator('#print-slips')).toBeVisible();
     await check(page);
   });
   test('dialogs for one student, and a question', async ({ page, teacher }) => {

@@ -23,6 +23,19 @@ func (r *Firestore) Transaction(ctx context.Context, change func(Tx) error) erro
 	})
 }
 
+func (t transaction) ChartAt(id string, revision int64) (*domain.Chart, error) {
+	found, err := all(t.tx.Documents(t.db.Collection("charts").
+		Where(firestore.DocumentID, "==", t.chart(id)).
+		Where("revision", "==", revision)), chartFrom)
+	if err != nil {
+		return nil, err
+	}
+	if len(found) == 0 {
+		return nil, ErrOutdated
+	}
+	return &found[0], nil
+}
+
 func (t transaction) RunningRoundsOf(owner string) ([]domain.Round, error) {
 	running := t.db.Collection("rounds").
 		Where("owner", "==", owner).Where("status", "==", turns.Running.String())
@@ -30,6 +43,7 @@ func (t transaction) RunningRoundsOf(owner string) ([]domain.Round, error) {
 }
 
 func (t transaction) SaveChart(chart *domain.Chart) error {
+	chart.Revision++
 	return t.tx.Set(t.chart(chart.ID), newChartModel(chart))
 }
 

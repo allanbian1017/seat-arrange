@@ -2,11 +2,13 @@ package repo_test
 
 import (
 	"errors"
+	"math"
 	"os"
 	"reflect"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"cloud.google.com/go/firestore"
 	"github.com/stretchr/testify/assert"
@@ -56,8 +58,17 @@ func chartOf(owner string) *domain.Chart {
 		AllLocked: true,
 		Revision:  1,
 		RoundID:   new(domain.NewLink()),
-		UpdatedAt: now,
+		UpdatedAt: now, // never stored
 	}
+}
+
+// assertChart compares all that is stored. The time of the last change is the database's own.
+func assertChart(t *testing.T, want, got *domain.Chart) {
+	t.Helper()
+	assert.InDelta(t, time.Now().Unix(), got.UpdatedAt, 60)
+	same := *got
+	same.UpdatedAt = want.UpdatedAt
+	assert.Equal(t, want, &same)
 }
 
 func create(t *testing.T, r *repo.Firestore, charts ...*domain.Chart) {
@@ -65,6 +76,13 @@ func create(t *testing.T, r *repo.Firestore, charts ...*domain.Chart) {
 	for _, chart := range charts {
 		require.NoError(t, r.CreateChart(t.Context(), chart))
 	}
+}
+
+func saveChart(t *testing.T, r *repo.Firestore, chart *domain.Chart) {
+	t.Helper()
+	require.NoError(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
+		return tx.SaveChart(chart)
+	}))
 }
 
 func saveTeachers(t *testing.T, r *repo.Firestore, teachers ...*domain.Teacher) {
@@ -121,9 +139,12 @@ func TestEveryFieldIsStored(t *testing.T) {
 	createRounds(t, r, round)
 	saveTeachers(t, r, teacher)
 	reader := r.Read(t.Context())
-	gotChart, err := reader.Chart(chart.ID)
-	require.NoError(t, err)
-	assert.Equal(t, chart, gotChart)
+	for range 2 { // created, and then saved
+		gotChart, err := reader.Chart(chart.ID)
+		require.NoError(t, err)
+		assertChart(t, chart, gotChart)
+		saveChart(t, r, chart)
+	}
 	gotRound, err := reader.Round(round.Link)
 	require.NoError(t, err)
 	assert.Equal(t, round, gotRound)
@@ -159,7 +180,7 @@ func TestChartsComeBackAsTheyWere(t *testing.T) {
 	create(t, r, chart)
 	got, err := r.Read(t.Context()).Chart(chart.ID)
 	require.NoError(t, err)
-	assert.Equal(t, chart, got)
+	assertChart(t, chart, got)
 
 	require.Error(t, r.CreateChart(t.Context(), chart), "a name is used only once")
 	_, err = r.Read(t.Context()).Chart(domain.NewID())
@@ -261,12 +282,32 @@ func TestChartsOf(t *testing.T) {
 	create(t, r, deleted, chartOf(chen))
 	list, err := r.ChartsOf(t.Context(), lin)
 	require.NoError(t, err)
-	assert.Equal(t, []domain.Chart{{
+	require.Len(t, list, 1)
+	assertChart(t, &domain.Chart{
 		Content:   domain.Content{Title: deleted.Title}, // no students
 		ID:        deleted.ID,
-		UpdatedAt: now,
 		DeletedAt: deleted.DeletedAt,
-	}}, list)
+	}, &list[0])
+}
+
+// Several changes in the same second must not get mixed up either.
+func TestChartsOfBeginsWithTheOneChangedLast(t *testing.T) {
+	t.Parallel()
+	r := newRepo(t)
+	charts := make([]*domain.Chart, 6)
+	for i := range charts {
+		charts[i] = chartOf(lin)
+	}
+	create(t, r, charts...)
+	for _, chart := range charts {
+		saveChart(t, r, chart)
+	}
+	list, err := r.ChartsOf(t.Context(), lin)
+	require.NoError(t, err)
+	require.Len(t, list, len(charts))
+	for i, chart := range list {
+		assert.Equal(t, charts[len(charts)-1-i].ID, chart.ID)
+	}
 }
 
 func TestATransactionIsStoredAsAWholeOrNotAtAll(t *testing.T) {
@@ -288,7 +329,7 @@ func TestATransactionIsStoredAsAWholeOrNotAtAll(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrNotFound)
 	got, err := r.Read(t.Context()).Chart(chart.ID)
 	require.NoError(t, err)
-	assert.Equal(t, chart, got)
+	assertChart(t, chart, got)
 }
 
 // Without this, one of two teachers' devices that save at the same moment would silently win.
@@ -306,7 +347,6 @@ func TestTransactionsAtTheSameMomentDoNotMix(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				found.Revision++
 				return tx.SaveChart(found)
 			}))
 		})
@@ -315,4 +355,71 @@ func TestTransactionsAtTheSameMomentDoNotMix(t *testing.T) {
 	got, err := r.Read(t.Context()).Chart(chart.ID)
 	require.NoError(t, err)
 	assert.Equal(t, int64(1+times), got.Revision)
+}
+
+// The database compares the revisions, so nothing in our own code can forget it (ADR 0036).
+func TestOnlyTheNewestRevisionIsFound(t *testing.T) {
+	t.Parallel()
+	r := newRepo(t)
+	chart := chartOf(lin)
+	create(t, r, chart, chartOf(lin))
+	assert.Equal(t, int64(1), chart.Revision)
+	saveChart(t, r, chart)
+	assert.Equal(t, int64(2), chart.Revision)
+
+	require.NoError(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
+		got, err := tx.ChartAt(chart.ID, 2)
+		if err == nil {
+			assertChart(t, chart, got)
+		}
+		return err
+	}))
+	for _, other := range []int64{math.MinInt64, -1, 0, 1, 3, math.MaxInt64} {
+		require.ErrorIs(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
+			_, err := tx.ChartAt(chart.ID, other)
+			return err
+		}), repo.ErrOutdated, other)
+	}
+	require.ErrorIs(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
+		_, err := tx.ChartAt(domain.NewID(), 2)
+		return err
+	}), repo.ErrOutdated)
+}
+
+// Of several changes made from the same revision, at the same moment, only one is stored.
+func TestARevisionIsReplacedOnlyOnce(t *testing.T) {
+	t.Parallel()
+	r := newRepo(t)
+	chart := chartOf(lin)
+	create(t, r, chart)
+	const times = 5
+	refused := make(chan error, times)
+	var wait sync.WaitGroup
+	for range times {
+		wait.Go(func() {
+			refused <- r.Transaction(t.Context(), func(tx repo.Tx) error {
+				found, err := tx.ChartAt(chart.ID, chart.Revision)
+				if err != nil {
+					return err
+				}
+				found.Cols++
+				return tx.SaveChart(found)
+			})
+		})
+	}
+	wait.Wait()
+	close(refused)
+	stored := 0
+	for err := range refused {
+		if err == nil {
+			stored++
+		} else {
+			require.ErrorIs(t, err, repo.ErrOutdated)
+		}
+	}
+	assert.Equal(t, 1, stored)
+	got, err := r.Read(t.Context()).Chart(chart.ID)
+	require.NoError(t, err)
+	assert.Equal(t, chart.Cols+1, got.Cols)
+	assert.Equal(t, chart.Revision+1, got.Revision)
 }

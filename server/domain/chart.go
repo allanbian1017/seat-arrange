@@ -44,10 +44,10 @@ type Chart struct {
 	ID        string // also in the address of the chart
 	Owner     string
 	AllLocked bool
-	Revision  int64
+	Revision  int64   // goes up by one with every change of the chart or its round
 	RoundID   *string // the latest round of student turns
-	UpdatedAt int64
-	DeletedAt *int64 // nil, or when the teacher deleted it
+	UpdatedAt int64   // of a chart read from the database, which keeps this time by itself
+	DeletedAt *int64  // nil, or when the teacher deleted it
 }
 
 // SavedChart is a whole chart sent by a page, with the revision it was made from.
@@ -55,6 +55,12 @@ type SavedChart struct {
 	Content
 
 	Revision int64 `json:"revision"`
+}
+
+// ChartRef says which chart a teacher changes, and how new the page's copy of it is.
+type ChartRef struct {
+	ID       string
+	Revision int64
 }
 
 // ChartState is a chart with its latest round.
@@ -78,7 +84,8 @@ type ChartUsecase interface {
 	Delete(ctx context.Context, by Caller, id string) error
 	Restore(ctx context.Context, by Caller, id string) error
 
-	// Save refuses a chart made from an older revision than the stored one.
+	// These three refuse a chart made from an older revision than the stored one.
+
 	Save(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error)
 	// Lock saves the chart, and then keeps its seating as it is until Unlock. If turns are
 	// running, it ends them instead of saving.

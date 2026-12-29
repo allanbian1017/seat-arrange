@@ -43,11 +43,10 @@ func moved() domain.Content {
 // stored is Lin's chart in the database, at revision 7.
 func stored() *domain.Chart {
 	return &domain.Chart{
-		Content:   content(),
-		ID:        domain.NewID(),
-		Owner:     lin,
-		Revision:  7,
-		UpdatedAt: now - domain.Day,
+		Content:  content(),
+		ID:       domain.NewID(),
+		Owner:    lin,
+		Revision: 7,
 	}
 }
 
@@ -64,7 +63,7 @@ func TestCreate(t *testing.T) {
 	assert.Same(t, kept, state.Chart)
 	assert.True(t, domain.ValidID(kept.ID))
 	assert.Equal(t, &domain.Chart{
-		Content: content(), ID: kept.ID, Owner: lin, Revision: 1, UpdatedAt: now,
+		Content: content(), ID: kept.ID, Owner: lin,
 	}, kept)
 }
 
@@ -85,46 +84,33 @@ func TestSave(t *testing.T) {
 	bad := content()
 	bad.Seats = nil
 	tests := []struct {
-		name     string
-		stored   func(chart *domain.Chart)
-		in       domain.Content
-		revision int64
-		kind     domain.Kind
-		code     string
-		detail   func(chart *domain.Chart) any
+		name   string
+		stored func(chart *domain.Chart)
+		in     domain.Content
+		kind   domain.Kind
+		code   string
+		detail any
 	}{
-		{name: "the newest copy", in: moved(), revision: 7},
+		{name: "moved", in: moved()},
 		{
-			name:     "an old copy",
-			in:       moved(),
-			revision: 6,
-			kind:     domain.Conflict,
-			code:     "stale", // R26
-			detail: func(chart *domain.Chart) any {
-				return &domain.ChartState{Chart: chart, Now: now}
-			},
-		},
-		{
-			name: "a bad chart", in: bad, revision: 7, kind: domain.Invalid, code: "invalid",
-			detail: func(*domain.Chart) any { return domain.Problem("seats") },
+			name: "a bad chart", in: bad, kind: domain.Invalid, code: "invalid",
+			detail: domain.Problem("seats"),
 		},
 		{
 			name: "a deleted chart", stored: func(c *domain.Chart) { c.DeletedAt = new(now) },
-			in: moved(), revision: 7, kind: domain.NotFound, code: "not_found",
+			in: moved(), kind: domain.NotFound, code: "not_found",
 		},
 		{
-			name:     "a move while all is locked",
-			stored:   func(c *domain.Chart) { c.AllLocked = true },
-			in:       moved(),
-			revision: 7,
-			kind:     domain.Conflict,
-			code:     "all_locked", // R59
+			name:   "a move while all is locked",
+			stored: func(c *domain.Chart) { c.AllLocked = true },
+			in:     moved(),
+			kind:   domain.Conflict,
+			code:   "all_locked", // R59
 		},
 		{
-			name:     "a new title while all is locked",
-			stored:   func(c *domain.Chart) { c.AllLocked = true },
-			in:       renamed,
-			revision: 7,
+			name:   "a new title while all is locked",
+			stored: func(c *domain.Chart) { c.AllLocked = true },
+			in:     renamed,
 		},
 	}
 	for _, tt := range tests {
@@ -136,23 +122,21 @@ func TestSave(t *testing.T) {
 				tt.stored(chart)
 			}
 			tx := expectTransaction(t, repo)
-			tx.EXPECT().Chart(chart.ID).Return(chart, nil)
+			tx.EXPECT().ChartAt(chart.ID, int64(7)).Return(chart, nil)
 			if tt.code == "" {
 				tx.EXPECT().SaveChart(chart).Return(nil)
 			}
-			in := &domain.SavedChart{Content: tt.in, Revision: tt.revision}
+			in := &domain.SavedChart{Content: tt.in, Revision: 7}
 			state, err := charts.Save(t.Context(), byLin(), chart.ID, in)
 			if tt.code != "" {
 				detail := requireRefusal(t, err, tt.kind, tt.code)
 				if tt.detail != nil {
-					assert.Equal(t, tt.detail(chart), detail)
+					assert.Equal(t, tt.detail, detail)
 				}
 				return
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.in, state.Chart.Content)
-			assert.Equal(t, int64(8), state.Chart.Revision)
-			assert.Equal(t, now, state.Chart.UpdatedAt)
 		})
 	}
 }
@@ -162,7 +146,7 @@ func TestLockAndUnlock(t *testing.T) {
 	charts, repo, _ := newCharts(t)
 	chart := stored()
 	tx := expectTransaction(t, repo)
-	tx.EXPECT().Chart(chart.ID).Return(chart, nil)
+	tx.EXPECT().ChartAt(chart.ID, int64(7)).Return(chart, nil)
 	tx.EXPECT().SaveChart(chart).Return(nil)
 
 	in := &domain.SavedChart{Content: moved(), Revision: 7}
@@ -171,9 +155,6 @@ func TestLockAndUnlock(t *testing.T) {
 	assert.True(t, state.Chart.AllLocked)
 	assert.Equal(t, moved(), state.Chart.Content)
 
-	_, err = charts.Unlock(t.Context(), byLin(), chart.ID, in)
-	requireRefusal(t, err, domain.Conflict, "stale")
-	in.Revision = state.Chart.Revision
 	state, err = charts.Unlock(t.Context(), byLin(), chart.ID, in)
 	require.NoError(t, err)
 	assert.False(t, state.Chart.AllLocked)
@@ -212,7 +193,9 @@ func TestSomeoneElsesChartIsNotFound(t *testing.T) { // R49
 	t.Parallel()
 	charts, repo, _ := newCharts(t)
 	chart := stored()
-	expectTransaction(t, repo).EXPECT().Chart(chart.ID).Return(chart, nil)
+	tx := expectTransaction(t, repo)
+	tx.EXPECT().Chart(chart.ID).Return(chart, nil)
+	tx.EXPECT().ChartAt(chart.ID, int64(7)).Return(chart, nil)
 	expectRead(t, repo).EXPECT().Chart(chart.ID).Return(chart, nil)
 	in := &domain.SavedChart{Content: content(), Revision: 7}
 	by := domain.Caller{Email: chen}
@@ -265,18 +248,11 @@ func chartFunctions(
 func TestList(t *testing.T) {
 	t.Parallel()
 	charts, repo, _ := newCharts(t)
-	repo.EXPECT().ChartsOf(mock.Anything, lin).Return([]domain.Chart{
-		{ID: "old", UpdatedAt: now - 9},
-		{ID: "new", UpdatedAt: now - 1},
-		{ID: "deleted", UpdatedAt: now - 5, DeletedAt: new(now - 5)},
-	}, nil).Once()
+	own := []domain.Chart{{ID: "new"}, {ID: "deleted", DeletedAt: new(now)}}
+	repo.EXPECT().ChartsOf(mock.Anything, lin).Return(own, nil).Once()
 	list, err := charts.List(t.Context(), byLin())
 	require.NoError(t, err)
-	ids := make([]string, 0, len(list))
-	for _, chart := range list {
-		ids = append(ids, chart.ID)
-	}
-	assert.Equal(t, []string{"new", "deleted", "old"}, ids)
+	assert.Equal(t, own, list)
 
 	repo.EXPECT().ChartsOf(mock.Anything, lin).Return(nil, errBroken).Once()
 	_, err = charts.List(t.Context(), byLin())
@@ -288,7 +264,7 @@ func TestNothingIsReportedAsStoredWhenItWasNot(t *testing.T) {
 	charts, repo, _ := newCharts(t)
 	chart := stored()
 	tx := expectTransaction(t, repo)
-	tx.EXPECT().Chart(chart.ID).Return(chart, nil)
+	tx.EXPECT().ChartAt(chart.ID, int64(7)).Return(chart, nil)
 	tx.EXPECT().SaveChart(chart).Return(errBroken)
 	repo.EXPECT().CreateChart(mock.Anything, mock.Anything).Return(errBroken)
 
@@ -318,11 +294,11 @@ func TestNoSavingWhileTurnsRun(t *testing.T) { // R42
 	requireRefusal(t, err, domain.Conflict, "turns_running")
 }
 
-func TestLockEndsTurnsAndDropsTheOldCopy(t *testing.T) { // R42
+func TestLockEndsTurnsAndSavesNothingElse(t *testing.T) { // R42
 	t.Parallel()
 	repo, chart, round := duringTurns(t, true)
 	charts := usecase.NewCharts(repo, newWall().now)
-	in := &domain.SavedChart{Content: moved(), Revision: 1}
+	in := &domain.SavedChart{Content: moved(), Revision: chart.Revision}
 	state, err := charts.Lock(t.Context(), byLin(), chart.ID, in)
 	require.NoError(t, err)
 	assert.True(t, state.Chart.AllLocked)

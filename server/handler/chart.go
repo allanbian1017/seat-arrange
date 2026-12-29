@@ -21,7 +21,6 @@ type chartResp struct {
 	ID        string `json:"id"`
 	AllLocked bool   `json:"allLocked"`
 	Revision  int64  `json:"revision"`
-	UpdatedAt int64  `json:"updatedAt"`
 }
 
 type chartStateResp struct {
@@ -38,7 +37,6 @@ func newChartStateResp(s *domain.ChartState) *chartStateResp {
 			ID:        s.Chart.ID,
 			AllLocked: s.Chart.AllLocked,
 			Revision:  s.Chart.Revision,
-			UpdatedAt: s.Chart.UpdatedAt,
 		},
 		Round: newRoundResp(s.Round, s.Now),
 		Now:   s.Now,
@@ -97,8 +95,8 @@ func (h *Handler) openChart(c *gin.Context) {
 }
 
 func (h *Handler) saveChart(c *gin.Context)   { h.withChart(c, h.use.Charts.Save) }
-func (h *Handler) lockChart(c *gin.Context)   { h.withChart(c, h.use.Charts.Lock) }
 func (h *Handler) unlockChart(c *gin.Context) { h.withChart(c, h.use.Charts.Unlock) }
+func (h *Handler) lockChart(c *gin.Context)   { h.withChart(c, h.use.Charts.Lock) }
 
 type changeFunc func(
 	ctx context.Context, by domain.Caller, id string, in *domain.SavedChart,

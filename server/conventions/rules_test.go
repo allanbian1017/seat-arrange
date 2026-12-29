@@ -154,6 +154,58 @@ func TestRulesFindMistakes(t *testing.T) {
 			func same(a, b *round) bool { return a != nil && nil != b && a.link == b.link }`,
 			nil,
 		},
+
+		{
+			"revision", "usecase/chart.go", `
+			type Chart struct { Revision int64 }
+			func save(shown int64, c *Chart) bool { c.Revision++; return shown != c.Revision }`,
+			[]string{"counted", "!="},
+		},
+		{
+			"revision", "usecase/chart.go", `
+			type Chart struct { Revision int64 }
+			func save(shown int64, c *Chart) { c.Revision = shown }`,
+			nil,
+		},
+		{
+			"revision", "repo/firestore.go", `
+			type Chart struct { Revision int64 }
+			func isNew(c *Chart) bool { return c.Revision == 0 }`,
+			nil,
+		},
+
+		{
+			"roundchart", "usecase/access.go", `
+			type Tx interface { SaveRound(); CreateRound() }
+			func remove(tx Tx) { tx.SaveRound(); func() { tx.CreateRound() }() }`,
+			[]string{"SaveRound", "CreateRound"},
+		},
+		{
+			"roundchart", "usecase/chart.go", `
+			type Tx interface { SaveChart(); SaveRound() }
+			func change(tx Tx) { tx.SaveChart(); tx.SaveRound() }`,
+			nil,
+		},
+
+		{
+			"updatedat", "usecase/chart.go", `
+			type Chart struct { UpdatedAt int64 }
+			func change(c *Chart, now int64) { c.UpdatedAt = now }
+			func create(now int64) *Chart { return &Chart{UpdatedAt: now} }`,
+			[]string{"UpdatedAt", "UpdatedAt"},
+		},
+		{
+			"updatedat", "usecase/chart.go", `
+			type Chart struct { UpdatedAt int64 }
+			func newer(a, b *Chart) bool { return a.UpdatedAt > b.UpdatedAt }`,
+			nil,
+		},
+		{
+			"updatedat", "repo/firestore.go", `
+			type Chart struct { UpdatedAt int64 }
+			func read(c *Chart, at int64) { c.UpdatedAt = at }`,
+			nil,
+		},
 	}
 	known, tested := map[string]rule{}, map[string]bool{}
 	for _, r := range rules() {

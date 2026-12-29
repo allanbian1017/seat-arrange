@@ -16,6 +16,7 @@ Why the site is built the way it is. Each record covers one decision, the choice
 | [0010](0010-coverage-of-all-tests.md) | Coverage of the unit and browser tests together | Accepted | 2026-12-24 |
 | [0011](0011-tests-on-the-real-server.md) | Tests use the real server, a local Firestore and a clock they can move | Accepted; `DEV_SIGN_IN` part superseded by 0029, and starting the emulator by 0031 | 2026-12-24 |
 | [0012](0012-coverage-of-the-server.md) | Coverage of the server, in a table of its own | Accepted | 2026-12-24 |
+| [0013](0013-qr-codes-drawn-on-the-page.md) | QR codes drawn on the teacher's page | Accepted | 2026-12-24 |
 | [0020](0020-gin-and-layered-packages.md) | Gin, and the server divided into layers | Accepted; `model` and place of the interfaces superseded by 0021 | 2026-12-24 |
 | [0021](0021-domain-package-first.md) | Interfaces and models are defined first, in `domain` | Accepted; place of the database and Google interfaces superseded by 0024 | 2026-12-24 |
 | [0022](0022-each-layer-tested-alone.md) | Each layer of the server is tested alone, with mocks | Accepted | 2026-12-24 |
@@ -31,6 +32,9 @@ Why the site is built the way it is. Each record covers one decision, the choice
 | [0033](0033-no-new-period-after-a-server-stop.md) | No new period after a server stop | Accepted | 2026-12-29 |
 | [0034](0034-stored-models-in-repo.md) | What is stored has models of its own, in `repo` | Accepted | 2026-12-29 |
 | [0035](0035-review-remarks-become-checks.md) | Review remarks become checks where a program can find them | Accepted | 2026-12-29 |
+| [0036](0036-one-revision-for-every-change.md) | Every change names the revision the page shows | Accepted | 2026-12-29 |
+| [0039](0039-database-times-changes.md) | The database keeps the time of a chart's last change | Accepted | 2026-12-29 |
+| [0038](0038-qr-codes-read-back-in-tests.md) | Tests read the printed QR codes back | Accepted | 2026-12-29 |
 
 **Decided by** in each record says who made the choice: the user in chat, the plan where Spec v8 leaves the choice to it (its `[Delegated]` line), or Claude for choices made while building.
 

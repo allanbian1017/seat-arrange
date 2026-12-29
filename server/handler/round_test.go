@@ -92,6 +92,11 @@ func TestCheckTurns(t *testing.T) {
 
 func TestChangesToTurns(t *testing.T) {
 	t.Parallel()
+	ref := domain.ChartRef{ID: id, Revision: 6}
+	const (
+		later  = now + 2*domain.Hour
+		cancel = `{"revision": 6, "studentId": "s4"}`
+	)
 	tests := []struct {
 		path, body string
 		expect     func(s *site) *mock.Call
@@ -99,14 +104,14 @@ func TestChangesToTurns(t *testing.T) {
 		{"/turns", toJSON(t, plan()), func(s *site) *mock.Call {
 			return s.rounds.EXPECT().Start(mock.Anything, byLin(), id, plan()).Call
 		}},
-		{"/turns/cancel", `{"studentId": "s4"}`, func(s *site) *mock.Call {
-			return s.rounds.EXPECT().CancelPick(mock.Anything, byLin(), id, "s4").Call
+		{"/turns/cancel", cancel, func(s *site) *mock.Call {
+			return s.rounds.EXPECT().CancelPick(mock.Anything, byLin(), ref, "s4").Call
 		}},
-		{"/turns/closing", `{"closeAt": 1799640000}`, func(s *site) *mock.Call {
-			return s.rounds.EXPECT().SetClosing(mock.Anything, byLin(), id, now+2*domain.Hour).Call
+		{"/turns/closing", `{"revision": 6, "closeAt": 1799640000}`, func(s *site) *mock.Call {
+			return s.rounds.EXPECT().SetClosing(mock.Anything, byLin(), ref, later).Call
 		}},
-		{"/turns/end", "", func(s *site) *mock.Call {
-			return s.rounds.EXPECT().End(mock.Anything, byLin(), id).Call
+		{"/turns/end", `{"revision": 6}`, func(s *site) *mock.Call {
+			return s.rounds.EXPECT().End(mock.Anything, byLin(), ref).Call
 		}},
 	}
 	for _, tt := range tests {
@@ -132,7 +137,8 @@ func TestChangesToTurns(t *testing.T) {
 
 func TestUnreadableChangesToTurns(t *testing.T) {
 	t.Parallel()
-	for _, path := range []string{"/turns", "/turns/check", "/turns/cancel", "/turns/closing"} {
+	paths := []string{"/turns", "/turns/check", "/turns/cancel", "/turns/closing", "/turns/end"}
+	for _, path := range paths {
 		// R23: a page cannot say what time it is.
 		w := signedIn(t, lin).send("POST", "/charts/"+id+path, `{"now": 1}`)
 		requireAnswer(t, w, http.StatusBadRequest, `{"error":"bad_request"}`)
