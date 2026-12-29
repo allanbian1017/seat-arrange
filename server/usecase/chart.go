@@ -3,7 +3,6 @@ package usecase
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 
 	"seats/domain"
@@ -190,12 +189,7 @@ func adopt(s *domain.ChartState, in *domain.SavedChart) error {
 
 // List returns the teacher's charts, the latest first, with the deleted ones.
 func (c *Charts) List(ctx context.Context, by domain.Caller) ([]domain.Chart, error) {
-	list, err := c.repo.ChartsOf(ctx, by.Email)
-	if err != nil {
-		return nil, err
-	}
-	slices.SortFunc(list, func(a, b domain.Chart) int { return int(b.UpdatedAt - a.UpdatedAt) })
-	return list, nil
+	return c.repo.ChartsOf(ctx, by.Email)
 }
 
 func (c *Charts) Create(

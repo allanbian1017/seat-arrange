@@ -290,6 +290,26 @@ func TestChartsOf(t *testing.T) {
 	}, &list[0])
 }
 
+// Several changes in the same second must not get mixed up either.
+func TestChartsOfBeginsWithTheOneChangedLast(t *testing.T) {
+	t.Parallel()
+	r := newRepo(t)
+	charts := make([]*domain.Chart, 6)
+	for i := range charts {
+		charts[i] = chartOf(lin)
+	}
+	create(t, r, charts...)
+	for _, chart := range charts {
+		saveChart(t, r, chart)
+	}
+	list, err := r.ChartsOf(t.Context(), lin)
+	require.NoError(t, err)
+	require.Len(t, list, len(charts))
+	for i, chart := range list {
+		assert.Equal(t, charts[len(charts)-1-i].ID, chart.ID)
+	}
+}
+
 func TestATransactionIsStoredAsAWholeOrNotAtAll(t *testing.T) {
 	t.Parallel()
 	r := newRepo(t)

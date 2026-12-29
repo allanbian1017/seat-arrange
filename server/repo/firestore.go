@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"slices"
 
 	"cloud.google.com/go/firestore"
 	"google.golang.org/grpc/codes"
@@ -87,8 +88,13 @@ func all[T any](docs *firestore.DocumentIterator, read func(*snapshot) (T, error
 	if err != nil {
 		return nil, err
 	}
-	list := make([]T, len(found))
-	for i, doc := range found {
+	return readAll(found, read)
+}
+
+func readAll[T any](docs []*snapshot, read func(*snapshot) (T, error)) ([]T, error) {
+	list := make([]T, len(docs))
+	for i, doc := range docs {
+		var err error
 		if list[i], err = read(doc); err != nil {
 			return nil, err
 		}
@@ -123,8 +129,14 @@ func (r reader) Teacher(email string) (*domain.Teacher, error) {
 }
 
 func (r *Firestore) ChartsOf(ctx context.Context, owner string) ([]domain.Chart, error) {
-	return all(r.db.Collection("charts").Where("owner", "==", owner).
-		Select("title", "deletedAt").Documents(ctx), chartFrom)
+	docs, err := r.db.Collection("charts").Where("owner", "==", owner).
+		Select("title", "deletedAt").Documents(ctx).GetAll()
+	if err != nil {
+		return nil, err
+	}
+	// UpdatedAt has whole seconds only, which is too little to tell two quick changes apart.
+	slices.SortFunc(docs, func(a, b *snapshot) int { return b.UpdateTime.Compare(a.UpdateTime) })
+	return readAll(docs, chartFrom)
 }
 
 func (r *Firestore) CreateChart(ctx context.Context, chart *domain.Chart) error {

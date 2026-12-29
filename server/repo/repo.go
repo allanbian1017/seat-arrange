@@ -22,7 +22,7 @@ type Repo interface {
 	// the first write.
 	Transaction(ctx context.Context, change func(tx Tx) error) error
 
-	// ChartsOf leaves out the students and seats.
+	// ChartsOf returns the one changed last first, and leaves out the students and seats.
 	ChartsOf(ctx context.Context, owner string) ([]domain.Chart, error)
 	// CreateChart gives the chart its first revision.
 	CreateChart(ctx context.Context, chart *domain.Chart) error

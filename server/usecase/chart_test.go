@@ -248,18 +248,11 @@ func chartFunctions(
 func TestList(t *testing.T) {
 	t.Parallel()
 	charts, repo, _ := newCharts(t)
-	repo.EXPECT().ChartsOf(mock.Anything, lin).Return([]domain.Chart{
-		{ID: "old", UpdatedAt: now - 9},
-		{ID: "new", UpdatedAt: now - 1},
-		{ID: "deleted", UpdatedAt: now - 5, DeletedAt: new(now - 5)},
-	}, nil).Once()
+	own := []domain.Chart{{ID: "new"}, {ID: "deleted", DeletedAt: new(now)}}
+	repo.EXPECT().ChartsOf(mock.Anything, lin).Return(own, nil).Once()
 	list, err := charts.List(t.Context(), byLin())
 	require.NoError(t, err)
-	ids := make([]string, 0, len(list))
-	for _, chart := range list {
-		ids = append(ids, chart.ID)
-	}
-	assert.Equal(t, []string{"new", "deleted", "old"}, ids)
+	assert.Equal(t, own, list)
 
 	repo.EXPECT().ChartsOf(mock.Anything, lin).Return(nil, errBroken).Once()
 	_, err = charts.List(t.Context(), byLin())

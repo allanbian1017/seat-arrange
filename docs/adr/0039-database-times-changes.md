@@ -11,7 +11,7 @@ Nothing else uses this time. Whether a page shows the newest chart is decided by
 
 ## Decision
 
-Firestore keeps the time of the last change for every document, and sends it along with each one. `chartFrom` in `server/repo/` puts that time into `UpdatedAt`. It is no longer a field in the database, and no use case sets it. A rule of our linter refuses that (0035).
+Firestore keeps the time of the last change for every document, and sends it along with each one. `chartFrom` in `server/repo/` puts that time into `UpdatedAt`. It is no longer a field in the database, and no use case sets it. `ChartsOf` sorts the list by it as well, because Firestore's time is much finer than our whole seconds, so two charts saved in the same second are still in the right order. A rule of our linter refuses that (0035).
 
 The server learns this time only when it reads a chart. So the answer to a change no longer has `updatedAt`, which no page used. The list of charts still has it.
 
