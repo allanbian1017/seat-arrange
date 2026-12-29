@@ -403,19 +403,22 @@ test('no window about the class list opens while something is being saved', asyn
   let letGo = () => {};
   const held = new Promise<void>((done) => { letGo = done; });
   await page.route(/\/charts\/[^/]+$/, async (route) => { await held; await route.continue(); }, { times: 1 });
-  await page.locator('#save').click();
+  await page.locator('#add-student').focus();
+  await page.keyboard.press('ControlOrMeta+s');
   for (const button of ['edit-list', 'add-student', 'delete-students']) await expect(page.locator(`#${button}`), button).toBeDisabled();
+  await page.keyboard.press('Enter');
   await page.evaluate(() => {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File(['1,S1'], 'class.csv'));
     document.body.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
   });
   await page.waitForTimeout(300); // nothing may happen
-  await expect(page.locator('#list-dialog')).toHaveCount(0);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   letGo();
   await expect(page.locator('#saving')).toHaveText('已儲存');
-  await page.locator('#edit-list').click();
-  await expect(page.locator('#list-dialog')).toBeVisible();
+  await expect(page.locator('#add-student')).toBeEnabled();
+  await page.keyboard.press('Enter'); // the button still has keyboard focus
+  await expect(page.locator('#add-dialog')).toBeVisible();
 });
 
 test('an old question frees no seat while a newer chart waits', async ({ page, teacher }) => { // R33

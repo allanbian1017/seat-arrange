@@ -73,6 +73,8 @@ function ChartScreen({ start }: { start: ChartAnswer }) {
   const [open, setOpen] = useState<Window | null>(null);
   const [busy, setBusy] = useState(false);
   const saving = useSaving(chart, open !== null);
+  /** The answer to something sent may still change what can be done, so no window opens until then. */
+  const show = (next: Window) => { if (!saving.busy) setOpen(next); };
   useDrag(chart);
   useUnsaved(dirty);
   useEffect(() => { document.title = T.pageTitle(plan.title.trim()); }, [T, plan.title]);
@@ -97,7 +99,7 @@ function ChartScreen({ start }: { start: ChartAnswer }) {
     if (e.defaultPrevented) return;
     e.preventDefault();
     const file = e.dataTransfer?.files[0];
-    if (file && !frozen && !saving.busy && !document.querySelector('dialog[open]')) setOpen({ list: file });
+    if (file && !frozen && !document.querySelector('dialog[open]')) show({ list: file });
   });
   useEffect(() => {
     const stop = new AbortController();
@@ -150,7 +152,7 @@ function ChartScreen({ start }: { start: ChartAnswer }) {
       </header>
       <Banner chart={chart} trouble={saving.trouble} />
       <main className={choosing || running ? 'with-turns' : undefined}>
-        <Roster chart={chart} busy={saving.busy} order={order} onEdit={() => setOpen({ list: null })} onAdd={() => setOpen('add')} onDelete={() => setOpen('delete')} />
+        <Roster chart={chart} busy={saving.busy} order={order} onEdit={() => show({ list: null })} onAdd={() => show('add')} onDelete={() => show('delete')} />
         <section className="room" aria-label={T.classroom}>
           <Tools chart={chart}>
             {chart.allLocked ? <button type="button" id="unlock-all" disabled={saving.busy || !!chart.newer} onClick={unlock} {...t('unlockAll')} />
