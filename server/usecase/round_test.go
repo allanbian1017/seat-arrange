@@ -186,20 +186,6 @@ func TestCheckTurnsShowsEveryPeriod(t *testing.T) {
 	assert.Equal(t, now+24*domain.Hour, round.NeedsUntil())
 }
 
-func TestTurnsDoNotStartFromAnOldCopy(t *testing.T) { // R26
-	t.Parallel()
-	repo := mocks.NewMockRepo(t)
-	rounds := newRounds(repo)
-	chart := stored()
-	tx := expectTransaction(t, repo)
-	tx.EXPECT().Chart(chart.ID).Return(chart, nil)
-	tx.EXPECT().Teacher(lin).Return(&domain.Teacher{Email: lin}, nil)
-	in := plan()
-	in.Chart.Revision = 6
-	_, err := rounds.Start(t.Context(), byLin(), chart.ID, in)
-	requireRefusal(t, err, domain.Conflict, "stale")
-}
-
 func TestCheckTurns(t *testing.T) {
 	t.Parallel()
 	repo := mocks.NewMockRepo(t)
@@ -260,8 +246,8 @@ func TestCancelPick(t *testing.T) { // R6
 	round.Confirm("s2", 1, 2, now)
 	chart.Seats[1] = new("s2")
 	chart.Locked = []string{"s1", "s2"}
-	stolen := domain.PickRef{StudentID: "s2", Code: "code2"}
-	state, err := rounds.CancelPick(t.Context(), byLin(), ref(round), stolen)
+	shown := ref(chart)
+	state, err := rounds.CancelPick(t.Context(), byLin(), shown, "s2")
 	require.NoError(t, err)
 	assert.Nil(t, state.Chart.Seats[1])
 	assert.Equal(t, []string{"s1"}, state.Chart.Locked)
@@ -272,10 +258,10 @@ func TestCancelPick(t *testing.T) { // R6
 
 	// The student chooses again with the new code. An answer to the old question changes nothing.
 	round.Confirm("s2", 1, 3, now)
-	for _, pick := range []domain.PickRef{
-		stolen, {StudentID: "s2"}, {StudentID: "s3", Code: "code3"}, {StudentID: "nobody"},
-	} {
-		_, err = rounds.CancelPick(t.Context(), byLin(), ref(round), pick)
+	_, err = rounds.CancelPick(t.Context(), byLin(), shown, "s2")
+	requireRefusal(t, err, domain.Conflict, "stale")
+	for _, nothing := range []string{"s3", "nobody"} {
+		_, err = rounds.CancelPick(t.Context(), byLin(), ref(chart), nothing)
 		requireRefusal(t, err, domain.Conflict, "no_pick")
 	}
 	assert.NotNil(t, round.Find("s2").Pick)
@@ -283,73 +269,98 @@ func TestCancelPick(t *testing.T) { // R6
 
 func TestSetClosing(t *testing.T) { // R36
 	t.Parallel()
-	repo, _, round := duringTurns(t, true)
+	repo, chart, round := duringTurns(t, true)
 	rounds := newRounds(repo)
 	for _, bad := range []int64{now + domain.Hour, now + 200*365*domain.Day} {
-		_, err := rounds.SetClosing(t.Context(), byLin(), ref(round), bad)
+		_, err := rounds.SetClosing(t.Context(), byLin(), ref(chart), bad)
 		requireRefusal(t, err, domain.Conflict, "not_later")
 	}
 	const later = now + 2*domain.Hour
-	_, err := rounds.SetClosing(t.Context(), byLin(), ref(round), later)
+	_, err := rounds.SetClosing(t.Context(), byLin(), ref(chart), later)
 	require.NoError(t, err)
 	assert.Equal(t, later, round.CloseAt)
 }
 
 func TestClosingCannotMoveOnceItIsReached(t *testing.T) { // R24
 	t.Parallel()
-	repo, _, round := duringTurns(t, false)
+	repo, chart, _ := duringTurns(t, false)
 	rounds, clock := newRoundsAndClock(repo)
 	clock.seconds += domain.Hour
-	_, err := rounds.SetClosing(t.Context(), byLin(), ref(round), now+2*domain.Hour)
+	_, err := rounds.SetClosing(t.Context(), byLin(), ref(chart), now+2*domain.Hour)
 	requireRefusal(t, err, domain.Conflict, "turns_ended")
 }
 
 func TestEndTurns(t *testing.T) { // R44
 	t.Parallel()
-	repo, _, round := duringTurns(t, true)
+	repo, chart, round := duringTurns(t, true)
 	rounds := newRounds(repo)
-	_, err := rounds.End(t.Context(), byLin(), ref(round))
+	_, err := rounds.End(t.Context(), byLin(), ref(chart))
 	require.NoError(t, err)
 	assert.Equal(t, turns.ByTeacher, round.EndReason)
 
-	_, err = rounds.End(t.Context(), byLin(), ref(round))
+	_, err = rounds.End(t.Context(), byLin(), ref(chart))
 	requireRefusal(t, err, domain.Conflict, "turns_ended")
-	_, err = rounds.CancelPick(t.Context(), byLin(), ref(round), domain.PickRef{StudentID: "s2"})
+	_, err = rounds.CancelPick(t.Context(), byLin(), ref(chart), "s2")
 	requireRefusal(t, err, domain.Conflict, "turns_ended")
-	_, err = rounds.SetClosing(t.Context(), byLin(), ref(round), now+2*domain.Hour)
+	_, err = rounds.SetClosing(t.Context(), byLin(), ref(chart), now+2*domain.Hour)
 	requireRefusal(t, err, domain.Conflict, "turns_ended")
 }
 
-func ref(round *domain.Round) domain.RoundRef {
-	return domain.RoundRef{ChartID: round.ChartID, Link: round.Link}
+// ref is the chart as a page shows it that has the newest one.
+func ref(chart *domain.Chart) domain.ChartRef {
+	return domain.ChartRef{ID: chart.ID, Revision: chart.Revision}
 }
 
-// A teacher answers a question about a round that ended meanwhile, and the next one already runs.
-func TestOnlyTheRoundThatIsMeantChanges(t *testing.T) {
+// Something changed since the page got its copy: a seat, the closing time, or the whole round.
+// What the teacher agreed to may no longer be what would happen (ADR 0036).
+func TestAnOldPageChangesNothing(t *testing.T) { // R26
 	t.Parallel()
+	type changeFunc func(*mocks.MockRepo, domain.ChartRef) (*domain.ChartState, error)
 	tests := []struct {
 		name   string
-		change func(r *usecase.Rounds, in domain.RoundRef) (*domain.ChartState, error)
+		change changeFunc
 	}{
-		{"cancel", func(r *usecase.Rounds, in domain.RoundRef) (*domain.ChartState, error) {
-			pick := domain.PickRef{StudentID: "s2", Code: "code2"}
-			return r.CancelPick(t.Context(), byLin(), in, pick)
+		{"cancel", func(r *mocks.MockRepo, shown domain.ChartRef) (*domain.ChartState, error) {
+			return newRounds(r).CancelPick(t.Context(), byLin(), shown, "s2")
 		}},
-		{"closing", func(r *usecase.Rounds, in domain.RoundRef) (*domain.ChartState, error) {
-			return r.SetClosing(t.Context(), byLin(), in, now+2*domain.Hour)
+		{"closing", func(r *mocks.MockRepo, shown domain.ChartRef) (*domain.ChartState, error) {
+			later := now + 2*domain.Hour
+			return newRounds(r).SetClosing(t.Context(), byLin(), shown, later)
 		}},
-		{"end", func(r *usecase.Rounds, in domain.RoundRef) (*domain.ChartState, error) {
-			return r.End(t.Context(), byLin(), in)
+		{"end", func(r *mocks.MockRepo, shown domain.ChartRef) (*domain.ChartState, error) {
+			return newRounds(r).End(t.Context(), byLin(), shown)
+		}},
+		{"start", func(r *mocks.MockRepo, shown domain.ChartRef) (*domain.ChartState, error) {
+			in := plan()
+			in.Chart.Revision = shown.Revision
+			return newRounds(r).Start(t.Context(), byLin(), shown.ID, in)
+		}},
+		{"save", func(r *mocks.MockRepo, shown domain.ChartRef) (*domain.ChartState, error) {
+			in := &domain.SavedChart{Content: moved(), Revision: shown.Revision}
+			return usecase.NewCharts(r, newWall().now).Save(t.Context(), byLin(), shown.ID, in)
+		}},
+		{"lock", func(r *mocks.MockRepo, shown domain.ChartRef) (*domain.ChartState, error) {
+			in := &domain.SavedChart{Content: moved(), Revision: shown.Revision}
+			return usecase.NewCharts(r, newWall().now).Lock(t.Context(), byLin(), shown.ID, in)
+		}},
+		{"unlock", func(r *mocks.MockRepo, shown domain.ChartRef) (*domain.ChartState, error) {
+			in := &domain.SavedChart{Content: moved(), Revision: shown.Revision}
+			charts := usecase.NewCharts(r, newWall().now)
+			return charts.Unlock(t.Context(), byLin(), shown.ID, in)
 		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			repo, chart, round := duringTurns(t, false)
-			before := domain.RoundRef{ChartID: chart.ID, Link: "the-one-before"}
-			_, err := tt.change(newRounds(repo), before)
-			requireRefusal(t, err, domain.Conflict, "turns_ended")
+			store, chart, round := duringTurns(t, false)
+			for _, revision := range []int64{0, chart.Revision - 1, chart.Revision + 1} {
+				_, err := tt.change(store, domain.ChartRef{ID: chart.ID, Revision: revision})
+				newest := &domain.ChartState{Chart: chart, Round: round, Now: now}
+				assert.Equal(t, newest, requireRefusal(t, err, domain.Conflict, "stale"))
+			}
 			assert.True(t, round.IsRunning())
+			assert.Equal(t, content().Seats, chart.Seats)
+			assert.False(t, chart.AllLocked)
 		})
 	}
 }

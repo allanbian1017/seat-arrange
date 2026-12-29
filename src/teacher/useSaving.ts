@@ -7,9 +7,6 @@ import type { Chart } from './useChart.ts';
 
 export type Trouble = 'unavailable' | 'signed_out' | 'not_found' | 'refused';
 
-/** Refusals that only mean this page was behind. The server sends the newest chart along. */
-const BEHIND = ['stale', 'turns_running', 'turns_ended', 'all_locked', 'no_pick', 'not_later'];
-
 /** `paused`: a window is open that works with the chart as it is now, so do not replace it. */
 export function useSaving(chart: Chart, paused: boolean) {
   const [trouble, setTrouble] = useState<Trouble | null>(null);
@@ -32,9 +29,9 @@ export function useSaving(chart: Chart, paused: boolean) {
     } catch (err) {
       const code = codeOf(err);
       if (code === 'unavailable' || code === 'signed_out' || code === 'not_found') setTrouble(code);
-      else if (err instanceof Refused && BEHIND.includes(code) && err.answer.chart) {
+      else if (err instanceof Refused && err.answer.chart) { // this page was behind, and the newest chart came along
         setTrouble(null);
-        chart.news(err.answer as unknown as ChartAnswer);
+        chart.wasBehind(err.answer as unknown as ChartAnswer);
       } else if (code === 'cannot_start') return err as Refused;
       else setTrouble('refused');
     } finally {
@@ -73,8 +70,7 @@ export function useSaving(chart: Chart, paused: boolean) {
     mine,
     send,
     save: () => send('PUT', '', mine(), chart.wasSaved),
-    // Locking ends the turns this page shows, and no others. The seats students chose meanwhile are then in the answer.
-    lock: () => send('POST', '/lock', { ...mine(), link: chart.running?.link ?? '' }, chart.running ? chart.news : chart.wasSaved),
+    lock: () => send('POST', '/lock', mine(), chart.running ? chart.news : chart.wasSaved),
     unlock: () => send('POST', '/unlock', mine(), chart.wasSaved),
   };
 }

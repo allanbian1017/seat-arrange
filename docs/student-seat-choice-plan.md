@@ -259,7 +259,7 @@ teachers ──< charts ──< rounds          one teacher has many charts;
 | `seats` | list of student `id` or empty, length `cols × rows` | Row by row from the front, as in `core.ts` today |
 | `locked` | list of student `id` | Arranged before turns, or chosen by the student. Each one must have a seat |
 | `allLocked` | yes/no | "Lock all seats" |
-| `revision` | number | Goes up by 1 on every change. A save must name the current one (R26) |
+| `revision` | number | Goes up by 1 on every change. A change by the teacher must name the current one (R26) |
 | `roundId` | text? | → `rounds`, the latest round |
 | `updatedAt` | time | |
 | `deletedAt` | time? | When the teacher deleted it. It can be restored at any time (R50) |
@@ -312,13 +312,13 @@ All at `https://api-seat.…`. Only the website above may use them from a browse
 | Teacher | `GET, POST /charts` · `GET, PUT, DELETE /charts/{id}` · `POST …/restore` | List, create, open, save, delete, restore |
 | Teacher | `POST /charts/{id}/lock` · `…/unlock` | Save and lock or unlock all seats |
 | Teacher | `POST /charts/{id}/turns/check` | Every student's period and whatever is missing, without starting (R30) |
-| Teacher | `POST /charts/{id}/turns` · `…/turns/cancel` · `…/turns/closing` · `…/turns/end` | Save and start, cancel a pick, set a later closing time, end. The last three name the round by its link |
+| Teacher | `POST /charts/{id}/turns` · `…/turns/cancel` · `…/turns/closing` · `…/turns/end` | Save and start, cancel a pick, set a later closing time, end. |
 | Admin | `GET, POST, DELETE /teachers` | The allowed list only |
 | Student | `POST /c/{link}/status` · `…/confirm` | Own period and seats, choose |
 
 - Student addresses ignore teacher sessions, and teacher addresses ignore codes (R27).
 - Teacher addresses check on every request that the JWT is valid, the email address is still allowed, and the chart is theirs. Someone else's chart answers "not found".
-- A save names the `revision` it started from. If the chart has moved on, the server answers 409 with the newest chart and saves nothing (R26).
+- Every change to an open chart names the `revision` the page shows. If the chart has moved on, the server answers 409 with the newest chart and changes nothing. The page says so, and asks the teacher to load the newest one (R26, [0036](adr/0036-one-revision-for-every-change.md)).
 - Student answers never contain a name. The only student number in them is the student's own. Seats are sent only during the student's period, as "taken" or "empty" (R13, C6).
 - All times in requests and answers are UNIX timestamps in seconds.
 

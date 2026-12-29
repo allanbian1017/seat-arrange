@@ -57,6 +57,12 @@ type SavedChart struct {
 	Revision int64 `json:"revision"`
 }
 
+// ChartRef says which chart a teacher changes, and how new the page's copy of it is.
+type ChartRef struct {
+	ID       string
+	Revision int64
+}
+
 // ChartState is a chart with its latest round.
 type ChartState struct {
 	Chart *Chart
@@ -78,12 +84,12 @@ type ChartUsecase interface {
 	Delete(ctx context.Context, by Caller, id string) error
 	Restore(ctx context.Context, by Caller, id string) error
 
-	// Save refuses a chart made from an older revision than the stored one.
+	// These three refuse a chart made from an older revision than the stored one.
+
 	Save(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error)
 	// Lock saves the chart, and then keeps its seating as it is until Unlock. If turns are
-	// running, it ends them instead of saving, but only if the page shows those turns. A page that
-	// shows none leaves the link empty.
-	Lock(ctx context.Context, by Caller, shown RoundRef, in *SavedChart) (*ChartState, error)
+	// running, it ends them instead of saving.
+	Lock(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error)
 	Unlock(ctx context.Context, by Caller, id string, in *SavedChart) (*ChartState, error)
 }
 

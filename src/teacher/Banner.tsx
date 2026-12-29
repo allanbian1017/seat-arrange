@@ -9,7 +9,7 @@ export function Banner({ chart, trouble }: { chart: Chart; trouble: Trouble | nu
   if (newer) {
     return (
       <div className="banner" id="banner" role="alert">
-        <span>{T.newerCopy}</span>
+        <span>{chart.dirty ? T.newerCopy : T.changedMeanwhile}</span>
         <button type="button" id="show-newest" onClick={() => chart.news(newer, true)} {...t('showNewest')} />
       </div>
     );

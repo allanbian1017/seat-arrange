@@ -71,10 +71,11 @@ func (g *game) take(answer object) {
 
 func (g *game) refresh() { g.t.Helper(); g.take(g.teacher.ok("GET", g.path, nil)) }
 
-// change is something the teacher does to the running round.
+// change is something the teacher does to the running round, with the newest chart on screen.
 func (g *game) change(what string, in object) {
 	g.t.Helper()
-	in["link"] = g.round["link"]
+	g.refresh()
+	in["revision"] = g.chart["revision"]
 	g.take(g.teacher.ok("POST", g.path+"/turns/"+what, in))
 }
 
@@ -159,7 +160,7 @@ func TestStolenCode(t *testing.T) { // R6, R43
 	g.confirm("s2", 1, 2)
 	g.at(24 * minutes)
 	g.expect("s3", "choosing")
-	g.change("cancel", object{"studentId": "s1", "code": stolen})
+	g.change("cancel", object{"studentId": "s1"})
 	g.expectSeats("- s2 - - - -")
 	in := object{"code": stolen, "row": 1, "col": 1}
 	g.browser().refused("POST", g.link+"/confirm", in, http.StatusForbidden, "wrong_code")
@@ -193,14 +194,19 @@ func TestAtTheSameMoment(t *testing.T) {
 			assert.Equal(t, one.body["seat"], other.body["seat"])
 			assert.Equal(t, 1, strings.Count(g.seats(), "s1"))
 
-			// s2 confirms while the teacher cancels s1's pick. Either order is fine, but not half
-			// of each.
+			// s2 confirms while the teacher cancels s1's pick. If s2 is first, the teacher's page
+			// is behind and has to try again. Either order is fine, but not half of each.
 			g.at(10 * minutes)
-			link, code := g.round["link"], g.code("s1")
+			in := object{"revision": g.chart["revision"], "studentId": "s1"}
+			var cancelled answer
 			both(func() { one = g.confirm("s2", 2, 1) }, func() {
-				in := object{"link": link, "studentId": "s1", "code": code}
-				g.teacher.ok("POST", g.path+"/turns/cancel", in)
+				cancelled = g.teacher.send("POST", g.path+"/turns/cancel", in)
 			})
+			if cancelled.status != http.StatusOK {
+				assert.Equal(t, "stale", cancelled.errorCode())
+				assert.Equal(t, "seated", one.body["state"], one.text)
+				g.change("cancel", object{"studentId": "s1"})
+			}
 			seats := g.seats()
 			has := strings.Contains(seats, "s2")
 			require.Equal(t, "running", g.round["status"], "a student is still waiting")
@@ -219,11 +225,13 @@ func TestLockingAndStartingAgain(t *testing.T) {
 	g := play(t, 1, 60*minutes, "s1", "s2")
 	old, link := edit(g.chart, nil), g.link
 	g.confirm("s1", 1, 1)
-	g.teacher.refused("PUT", g.path, old, http.StatusConflict, "turns_running") // R42
-	g.teacher.refused("POST", g.path+"/lock", old, http.StatusConflict, "turns_running")
-	old["link"] = g.round["link"]
-	g.take(g.teacher.ok("POST", g.path+"/lock", old))
-	g.expectSeats("s1 - - - - s10") // the old copy is not put back
+	g.teacher.refused("PUT", g.path, old, http.StatusConflict, "stale") // s1 has chosen since
+	g.teacher.refused("POST", g.path+"/lock", old, http.StatusConflict, "stale")
+	g.refresh()
+	newest := edit(g.chart, nil)
+	g.teacher.refused("PUT", g.path, newest, http.StatusConflict, "turns_running") // R42
+	g.take(g.teacher.ok("POST", g.path+"/lock", newest))
+	g.expectSeats("s1 - - - - s10")
 	g.expect("s1", "seated")
 	g.expect("s2", "ended")
 

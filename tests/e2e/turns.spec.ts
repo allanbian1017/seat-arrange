@@ -122,6 +122,8 @@ test('from choosing students to ending the turns', { tag: '@smoke' }, async ({ p
   await expect(copy).toHaveText('已複製');
   await expect(page.locator('body')).toHaveAttribute('data-copied', new RegExp(renewed));
   expect((await confirmSeat(site, round, renewed, 2, 2)).state).toBe('seated');
+  await comeBack(page);
+  await expect(page.locator('#order li').first()).toContainText('已選第 2 橫排第 2 直排');
 
   await page.locator('#turns-end').click();
   await page.locator('#ask-yes').click();
@@ -262,7 +264,19 @@ test('nothing changes until the turns have started', async ({ page, teacher }) =
   await expect(page.locator('#saving')).toHaveText('已儲存');
 });
 
-test('an old question cancels no newer pick', async ({ page, teacher, site }) => {
+/** The page does nothing about an old question, and says so until the teacher loads the newest chart. */
+async function refusedAsOld(page: Page) {
+  await page.locator('#ask-yes').click();
+  await expect(page.locator('#banner')).toContainText(languages['zh-Hant'].changedMeanwhile);
+  await comeBack(page); // the page asks for news, but takes nothing over by itself
+  await page.waitForResponse(/\/charts\/[^/]+$/);
+  await expect(page.locator('#banner')).toBeVisible();
+  for (const button of ['turns-end', 'lock-all']) await expect(page.locator(`#${button}`), button).toBeDisabled();
+  await page.locator('#show-newest').click();
+  await expect(page.locator('#banner')).toHaveCount(0);
+}
+
+test('an old question cancels no newer pick', async ({ page, teacher, site }) => { // R26
   await choose(page, teacher);
   const round = await start(page, site);
   const { studentId, code } = round.students[0]!;
@@ -270,31 +284,34 @@ test('an old question cancels no newer pick', async ({ page, teacher, site }) =>
   await comeBack(page);
   await page.getByRole('button', { name: '取消 3 S3 的選位' }).click();
   await expect(page.locator('#ask-yes')).toBeVisible();
-  const renewed = await elsewhere(page, '/turns/cancel', { link: round.link, studentId, code });
+  const { chart } = await fromServer(page);
+  const renewed = await elsewhere(page, '/turns/cancel', { revision: chart.revision, studentId });
   await confirmSeat(site, round, renewed.students[0]!.code, 2, 2);
-  await page.locator('#ask-yes').click();
+  await refusedAsOld(page);
   await expect(page.locator('#order li').first()).toContainText('已選第 2 橫排第 2 直排');
   await expect(page.locator('#new-code')).toHaveCount(0);
   expect((await fromServer(page)).round!.students[0]!.pick).not.toBeNull();
 });
 
-test('locking ends only the turns that are shown', async ({ page, teacher, site }) => { // R42
+test('locking ends only the turns that are shown', async ({ page, teacher, site }) => { // R26, R42
   await choose(page, teacher);
   const first = await start(page, site);
   await page.locator('#lock-all').click();
   await expect(page.locator('#ask-yes')).toBeVisible();
   // Another computer ends these turns and starts new ones
-  await elsewhere(page, '/turns/end', { link: first.link });
+  await elsewhere(page, '/turns/end', { revision: (await fromServer(page)).chart.revision });
   const { chart, now } = await fromServer(page);
   const openAt = now + 3600;
   await elsewhere(page, '/turns', {
     chart: { ...contentOf(chart), revision: chart.revision }, students: [first.students[0]!.studentId],
     openAt, closeAt: openAt + 7200, limitSeconds: 600,
   });
-  await page.locator('#ask-yes').click();
+  await refusedAsOld(page);
   await expect(page.locator('#order li')).toHaveCount(1);
   expect((await fromServer(page)).round!.status).toBe('running');
-  await expect(page.locator('#lock-all')).toBeVisible();
+  await page.locator('#lock-all').click(); // now about the turns on screen
+  await page.locator('#ask-yes').click();
+  await expect(page.locator('#unlock-all')).toBeVisible();
 });
 
 test('slips show only the time that is left', async ({ page, teacher, site }) => { // R64
@@ -374,6 +391,8 @@ test('locking all seats ends the turns, and turns cannot start again until unloc
   await choose(page, teacher);
   const round = await start(page, site);
   await confirmSeat(site, round, round.students[0]!.code, 1, 1); // the page does not know yet
+  await page.locator('#lock-all').click();
+  await refusedAsOld(page);
   await page.locator('#lock-all').click();
   await page.locator('#ask-yes').click();
   await expect(page.locator('#status')).toContainText('已鎖定所有座位，學生選位已結束');

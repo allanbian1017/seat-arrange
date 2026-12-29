@@ -72,20 +72,33 @@ func load(
 
 type changeFunc func(tx repo.Tx, s *domain.ChartState) error
 
-// changeChart stores a chart and its round all or nothing, and returns the result.
+// anyRevision is for changes from the list of charts, which shows no revision. They only mark a
+// chart, and can be undone.
+const anyRevision = -1
+
+// changeChart stores a chart and its round all or nothing, and returns the result. It refuses if
+// the chart has changed since the page got it, whatever the change was (ADR 0036).
 func changeChart(
 	ctx context.Context,
 	store repo.Repo,
 	now int64,
 	by domain.Caller,
-	id string,
+	shown domain.ChartRef,
 	change changeFunc,
 ) (*domain.ChartState, error) {
 	var done *domain.ChartState
 	err := store.Transaction(ctx, func(tx repo.Tx) error {
-		s, err := load(tx, by, id, now)
+		s, err := load(tx, by, shown.ID, now)
 		if err != nil {
 			return err
+		}
+		if shown.Revision != anyRevision {
+			if s.Chart.DeletedAt != nil {
+				return domain.ErrNotFound
+			}
+			if shown.Revision != s.Chart.Revision {
+				return refuse(s, "stale") // R26
+			}
 		}
 		before := s.Round
 		if err := change(tx, s); err != nil {
@@ -113,22 +126,15 @@ func changeChart(
 }
 
 func (c *Charts) change(
-	ctx context.Context, by domain.Caller, id string, change changeFunc,
+	ctx context.Context, by domain.Caller, shown domain.ChartRef, change changeFunc,
 ) (*domain.ChartState, error) {
-	return changeChart(ctx, c.repo, c.clock.now(), by, id, change)
+	return changeChart(ctx, c.repo, c.clock.now(), by, shown, change)
 }
 
-// adopt puts a chart sent by a page in place of the stored one, unless the stored one has moved
-// on.
+// adopt puts a chart sent by a page in place of the stored one.
 func adopt(s *domain.ChartState, in *domain.SavedChart) error {
-	if s.Chart.DeletedAt != nil {
-		return domain.ErrNotFound
-	}
 	if s.Running() {
 		return refuse(s, "turns_running")
-	}
-	if in.Revision != s.Chart.Revision {
-		return refuse(s, "stale") // R26
 	}
 	if problem := in.Problem(); problem != "" {
 		return invalid(problem)
@@ -187,20 +193,19 @@ func (c *Charts) Open(
 func (c *Charts) Save(
 	ctx context.Context, by domain.Caller, id string, in *domain.SavedChart,
 ) (*domain.ChartState, error) {
-	return c.change(ctx, by, id, func(_ repo.Tx, s *domain.ChartState) error {
+	shown := domain.ChartRef{ID: id, Revision: in.Revision}
+	return c.change(ctx, by, shown, func(_ repo.Tx, s *domain.ChartState) error {
 		return adopt(s, in)
 	})
 }
 
 // Lock ends running turns (R42). The page's own copy is then not saved: it could only be older.
 func (c *Charts) Lock(
-	ctx context.Context, by domain.Caller, shown domain.RoundRef, in *domain.SavedChart,
+	ctx context.Context, by domain.Caller, id string, in *domain.SavedChart,
 ) (*domain.ChartState, error) {
-	return c.change(ctx, by, shown.ChartID, func(_ repo.Tx, s *domain.ChartState) error {
+	shown := domain.ChartRef{ID: id, Revision: in.Revision}
+	return c.change(ctx, by, shown, func(_ repo.Tx, s *domain.ChartState) error {
 		if s.Running() {
-			if s.Round.Link != shown.Link { // the teacher never agreed to end these turns
-				return refuse(s, "turns_running")
-			}
 			s.Round.End(turns.Locked)
 		} else if err := adopt(s, in); err != nil {
 			return err
@@ -213,7 +218,8 @@ func (c *Charts) Lock(
 func (c *Charts) Unlock(
 	ctx context.Context, by domain.Caller, id string, in *domain.SavedChart,
 ) (*domain.ChartState, error) {
-	return c.change(ctx, by, id, func(_ repo.Tx, s *domain.ChartState) error {
+	shown := domain.ChartRef{ID: id, Revision: in.Revision}
+	return c.change(ctx, by, shown, func(_ repo.Tx, s *domain.ChartState) error {
 		if err := adopt(s, in); err != nil {
 			return err
 		}
@@ -223,7 +229,8 @@ func (c *Charts) Unlock(
 }
 
 func (c *Charts) Delete(ctx context.Context, by domain.Caller, id string) error {
-	_, err := c.change(ctx, by, id, func(_ repo.Tx, s *domain.ChartState) error {
+	listed := domain.ChartRef{ID: id, Revision: anyRevision}
+	_, err := c.change(ctx, by, listed, func(_ repo.Tx, s *domain.ChartState) error {
 		if s.Running() {
 			return refuse(s, "turns_running")
 		}
@@ -236,7 +243,8 @@ func (c *Charts) Delete(ctx context.Context, by domain.Caller, id string) error 
 }
 
 func (c *Charts) Restore(ctx context.Context, by domain.Caller, id string) error {
-	_, err := c.change(ctx, by, id, func(_ repo.Tx, s *domain.ChartState) error {
+	listed := domain.ChartRef{ID: id, Revision: anyRevision}
+	_, err := c.change(ctx, by, listed, func(_ repo.Tx, s *domain.ChartState) error {
 		s.Chart.DeletedAt = nil
 		return nil
 	})

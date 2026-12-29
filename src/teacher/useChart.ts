@@ -25,7 +25,8 @@ interface State {
   round: Round | null;
   /** How far the server's clock is ahead of this computer's, in seconds. */
   ahead: number;
-  /** A newer chart from the server that waits, because this page has unsaved changes. */
+  /** A newer chart from the server that waits until the teacher asks for it: this page has unsaved changes, or it
+   * was just refused something because it was behind. */
   newer: ChartAnswer | null;
 }
 
@@ -39,7 +40,9 @@ type Action =
   /** This page's own chart was saved. Undo still works. */
   | { do: 'saved'; answer: ChartAnswer }
   /** News from the server. `anyway` gives up unsaved changes. */
-  | { do: 'news'; answer: ChartAnswer; anyway: boolean };
+  | { do: 'news'; answer: ChartAnswer; anyway: boolean }
+  /** The server did nothing, because this page was behind. */
+  | { do: 'behind'; answer: ChartAnswer };
 
 const clockOf = (answer: ChartAnswer) => Math.round(answer.now - Date.now() / 1000);
 const isRunning = (round: Round | null) => round?.status === 'running';
@@ -87,12 +90,14 @@ function update(state: State, action: Action): State {
     case 'focus': return { ...state, focusSeat: action.seat };
     case 'saved':
       return { ...state, saved: action.answer.chart, round: action.answer.round, ahead: clockOf(action.answer), newer: null };
+    case 'behind': return { ...state, newer: action.answer };
     case 'news': {
       const { answer, anyway } = action;
       const { revision } = answer.chart;
       if (revision < state.saved.revision) return state; // an older answer that took longer
       const ended = isRunning(state.round) && !isRunning(answer.round);
       const now = { round: answer.round, ahead: clockOf(answer), ...(ended && { message: endNote(answer.round) }) };
+      if (state.newer && !anyway) return { ...state, newer: answer };
       if (revision === state.saved.revision && !anyway) return { ...state, ...now };
       if (isDirty(state) && !anyway) return { ...state, newer: answer };
       const quiet = isRunning(state.round) || isRunning(answer.round);
@@ -156,6 +161,7 @@ export function useChart(start: ChartAnswer) {
     say: (note: Message | null) => dispatch({ do: 'say', note }),
     wasSaved: (answer: ChartAnswer) => dispatch({ do: 'saved', answer }),
     news: (answer: ChartAnswer, anyway = false) => dispatch({ do: 'news', answer, anyway }),
+    wasBehind: (answer: ChartAnswer) => dispatch({ do: 'behind', answer }),
     /** Frees the seat of a student who is going to choose one, if the teacher agrees. */
     async freeSeat(who: Student) {
       if (!await agreed(T.freeSeatAsk(label(who), seatName(T, plan.seats.indexOf(who.id))), T.freeSeat)) return false;

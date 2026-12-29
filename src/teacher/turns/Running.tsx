@@ -17,11 +17,12 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
   const [closing, setClosing] = useState('');
   const [fresh, setFresh] = useState<string | null>(null); // the student whose code was just replaced
 
+  const blocked = saving.busy || chart.newer !== null;
   const when = (seconds: number) => momentText(T, seconds);
   const nameOf = (s: RoundStudent) => { const who = chart.person(s.studentId); return who ? label(who) : '?'; };
-  /** The link says which round is meant: this page may not know yet that it is over, and that the next one runs. */
+  /** The revision is the one from when the teacher was asked, also if this page has heard of a newer chart since. */
   const send = (to: string, body: object = {}, worked = () => {}) =>
-    saving.send('POST', `/turns${to}`, { link: round.link, ...body }, (answer) => { chart.news(answer); worked(); });
+    saving.send('POST', `/turns${to}`, { revision: chart.saved.revision, ...body }, (answer) => { chart.news(answer); worked(); });
   const slips = (students: RoundStudent[]) => students.map((student) => ({ student, who: chart.person(student.studentId) }));
 
   async function copy(text: string) {
@@ -32,8 +33,7 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
   }
   async function cancel(s: RoundStudent) {
     if (!await ask({ text: T.cancelPickAsk(nameOf(s)), yes: T.cancelPick })) return;
-    // The code says which pick is meant: another computer may have cancelled it already, and the student chosen again.
-    await send('/cancel', { studentId: s.studentId, code: s.code }, () => setFresh(s.studentId));
+    await send('/cancel', { studentId: s.studentId }, () => setFresh(s.studentId));
   }
   async function end() {
     if (await ask({ text: T.endTurnsAsk, yes: T.endTurns })) send('/end');
@@ -70,7 +70,7 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
       {round.needsUntil > round.closeAt && (
         <div className="notice" role="alert" id="not-enough-time">
           <span>{T.notEnoughTime(when(needed))}</span>
-          <button type="button" disabled={saving.busy} onClick={() => send('/closing', { closeAt: needed })}>{T.extendTo(when(needed))}</button>
+          <button type="button" disabled={blocked} onClick={() => send('/closing', { closeAt: needed })}>{T.extendTo(when(needed))}</button>
         </div>
       )}
       {freshOne && <div className="notice" role="alert" id="new-code">{T.newCode(nameOf(freshOne))}</div>}
@@ -83,7 +83,7 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
               <span className="who">{who}</span>
               <span className="when">{news(s)}</span>
               <span className="buttons">
-                {s.pick ? <button type="button" className="quiet" disabled={saving.busy} aria-label={T.cancelPickFor(who)} onClick={() => cancel(s)}>{T.cancelPick}</button>
+                {s.pick ? <button type="button" className="quiet" disabled={blocked} aria-label={T.cancelPickFor(who)} onClick={() => cancel(s)}>{T.cancelPick}</button>
                   : periodLeft(round, s) && (
                     <>
                       <button type="button" className="quiet" aria-label={T.copyFor(who)} onClick={() => copy(slipText(chart.plan, round, s, T))}>
@@ -102,11 +102,11 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
         <span className="pair">
           <input id="closing" type="datetime-local" min={toBox(round.closeAt)} value={closing} onChange={(e) => setClosing(e.target.value)} />
           <button
-            type="button" id="set-closing" disabled={saving.busy || later === null || later <= round.closeAt}
+            type="button" id="set-closing" disabled={blocked || later === null || later <= round.closeAt}
             onClick={() => send('/closing', { closeAt: later }, () => setClosing(''))} {...t('setClosing')}
           />
         </span></div>
-      <button type="button" id="turns-end" disabled={saving.busy} onClick={end} {...t('endTurns')} />
+      <button type="button" id="turns-end" disabled={blocked} onClick={end} {...t('endTurns')} />
     </aside>
   );
 }

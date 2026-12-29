@@ -11,20 +11,19 @@ import (
 // planReq is who may choose and when, to check or to start.
 type planReq struct{ domain.Plan }
 
-// The link in these says which round is meant.
+// The revision in these is the one of the chart the page shows.
 type endTurnsReq struct {
-	Link string `json:"link"`
+	Revision int64 `json:"revision"`
 }
 
 type cancelPickReq struct {
-	Link      string `json:"link"`
+	Revision  int64  `json:"revision"`
 	StudentID string `json:"studentId"`
-	Code      string `json:"code"` // says which pick is meant
 }
 
 type closingReq struct {
-	Link    string `json:"link"`
-	CloseAt int64  `json:"closeAt"`
+	Revision int64 `json:"revision"`
+	CloseAt  int64 `json:"closeAt"`
 }
 
 // roundResp is a round as its teacher's page gets it, codes included, for printing slips.
@@ -127,9 +126,8 @@ func (h *Handler) cancelPick(c *gin.Context) {
 	if !read(c, &in) {
 		return
 	}
-	round := roundRef(c, in.Link)
-	pick := domain.PickRef{StudentID: in.StudentID, Code: in.Code}
-	s, err := h.use.Rounds.CancelPick(c.Request.Context(), caller(c), round, pick)
+	chart := chartRef(c, in.Revision)
+	s, err := h.use.Rounds.CancelPick(c.Request.Context(), caller(c), chart, in.StudentID)
 	answerState(c, s, err)
 }
 
@@ -138,8 +136,8 @@ func (h *Handler) setClosing(c *gin.Context) {
 	if !read(c, &in) {
 		return
 	}
-	round := roundRef(c, in.Link)
-	s, err := h.use.Rounds.SetClosing(c.Request.Context(), caller(c), round, in.CloseAt)
+	chart := chartRef(c, in.Revision)
+	s, err := h.use.Rounds.SetClosing(c.Request.Context(), caller(c), chart, in.CloseAt)
 	answerState(c, s, err)
 }
 
@@ -148,10 +146,10 @@ func (h *Handler) endTurns(c *gin.Context) {
 	if !read(c, &in) {
 		return
 	}
-	s, err := h.use.Rounds.End(c.Request.Context(), caller(c), roundRef(c, in.Link))
+	s, err := h.use.Rounds.End(c.Request.Context(), caller(c), chartRef(c, in.Revision))
 	answerState(c, s, err)
 }
 
-func roundRef(c *gin.Context, link string) domain.RoundRef {
-	return domain.RoundRef{ChartID: c.Param("id"), Link: link}
+func chartRef(c *gin.Context, revision int64) domain.ChartRef {
+	return domain.ChartRef{ID: c.Param("id"), Revision: revision}
 }

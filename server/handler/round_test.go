@@ -92,10 +92,10 @@ func TestCheckTurns(t *testing.T) {
 
 func TestChangesToTurns(t *testing.T) {
 	t.Parallel()
-	ref := domain.RoundRef{ChartID: id, Link: "k7m2"}
+	ref := domain.ChartRef{ID: id, Revision: 6}
 	const (
 		later  = now + 2*domain.Hour
-		cancel = `{"link": "k7m2", "studentId": "s4", "code": "c4"}`
+		cancel = `{"revision": 6, "studentId": "s4"}`
 	)
 	tests := []struct {
 		path, body string
@@ -105,13 +105,12 @@ func TestChangesToTurns(t *testing.T) {
 			return s.rounds.EXPECT().Start(mock.Anything, byLin(), id, plan()).Call
 		}},
 		{"/turns/cancel", cancel, func(s *site) *mock.Call {
-			pick := domain.PickRef{StudentID: "s4", Code: "c4"}
-			return s.rounds.EXPECT().CancelPick(mock.Anything, byLin(), ref, pick).Call
+			return s.rounds.EXPECT().CancelPick(mock.Anything, byLin(), ref, "s4").Call
 		}},
-		{"/turns/closing", `{"link": "k7m2", "closeAt": 1799640000}`, func(s *site) *mock.Call {
+		{"/turns/closing", `{"revision": 6, "closeAt": 1799640000}`, func(s *site) *mock.Call {
 			return s.rounds.EXPECT().SetClosing(mock.Anything, byLin(), ref, later).Call
 		}},
-		{"/turns/end", `{"link": "k7m2"}`, func(s *site) *mock.Call {
+		{"/turns/end", `{"revision": 6}`, func(s *site) *mock.Call {
 			return s.rounds.EXPECT().End(mock.Anything, byLin(), ref).Call
 		}},
 	}

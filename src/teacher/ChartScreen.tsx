@@ -152,7 +152,7 @@ function ChartScreen({ start }: { start: ChartAnswer }) {
         <Roster chart={chart} order={order} onEdit={() => setOpen({ list: null })} onAdd={() => setOpen('add')} onDelete={() => setOpen('delete')} />
         <section className="room" aria-label={T.classroom}>
           <Tools chart={chart}>
-            {chart.allLocked ? <button type="button" id="unlock-all" disabled={saving.busy} onClick={unlock} {...t('unlockAll')} />
+            {chart.allLocked ? <button type="button" id="unlock-all" disabled={saving.busy || !!chart.newer} onClick={unlock} {...t('unlockAll')} />
               : <button type="button" id="lock-all" disabled={saving.busy || choosing || !!chart.newer} onClick={lock} {...t('lockAll')} />}
             <button
               type="button" id="choose-students" disabled={frozen || !plan.students.length}

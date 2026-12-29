@@ -14,13 +14,6 @@ type createChartReq struct{ domain.Content }
 // saveChartReq is for every change that sends the whole chart along.
 type saveChartReq struct{ domain.SavedChart }
 
-// lockChartReq also says which turns the page shows, if any.
-type lockChartReq struct {
-	domain.SavedChart
-
-	Link string `json:"link"`
-}
-
 // chartResp is a chart as its teacher's page gets it.
 type chartResp struct {
 	domain.Content
@@ -105,16 +98,7 @@ func (h *Handler) openChart(c *gin.Context) {
 
 func (h *Handler) saveChart(c *gin.Context)   { h.withChart(c, h.use.Charts.Save) }
 func (h *Handler) unlockChart(c *gin.Context) { h.withChart(c, h.use.Charts.Unlock) }
-
-func (h *Handler) lockChart(c *gin.Context) {
-	var in lockChartReq
-	if !read(c, &in) {
-		return
-	}
-	shown := roundRef(c, in.Link)
-	s, err := h.use.Charts.Lock(c.Request.Context(), caller(c), shown, &in.SavedChart)
-	answerState(c, s, err)
-}
+func (h *Handler) lockChart(c *gin.Context)   { h.withChart(c, h.use.Charts.Lock) }
 
 type changeFunc func(
 	ctx context.Context, by domain.Caller, id string, in *domain.SavedChart,

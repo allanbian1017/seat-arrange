@@ -15,20 +15,6 @@ type Round struct {
 	Owner   string
 }
 
-// RoundRef says which round a teacher means. A page may still show one that is over, while the
-// chart already has the next.
-type RoundRef struct {
-	ChartID string
-	Link    string
-}
-
-// PickRef says which pick a teacher means. The code tells it from a later one by the same student,
-// who gets a new code whenever a pick is cancelled.
-type PickRef struct {
-	StudentID string
-	Code      string
-}
-
 // Plan is what a teacher fills in to start turns.
 type Plan struct {
 	Chart        SavedChart `json:"chart"`
@@ -52,7 +38,7 @@ type PlanCheck struct {
 }
 
 // RoundUsecase is the teacher's side of student turns. For someone else's chart, every function
-// answers ErrNotFound.
+// answers ErrNotFound. Every change is refused if the chart is no longer the one the page shows.
 type RoundUsecase interface {
 	// Check works out every student's period before anything is shared, and what keeps turns
 	// from starting.
@@ -61,8 +47,10 @@ type RoundUsecase interface {
 	Start(ctx context.Context, by Caller, chartID string, in *Plan) (*ChartState, error)
 	// CancelPick frees a seat that someone else took with a student's code. The student gets a new
 	// code.
-	CancelPick(ctx context.Context, by Caller, in RoundRef, pick PickRef) (*ChartState, error)
+	CancelPick(
+		ctx context.Context, by Caller, chart ChartRef, studentID string,
+	) (*ChartState, error)
 	// SetClosing only accepts a later closing time.
-	SetClosing(ctx context.Context, by Caller, in RoundRef, closeAt int64) (*ChartState, error)
-	End(ctx context.Context, by Caller, in RoundRef) (*ChartState, error)
+	SetClosing(ctx context.Context, by Caller, chart ChartRef, closeAt int64) (*ChartState, error)
+	End(ctx context.Context, by Caller, chart ChartRef) (*ChartState, error)
 }

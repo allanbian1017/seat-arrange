@@ -166,8 +166,7 @@ func TestLockAndUnlock(t *testing.T) {
 	tx.EXPECT().SaveChart(chart).Return(nil)
 
 	in := &domain.SavedChart{Content: moved(), Revision: 7}
-	noTurns := domain.RoundRef{ChartID: chart.ID}
-	state, err := charts.Lock(t.Context(), byLin(), noTurns, in) // R32: saves first
+	state, err := charts.Lock(t.Context(), byLin(), chart.ID, in) // R32: saves first
 	require.NoError(t, err)
 	assert.True(t, state.Chart.AllLocked)
 	assert.Equal(t, moved(), state.Chart.Content)
@@ -247,7 +246,7 @@ func chartFunctions(
 			return err
 		},
 		"lock": func(ctx context.Context, id string) error {
-			_, err := charts.Lock(ctx, by, domain.RoundRef{ChartID: id}, in)
+			_, err := charts.Lock(ctx, by, id, in)
 			return err
 		},
 		"unlock": func(ctx context.Context, id string) error {
@@ -319,31 +318,16 @@ func TestNoSavingWhileTurnsRun(t *testing.T) { // R42
 	requireRefusal(t, err, domain.Conflict, "turns_running")
 }
 
-func TestLockEndsTurnsAndDropsTheOldCopy(t *testing.T) { // R42
+func TestLockEndsTurnsAndSavesNothingElse(t *testing.T) { // R42
 	t.Parallel()
-	repo, _, round := duringTurns(t, true)
+	repo, chart, round := duringTurns(t, true)
 	charts := usecase.NewCharts(repo, newWall().now)
-	in := &domain.SavedChart{Content: moved(), Revision: 1}
-	state, err := charts.Lock(t.Context(), byLin(), ref(round), in)
+	in := &domain.SavedChart{Content: moved(), Revision: chart.Revision}
+	state, err := charts.Lock(t.Context(), byLin(), chart.ID, in)
 	require.NoError(t, err)
 	assert.True(t, state.Chart.AllLocked)
 	assert.Equal(t, content().Seats, state.Chart.Seats)
 	assert.Equal(t, turns.Locked, round.EndReason)
-}
-
-// Nobody agreed to end these turns: the page asked about the ones before, or shows none.
-func TestLockEndsOnlyTheTurnsThePageShows(t *testing.T) {
-	t.Parallel()
-	for name, link := range map[string]string{"the ones before": "the-one-before", "none": ""} {
-		repo, chart, round := duringTurns(t, false)
-		charts := usecase.NewCharts(repo, newWall().now)
-		in := &domain.SavedChart{Content: content(), Revision: chart.Revision}
-		shown := domain.RoundRef{ChartID: chart.ID, Link: link}
-		_, err := charts.Lock(t.Context(), byLin(), shown, in)
-		requireRefusal(t, err, domain.Conflict, "turns_running")
-		assert.True(t, round.IsRunning(), name)
-		assert.False(t, chart.AllLocked, name)
-	}
 }
 
 func TestOpenShowsTheRoundAsItIsNow(t *testing.T) {
