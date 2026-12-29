@@ -352,6 +352,25 @@ test('a refusal keeps who was being chosen', async ({ page, teacher }) => {
   for (const name of ['往後移', '不讓']) await expect(page.locator('#order li').first().getByRole('button', { name })).toBeDisabled();
 });
 
+test('an old question about the class list changes no newer chart', async ({ page, teacher }) => { // R26
+  await openSeated(page, teacher, 6);
+  await save(page);
+  await page.locator('#edit-list').click();
+  await page.locator('#list-text').fill('');
+  await page.locator('#list-save').click();
+  await expect(page.locator('#ask-yes')).toBeVisible();
+  const { chart } = await fromServer(page);
+  const saved = await page.request.put(`${api}/charts/${chart.id}`, { data: { ...contentOf(chart), title: '三年二班', revision: chart.revision } });
+  expect(saved.ok()).toBe(true);
+  await comeBack(page);
+  await expect(page.locator('#title')).toHaveValue('三年二班');
+  await page.locator('#ask-yes').click();
+  await expect(page.locator('#ask-yes')).toBeHidden();
+  await page.waitForTimeout(300); // nothing may happen
+  await expect(page.locator('#title')).toHaveValue('三年二班');
+  await expect(page.locator('.seat.taken')).toHaveCount(6);
+});
+
 test('an old question frees no seat while a newer chart waits', async ({ page, teacher }) => { // R33
   await openSeated(page, teacher, 6);
   await save(page);

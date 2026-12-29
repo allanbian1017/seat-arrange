@@ -122,11 +122,12 @@ export function useChart(start: ChartAnswer) {
   const latest = useRef({ plan, behind });
   useLayoutEffect(() => { latest.current = { plan, behind }; });
 
-  /** Asks first. The answer counts only if the chart is still the one the question was about, and no newer one waits. */
-  const agreed = async (text: string, yes: string) => await ask({ text, yes }) && latest.current.plan === plan && !latest.current.behind;
+  /** The chart is still the one on screen when this began, and no newer one waits. A question may have been open since. */
+  const current = () => latest.current.plan === plan && !latest.current.behind;
+  const agreed = async (text: string, yes: string) => await ask({ text, yes }) && current();
 
   async function change(next: Plan, note: Message | null = null) {
-    if (frozen) return;
+    if (frozen || !current()) return;
     const moved = Core.lockedMoved(plan, next);
     if (moved.length) {
       const names = moved.slice(0, 3).map(label);
