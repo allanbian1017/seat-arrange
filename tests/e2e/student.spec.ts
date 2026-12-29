@@ -133,8 +133,15 @@ async function holdAnswer(page: Page, to: 'status' | 'confirm') {
   }, { times: 1 });
   return { answer, letGo };
 }
-/** The clocks of the server and the page both go on. */
-const wait = async (page: Page, site: Site, seconds: number) => { await site.later(seconds); await page.clock.runFor(seconds * 1000); };
+/** The clocks of the server and the page both go on. What the page asks meanwhile reaches the server afterwards, because until then the two clocks do not agree. */
+async function wait(page: Page, site: Site, seconds: number) {
+  let goOn = () => {};
+  const moved = new Promise<void>((done) => { goOn = done; });
+  await page.route('**/status', async (route) => { await moved; await route.fallback(); }); // holds nothing back afterwards
+  await site.later(seconds);
+  await page.clock.runFor(seconds * 1000);
+  goOn();
+}
 /** The page asks for news and has heard the answer. Only then may its clock go on, or the answer would seem to be a slow one. */
 async function hearNews(page: Page) {
   const answer = page.waitForResponse('**/status');
@@ -165,11 +172,10 @@ test('a slow answer never gives more time than there is', async ({ page, teacher
   const later = await holdAnswer(page, 'status');
   await comeBack(page);
   await later.answer;
-  await wait(page, site, 15);
-  const before = await secondsLeft(page);
+  await wait(page, site, 4); // less than 5, when the page would ask again and no longer listen to this answer
   later.letGo();
   await page.waitForTimeout(300); // nothing may happen
-  expect(await secondsLeft(page)).toBeLessThanOrEqual(before);
+  expect(await secondsLeft(page)).toBeLessThanOrEqual(581);
 });
 
 test('one slow request does not shorten the time for good', async ({ page, teacher, site }) => {
