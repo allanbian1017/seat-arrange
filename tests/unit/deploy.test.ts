@@ -276,6 +276,17 @@ test('addresses that cannot work are refused', (t) => {
   assert.equal(computer(t, { WEB_ORIGIN: 'https://example.com' }).run('list').status, 0);
 });
 
+test('the database keeps an index for every field the server searches by', () => { // ADR 0036; the local database needs none
+  const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+  const searched = ['firestore.go', 'firestore_transaction.go'].flatMap((name) =>
+    [...read(`server/repo/${name}`).matchAll(/Where\("(\w+)"/g)].map((found) => found[1]));
+  assert.ok(searched.includes('revision') && searched.includes('owner'));
+  const list = /not_indexed" \{\s+for_each\s+= toset\(\[(.*?)\]\)/s.exec(read('deploy/terraform/main.tf'))?.[1] ?? '';
+  const left = [...list.matchAll(/"\w+\/(\w+)"/g)].map((found) => found[1]);
+  assert.ok(left.includes('seats'));
+  assert.deepEqual(left.filter((field) => searched.includes(field)), []);
+});
+
 test('of the bot settings of the whole domain, only Bot Fight Mode changes', () => { // Terraform's own tests cannot see this before it runs
   const text = readFileSync(new URL('../../deploy/terraform/main.tf', import.meta.url), 'utf8');
   const block = text.match(/resource "cloudflare_bot_management" "off" \{\n([\s\S]*?)\n\}/)![1]!;
