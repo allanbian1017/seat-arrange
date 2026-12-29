@@ -23,6 +23,10 @@ Do your best to turn every comment on a pull request into a deterministic check,
 - Show that the check fails on the code that got the comment, and passes once it is fixed. Its message says what to write instead.
 - If no program can decide it, such as whether a name is clear, do not force a rule. Say so in the reply to the comment, and write the convention down here or in `docs/`.
 
+Conventions no program can check:
+
+- When a rule in a spec or an ADR changes, search all of `docs/` and `README.md` for sentences about the old behavior, and correct them in the same pull request. Accepted ADRs stay as they are.
+
 ## Repository Layout
 
 - `src/core.ts` — Pure class-list parsing and seating rules. Keep it free of DOM access so it stays runnable under Node unit tests.
@@ -67,4 +71,4 @@ Run relevant checks before finishing a change:
 - `npm run test:coverage` — Runs all tests while recording what they use, then writes `coverage/summary.md`
 - `npm test` — Full unit + server + Playwright test suite
 
-Note: `.husky/pre-commit` runs `lint`, `check`, `test:unit`, `test:smoke`, and the server's `lint` and `test` automatically for any commit touching non-doc files (commits touching only `docs/` or `*.md` skip these). Every commit is checked for private files, keys and tokens.
+Note: `.husky/pre-commit` runs `lint`, `check`, `test:unit`, `test:smoke`, and the server's `lint` and `test` automatically for any commit touching non-doc files (commits touching only `docs/` or `*.md` skip these). Every commit is checked for private files, keys and tokens, and for commands in the guides that do not exist.

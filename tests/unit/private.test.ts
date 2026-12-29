@@ -53,5 +53,5 @@ test('a commit that only touches documents is checked too', (t) => {
   assert.equal(commit(false).status, 0);
   const stopped = commit(true);
   assert.equal(stopped.status, 1);
-  assert.match(stopped.stdout, /tests\/unit\/private\.test\.ts/);
+  assert.match(stopped.stdout, /tests\/unit\/private\.test\.ts tests\/unit\/docs\.test\.ts/);
 });
