@@ -1,4 +1,5 @@
 // A path with a space or a Chinese character comes out of a URL encoded, as "School%20Files", and is then not found.
+// Not for src/: there it is the path of an address, not of a file.
 language js
 
 `new URL($path, import.meta.url).pathname` as $found where {

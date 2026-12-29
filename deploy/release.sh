@@ -4,9 +4,9 @@
 #   release.sh online <version> <website> <api>
 #                                  notes that its website is online too: its number at Cloudflare, and the address it asks
 #   release.sh before              shows the version before the current one, and what was noted about its website
-#   release.sh back                goes back to that version
+#   release.sh back <version>      goes back to that version, if it still is the one before
 #   release.sh list
-# Versions start with their date, so their names sort by age.
+# Versions start with their date by this machine's clock, so their names sort by age.
 set -euo pipefail
 root=${SEATS_ROOT:-/opt/seats}
 tries=${SEATS_TRIES:-30}
@@ -38,11 +38,6 @@ case ${1:-} in
   install)
     version=${2:?version}
     old=$(current)
-    # The name comes from the clock of the computer that deploys. An older one would count as the first to remove.
-    if [ -n "$old" ] && [[ ! "$version" > "$old" ]]; then
-      echo "$version is not newer than $old, which is running. So nothing was changed. Check the clock of your computer." >&2
-      exit 1
-    fi
     here=$(cd "$(dirname "$0")" && pwd)
     mkdir -p "$root/versions/$version"
     cp -R "$here/." "$root/versions/$version/"
@@ -83,8 +78,11 @@ case ${1:-} in
     echo "$old $(cat "$root/versions/$old/online")"
     ;;
   back)
+    old=${2:?version}
     now=$(current)
-    old=$(before)
+    if [ "$now" = "$old" ]; then echo "$old is running already."; exit; fi
+    # Someone else may have changed it meanwhile. The server must not get older than the website.
+    [ "$(before)" = "$old" ] || { echo "$old is no longer the version before $now." >&2; exit 1; }
     if start "$old"; then echo "$old is running."; exit; fi
     echo "$old did not answer. Returning to $now." >&2
     start "$now"
@@ -95,5 +93,5 @@ case ${1:-} in
       if [ "$name" = "$(current)" ]; then echo "$name  (running)"; else echo "$name"; fi
     done
     ;;
-  *) echo "Usage: release.sh install <version> | online <version> <website> <api> | before | back | list" >&2; exit 1 ;;
+  *) echo "Usage: release.sh install <version> | online <version> <website> <api> | before | back <version> | list" >&2; exit 1 ;;
 esac

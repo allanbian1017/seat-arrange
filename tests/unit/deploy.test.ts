@@ -47,7 +47,11 @@ function machine(t: TestContext) {
     },
     /** Its website is online too. */
     online: (version: string) => run(join(root, 'current/release.sh'), 'online', version, `id-of-${version}`, 'https://api-seat.example.com'),
-    run: (command: string) => run(join(root, 'current/release.sh'), command),
+    run: (...command: string[]) => run(join(root, 'current/release.sh'), ...command),
+    back() {
+      const old = this.run('before').stdout.split(' ')[0] || 'none';
+      return this.run('back', old);
+    },
     list: () => run(script, 'list').stdout.trim().split('\n'),
     up: () => readFileSync(join(dir, 'up'), 'utf8'),
   };
@@ -63,27 +67,17 @@ test('a new version runs, and the last three are kept', (t) => {
   assert.deepEqual(m.list(), ['20270104-d  (running)', '20270103-c', '20270102-b']);
 });
 
-test('a version from a computer whose clock is behind changes nothing', (t) => { // it would be the first to be removed, while it runs
-  const m = machine(t);
-  for (const v of ['20270102-a', '20270103-b', '20270104-c']) { m.install(v); m.online(v); }
-  const { status, stderr } = m.install('20270101-d');
-  assert.equal(status, 1);
-  assert.match(stderr, /not newer than 20270104-c[\s\S]*clock/);
-  assert.equal(m.up(), '20270104-c');
-  assert.deepEqual(m.list(), ['20270104-c  (running)', '20270103-b', '20270102-a']);
-});
-
 test('after going back, the next version follows the one that ran, not the ones left behind', (t) => {
   const m = machine(t);
   for (const v of ['20270101-a', '20270102-b', '20270103-c']) { m.install(v); m.online(v); }
-  m.run('back');
-  m.run('back');
+  m.back();
+  m.back();
   assert.equal(m.install('20270104-d', true).status, 1);
   assert.deepEqual(m.list(), ['20270103-c', '20270102-b', '20270101-a  (running)']); // a failed attempt removes nothing
   assert.equal(m.install('20270105-e').status, 0);
   assert.equal(m.online('20270105-e').status, 0);
   assert.equal(m.run('before').stdout, '20270101-a id-of-20270101-a https://api-seat.example.com\n');
-  assert.equal(m.run('back').status, 0);
+  assert.equal(m.back().status, 0);
   assert.equal(m.up(), '20270101-a');
 });
 
@@ -95,7 +89,7 @@ test('attempts without a website never push out a good version, and are skipped 
   assert.deepEqual(m.list(), ['20270105-e  (running)', '20270101-a']);
   assert.equal(m.online('20270104-d').status, 1); // not the one that runs
   assert.equal(m.online('20270105-e').status, 0);
-  assert.equal(m.run('back').status, 0);
+  assert.equal(m.back().status, 0);
   assert.equal(m.up(), '20270101-a');
 });
 
@@ -120,14 +114,24 @@ test('a first version that does not answer leaves nothing behind', (t) => {
 test('going back, step by step, until there is nothing older', (t) => {
   const m = machine(t);
   for (const v of ['20270101-a', '20270102-b', '20270103-c']) { m.install(v); m.online(v); }
-  assert.equal(m.run('back').status, 0);
+  assert.equal(m.back().status, 0);
   assert.equal(m.up(), '20270102-b');
-  assert.equal(m.run('back').status, 0);
+  assert.equal(m.back().status, 0);
   assert.equal(m.up(), '20270101-a');
-  const last = m.run('back');
+  const last = m.back();
   assert.equal(last.status, 1);
   assert.match(last.stderr, /no version before/);
   assert.equal(m.up(), '20270101-a');
+});
+
+test('two people who go back at once get the same version', (t) => { // otherwise the server would be older than the website
+  const m = machine(t);
+  for (const v of ['20270101-a', '20270102-b', '20270103-c']) { m.install(v); m.online(v); }
+  assert.equal(m.run('back', '20270102-b').status, 0);
+  assert.equal(m.run('back', '20270102-b').status, 0);
+  assert.equal(m.up(), '20270102-b');
+  assert.match(m.run('back', '20270103-c').stderr, /no longer the version before 20270102-b/);
+  assert.equal(m.up(), '20270102-b');
 });
 
 const log = (text: string) => `echo "${text}" >> "$HERE/log"`;
@@ -136,16 +140,18 @@ const log = (text: string) => `echo "${text}" >> "$HERE/log"`;
 const onComputer = programs({
   git: '[ "$1" = status ] || echo abc1234',
   // Anyone can sign in as anyone in a program built with this tag; see docs/adr/0029.
-  go: `case "$*" in *-tags*) ${log('server with a sign-in for tests')} ;; esac`,
+  // -tags= is needed as well, because GOFLAGS can add tags too.
+  go: `case "$*" in *" -tags= "*) ;; *) ${log('server with a sign-in for tests')} ;; esac`,
   sleep: ':',
   npm: log('build for $VITE_API_ORIGIN'),
   curl: `echo "$*" | grep -q https://api-seat.example.com/healthz && printf '{"version":"%s"}' "$(cat "$HERE/up")"`,
   gcloud: `case "$*" in
-      *" install "*) cat >/dev/null; ${log('server install')}; echo "$*" | sed 's/.* install \\([^ ]*\\) .*/\\1/' > "$HERE/up" ;;
+      *"date -u"*) echo 20270102-030405 ;;
+      *" install "*) cat >/dev/null; echo "$*" | sed 's/.* install \\([^ ]*\\) .*/\\1/' > "$HERE/up"; ${log('server install $(cat "$HERE/up")')} ;;
       *"release.sh before") [ ! -e "$HERE/nothing-before" ] || { echo "There is no version before 20270102-b." >&2; exit 1; }
         echo "20270101-a id-of-20270101-a https://api-seat.example.com" ;;
       *"release.sh list") ;;
-      *"release.sh back") ${log('server back')} ;;
+      *"release.sh back "*) ${log('server back to $(echo "$*" | sed "s/.*back //")')} ;;
       *"release.sh online "*) ${log('noted $(echo "$*" | sed "s/.*online [^ ]* //")')}; [ ! -e "$HERE/note-broken" ] ;;
     esac`,
   npx: `case "$3" in
@@ -185,10 +191,10 @@ function computer(t: TestContext, settings: Record<string, string> = {}) {
   }
 }
 
-test('the server goes online first, then the website that belongs to it', (t) => {
+test('the server goes online first, then the website that belongs to it, named by the time of the machine', (t) => {
   const { status, log } = computer(t).run();
   assert.equal(status, 0);
-  assert.deepEqual(log, ['build for https://api-seat.example.com', 'server install', 'website seat.example.com', 'noted id-of-new https://api-seat.example.com']);
+  assert.deepEqual(log, ['build for https://api-seat.example.com', 'server install 20270102-030405-abc1234', 'website seat.example.com', 'noted id-of-new https://api-seat.example.com']);
 });
 
 test('the website stays as it is while the new server cannot be reached', (t) => {
@@ -197,7 +203,7 @@ test('the website stays as it is while the new server cannot be reached', (t) =>
   const { status, stderr, log } = c.run();
   assert.equal(status, 1);
   assert.match(stderr, /The website was not changed/);
-  assert.equal(log.at(-1), 'server install');
+  assert.equal(log.at(-1), 'server install 20270102-030405-abc1234');
 });
 
 test('a website that fails is said clearly', (t) => {
@@ -251,7 +257,7 @@ test('going back takes the website first, then the server, both to the same vers
   const c = computer(t);
   const { status, log } = c.run('back');
   assert.equal(status, 0);
-  assert.deepEqual(log, ['website back to id-of-20270101-a', 'server back']);
+  assert.deepEqual(log, ['website back to id-of-20270101-a', 'server back to 20270101-a']);
   assert.deepEqual(c.inTerminal('back').log.slice(2), log); // Wrangler must not ask: after a "no", only the server would go back
 });
 

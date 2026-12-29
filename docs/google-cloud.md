@@ -50,6 +50,8 @@ Your domain has to be **Active** in the Cloudflare dashboard. A domain bought fr
 `setup.sh` makes the tunnel and the server's address. `npm run deploy` makes the website's address. Cloudflare provides the `https` certificates by itself. If the server's address already exists on your domain, `setup.sh` stops and does not change it; for the website's, `npm run deploy` asks first, so run it in a terminal. It never touches other addresses, and it cannot delete or move the domain.
 
 ### 4. Putting it online
+The website becomes a Worker at Cloudflare, with the `name` in `deploy/wrangler.jsonc`. If your account already has another Worker with that name, change it there and commit that first, or it is replaced without a question.
+
 ```sh
 gcloud auth login
 cp deploy/settings.example deploy/settings   # then fill in the values
@@ -63,7 +65,7 @@ npm run deploy
 
 Everything it makes is described in [main.tf](../deploy/terraform/main.tf). Terraform notes what it made in `deploy/terraform/terraform.tfstate`, a file that Git ignores. It holds no keys or tokens, but it does describe your project, so do not share it. **Keep it**, and run `setup.sh` from the same folder each time. Without the file, Terraform stops with "already exists" errors; see below.
 
-`npm run deploy` first installs the server on the machine and checks that it answers. Then it gives the website to Cloudflare. The website is called `seats-website` there. If your account already has a Worker with that name, it would be replaced without a question, so first change `name` in `deploy/wrangler.jsonc`. If you have more than one Cloudflare account, say which one with `export CLOUDFLARE_ACCOUNT_ID=…`; the number is in the dashboard's address.
+`npm run deploy` first installs the server on the machine and checks that it answers. Then it gives the website to Cloudflare. If you have more than one Cloudflare account, say which one with `export CLOUDFLARE_ACCOUNT_ID=…`; the number is in the dashboard's address.
 
 ### 5. First visit
 Open the website's address and sign in with the admin's Google account. At `/admin`, add the teachers' email addresses.
@@ -102,7 +104,7 @@ Security updates install by themselves. If one needs a restart of the machine, t
 ## When something is wrong
 
 - **The website opens but says it cannot reach the server.** Open `https://api-seat.example.com/healthz`. If it shows a version, compare `WEB_ORIGIN` in `deploy/settings` with the website's address. If it shows an error, check in Cloudflare that the tunnel is "healthy". If it is, the server is the problem: read its log. If not, look at the machine in the Google console, then at the tunnel's log (as above, with `-u cloudflared`).
-- **The website itself does not open.** The machine has nothing to do with it. Look at `seats-website` in Cloudflare, under **Workers & Pages**.
+- **The website itself does not open.** The machine has nothing to do with it. Look in Cloudflare, under **Workers & Pages**, at the Worker with the `name` in `deploy/wrangler.jsonc`.
 - **Students are choosing right now.** Their periods stay as they are, whatever is down. A student who lost time asks the teacher, who can set a later closing time, or end the turns and seat the rest by hand.
 - **The machine is broken.** Delete it, then run `bash deploy/setup.sh` and `npm run deploy`. The script fetches the tunnel's token again. No charts are lost, because they are in the database. Everyone has to sign in again.
   ```sh
@@ -114,7 +116,7 @@ Security updates install by themselves. If one needs a restart of the machine, t
 ## Switching the site off
 
 - **For a while:** stop the machine, as above. Its address then costs nothing, and the charts stay. The website still opens, but says it cannot reach the server.
-- **For good:** delete the project in the Google Cloud console, under **IAM & Admin → Settings → Shut down**. That deletes every chart and class list, after 30 days in which you can change your mind. Then delete `seats-website`, the tunnel, both addresses and the API token in Cloudflare.
+- **For good:** delete the project in the Google Cloud console, under **IAM & Admin → Settings → Shut down**. That deletes every chart and class list, after 30 days in which you can change your mind. Then delete the Worker with the `name` in `deploy/wrangler.jsonc`, the tunnel, both addresses and the API token in Cloudflare.
 
 ## What is secret
 

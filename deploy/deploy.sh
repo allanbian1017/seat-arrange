@@ -30,7 +30,7 @@ back() {
   # Without input, so that it cannot ask: after a "no" it would end as if it had worked.
   wrangler rollback "$website" --message "Back to $old" </dev/null
   echo "== Server"
-  release back || { echo "The website is back at $old, but the server is not. The two still work together." >&2; exit 1; }
+  release "back $old" || { echo "The website is back at $old, but the server is not. The two still work together." >&2; exit 1; }
 }
 
 case ${1:-} in
@@ -51,13 +51,16 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 signed_in
-version="$(date -u +%Y%m%d-%H%M%S)-$(git rev-parse --short HEAD)"
+# By the clock of the machine, whichever computer this is: versions are sorted by their names.
+time=$(on_machine "date -u +%Y%m%d-%H%M%S")
+version="$time-$(git rev-parse --short HEAD)"
 
 echo "== Building $version"
 new=$(mktemp -d)
 trap 'rm -rf "$new"' EXIT
 VITE_API_ORIGIN=$API_ORIGIN npm run -s build
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go -C server build -trimpath -ldflags "-s -w -X main.version=$version" -o "$new/seats" .
+# -tags= so that no setting of this computer can add the sign-in for tests (docs/adr/0029).
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go -C server build -tags= -trimpath -ldflags "-s -w -X main.version=$version" -o "$new/seats" .
 cp deploy/release.sh "$new/"
 
 echo "== Server"

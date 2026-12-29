@@ -15,7 +15,8 @@ Three more things could go wrong. Wrangler lists only the ten latest websites, a
 - The number comes from what Wrangler writes down for other programs. Without a number the website counts as not online, whatever Wrangler ended with.
 - Going back gives Wrangler no input, so it cannot ask, and nobody can say no to half of it.
 - Installing a version removes the older ones without that file, once the new one answers. It also removes those that going back has left behind, which are newer than the one that ran until then. So the version before the current one is always the one that really ran before it.
-- The names of versions begin with the time on the computer that deploys, and sort them by age. If that clock is behind, the new version would count as an old one and could be removed while it runs. So the machine refuses a version that is not newer than the running one.
+- The names of versions begin with their time, and sort them by age. The time comes from the machine, not from the computer that deploys. With a clock that is behind, a new version would count as an old one and could be removed while it runs.
+- Going back names the version whose website is back already. The machine refuses if that is no longer the one before, such as when two people go back at once.
 - Only then the machine removes all but the last three. So failed attempts never push out a good version.
 
 ## Other options
