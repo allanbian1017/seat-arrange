@@ -165,7 +165,6 @@ resource "cloudflare_bot_management" "off" {
   count      = var.domain_settings ? 1 : 0
   zone_id    = data.cloudflare_zone.domain.zone_id
   fight_mode = false
-  enable_js  = false
 }
 
 # --- Cloudflare Tunnel and the server's address

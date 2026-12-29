@@ -46,12 +46,13 @@ Your domain has to be **Active** in the Cloudflare dashboard. A domain bought fr
    - `no` leaves them alone, and the token does not need the last two permissions. Take care of the four yourself, for both addresses.
 3. If you ever made a cache rule that says "cache everything", exclude both addresses from it.
 
-`setup.sh` makes the tunnel and the server's address. `npm run deploy` makes the website's address. Cloudflare provides the `https` certificates by itself. If the server's address already exists on your domain, `setup.sh` stops and does not change it; for the website's, `npm run deploy` asks first. It never touches other addresses, and it cannot delete or move the domain.
+`setup.sh` makes the tunnel and the server's address. `npm run deploy` makes the website's address. Cloudflare provides the `https` certificates by itself. If the server's address already exists on your domain, `setup.sh` stops and does not change it; for the website's, `npm run deploy` asks first, so run it in a terminal. It never touches other addresses, and it cannot delete or move the domain.
 
 ### 4. Putting it online
 ```sh
 gcloud auth login
 cp deploy/settings.example deploy/settings   # then fill in the values
+npm ci
 bash deploy/setup.sh
 npx wrangler@4.177.0 login                   # for the website on Cloudflare; once is enough
 npm run deploy
@@ -87,7 +88,7 @@ gcloud compute instances start seats --zone=us-west1-b --project=my-seats-projec
 |---|---|
 | Put a new version online | Commit it, then `npm run deploy`. The server stops for a few seconds. If the new one does not answer, the old one comes back by itself, and the website is not changed |
 | Go back a version | `npm run deploy:back`. It takes the website back, then the server. Saved charts stay |
-| See the versions | `npm run deploy:list`. The last three are kept |
+| See the versions | `npm run deploy:list`. The last three that were completely online are kept |
 | Change the admin or the client ID | Change `deploy/settings`, then `bash deploy/setup.sh`. The current admin loses that right |
 | Change an address | Change it in `deploy/settings`, then `bash deploy/setup.sh` and `npm run deploy`. Change the website's address also in the Google sign-in client, and delete its old one in Cloudflare |
 | See what differs from the description | `bash deploy/setup.sh plan`. It changes nothing |
@@ -95,13 +96,13 @@ gcloud compute instances start seats --zone=us-west1-b --project=my-seats-projec
 | Replace the tunnel's token | Refresh it in Cloudflare, then `bash deploy/setup.sh`. It fetches the new one |
 | Read the server's log | `gcloud compute ssh seats --zone=us-west1-b --tunnel-through-iap --project=my-seats-project --command='sudo journalctl -u seats -n 100'` |
 
-Security updates install by themselves. If one needs a restart, that happens at 04:00 Taiwan time.
+Security updates install by themselves. If one needs a restart of the machine, that happens at 04:00 Taiwan time. A new version of `cloudflared` restarts the tunnel at once, which takes a few seconds.
 
 ## When something is wrong
 
 - **The website opens but says it cannot reach the server.** Open `https://api-seat.example.com/healthz`. If it shows a version, compare `WEB_ORIGIN` in `deploy/settings` with the website's address. If it shows an error, check in Cloudflare that the tunnel is "healthy". If it is, the server is the problem: read its log. If not, look at the machine in the Google console, then at the tunnel's log (as above, with `-u cloudflared`).
 - **The website itself does not open.** The machine has nothing to do with it. Look at `seats-website` in Cloudflare, under **Workers & Pages**.
-- **Students are choosing right now.** Their periods stop while the machine is down, and go on afterwards with a full period for the interrupted student. If only Cloudflare or the internet has trouble, periods keep running. The teacher can end the turns and seat the rest by hand.
+- **Students are choosing right now.** Their periods stay as they are, whatever is down. A student who lost time asks the teacher, who can set a later closing time, or end the turns and seat the rest by hand.
 - **The machine is broken.** Delete it, then run `bash deploy/setup.sh` and `npm run deploy`. The script fetches the tunnel's token again. No charts are lost, because they are in the database. Everyone has to sign in again.
   ```sh
   gcloud compute instances delete seats --zone=us-west1-b --project=my-seats-project

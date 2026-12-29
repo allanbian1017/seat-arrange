@@ -34,9 +34,10 @@ install -m 600 "$here/server.env" /etc/seats/server.env
 # Signs the teachers' sessions. It is made here and never leaves the machine. Deleting it signs everyone out.
 [ -s /etc/seats/jwt.key ] || (umask 077; head -c 32 /dev/urandom > /etc/seats/jwt.key)
 
-install -m 644 "$here/seats.service" "$here/cloudflared.service" /etc/systemd/system/
+install -m 644 "$here"/*.service "$here"/*.path /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable -q seats cloudflared
+systemctl enable -q --now cloudflared-updated.path # the package does not restart the tunnel by itself
 [ ! -e /opt/seats/current ] || systemctl restart seats
 [ ! -s /etc/seats/tunnel.token ] || systemctl restart cloudflared
 echo "The machine is ready."

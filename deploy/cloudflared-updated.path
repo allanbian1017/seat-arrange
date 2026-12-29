@@ -1,0 +1,8 @@
+[Unit]
+Description=Notices a new version of cloudflared
+
+[Path]
+PathChanged=/usr/bin/cloudflared
+
+[Install]
+WantedBy=multi-user.target

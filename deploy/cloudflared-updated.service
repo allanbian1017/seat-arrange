@@ -1,0 +1,6 @@
+[Unit]
+Description=Restarts the tunnel with the new version of cloudflared
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl try-restart cloudflared.service

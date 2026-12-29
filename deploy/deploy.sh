@@ -39,6 +39,11 @@ case ${1:-} in
   *) echo "Unknown: $1" >&2; exit 1 ;;
 esac
 
+# Wrangler asks before it takes over an address that belongs to another website, but only in a terminal.
+if [ ! -t 1 ] && [ "${ADDRESS_CHECKED:-}" != yes ]; then
+  echo "Run this in a terminal, without | or >. If $WEB_ORIGIN surely belongs to no other website, ADDRESS_CHECKED=yes allows it anyway." >&2
+  exit 1
+fi
 if [ -n "$(git status --porcelain)" ]; then
   echo "There are changes that are not in Git yet. Commit them first, so that it stays clear what is online." >&2
   exit 1
@@ -69,6 +74,10 @@ done
 echo "== Website"
 wrangler deploy --domain "$WEB_HOST" --tag "$version" --message "$version" || {
   echo "The server is new, but the website is still the one before. The two work together. Run npm run deploy again." >&2
+  exit 1
+}
+release "online $version" || {
+  echo "$version is online at $WEB_ORIGIN, but the machine could not note that. Run npm run deploy again, or you cannot go back to it later." >&2
   exit 1
 }
 echo "$version is online at $WEB_ORIGIN."

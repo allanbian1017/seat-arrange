@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs on the machine as root, and changes which version of the server is running.
 #   release.sh install <version>   installs the files next to this script; goes back if they do not work
+#   release.sh online <version>    notes that its website is online too, which makes it a version to go back to
 #   release.sh back                goes back to the version before the current one
 #   release.sh list
 # Versions start with their date, so their names sort by age.
@@ -32,8 +33,10 @@ case ${1:-} in
     chmod -R u=rwX,go=rX "$root/versions/$version"
     if start "$version"; then
       echo "$version is running."
-      # Keep the last three
-      versions | sort -r | tail -n +4 | while read -r name; do rm -rf "${root:?}/versions/${name:?}"; done
+      # Nobody can go back to a version whose website never came online.
+      versions | while read -r name; do
+        [ "$name" = "$version" ] || [ -e "$root/versions/$name/online" ] || rm -rf "${root:?}/versions/${name:?}"
+      done
       exit
     fi
     echo "$version did not answer." >&2
@@ -46,6 +49,13 @@ case ${1:-} in
     fi
     rm -rf "${root:?}/versions/${version:?}"
     exit 1
+    ;;
+  online)
+    version=${2:?version}
+    [ "$version" = "$(current)" ] || { echo "$version is not running." >&2; exit 1; }
+    touch "$root/versions/$version/online"
+    # Keep the last three
+    versions | sort -r | tail -n +4 | while read -r name; do rm -rf "${root:?}/versions/${name:?}"; done
     ;;
   back)
     now=$(current)
@@ -61,5 +71,5 @@ case ${1:-} in
       if [ "$name" = "$(current)" ]; then echo "$name  (running)"; else echo "$name"; fi
     done
     ;;
-  *) echo "Usage: release.sh install <version> | back | list" >&2; exit 1 ;;
+  *) echo "Usage: release.sh install <version> | online <version> | back | list" >&2; exit 1 ;;
 esac

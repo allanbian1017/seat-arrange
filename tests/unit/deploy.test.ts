@@ -35,6 +35,8 @@ function machine(t: TestContext) {
       if (broken) writeFileSync(join(files, 'broken'), '');
       return run(join(files, 'release.sh'), 'install', version);
     },
+    /** Its website is online too. */
+    online: (version: string) => run(join(root, 'current/release.sh'), 'online', version),
     run: (command: string) => run(join(root, 'current/release.sh'), command),
     list: () => run(script, 'list').stdout.trim().split('\n'),
     up: () => readFileSync(join(dir, 'up'), 'utf8'),
@@ -43,14 +45,30 @@ function machine(t: TestContext) {
 
 test('a new version runs, and the last three are kept', (t) => {
   const m = machine(t);
-  for (const v of ['20270101-a', '20270102-b', '20270103-c', '20270104-d']) assert.equal(m.install(v).status, 0);
+  for (const v of ['20270101-a', '20270102-b', '20270103-c', '20270104-d']) {
+    assert.equal(m.install(v).status, 0);
+    assert.equal(m.online(v).status, 0);
+  }
   assert.equal(m.up(), '20270104-d');
   assert.deepEqual(m.list(), ['20270104-d  (running)', '20270103-c', '20270102-b']);
+});
+
+test('attempts without a website never push out a good version, and are skipped when going back', (t) => {
+  const m = machine(t);
+  m.install('20270101-a');
+  m.online('20270101-a');
+  for (const v of ['20270102-b', '20270103-c', '20270104-d', '20270105-e']) assert.equal(m.install(v).status, 0);
+  assert.deepEqual(m.list(), ['20270105-e  (running)', '20270101-a']);
+  assert.equal(m.online('20270104-d').status, 1); // not the one that runs
+  assert.equal(m.online('20270105-e').status, 0);
+  assert.equal(m.run('back').status, 0);
+  assert.equal(m.up(), '20270101-a');
 });
 
 test('a version that does not answer is removed, and the one before it runs again', (t) => {
   const m = machine(t);
   m.install('20270101-a');
+  m.online('20270101-a');
   const failed = m.install('20270102-b', true);
   assert.equal(failed.status, 1);
   assert.match(failed.stderr, /log of the server[\s\S]*Went back to 20270101-a/);
@@ -67,7 +85,7 @@ test('a first version that does not answer leaves nothing behind', (t) => {
 
 test('going back, step by step, until there is nothing older', (t) => {
   const m = machine(t);
-  for (const v of ['20270101-a', '20270102-b', '20270103-c']) m.install(v);
+  for (const v of ['20270101-a', '20270102-b', '20270103-c']) { m.install(v); m.online(v); }
   assert.equal(m.run('back').status, 0);
   assert.equal(m.up(), '20270102-b');
   assert.equal(m.run('back').status, 0);
@@ -107,6 +125,7 @@ function computer(t: TestContext, settings: Record<string, string> = {}) {
       *" install "*) ${log('server install')}; echo "$*" | sed 's/.* install \\([^ ]*\\) .*/\\1/' > "${dir}/up" ;;
       *"release.sh list") printf '20270103-c\\n20270102-b  (running)\\n20270101-a\\n' ;;
       *"release.sh back") ${log('server back')} ;;
+      *"release.sh online "*) ${log('noted')}; [ ! -e "${dir}/note-broken" ] ;;
     esac`);
   program('npx', `case "$3" in
       whoami) [ ! -e "${dir}/signed-out" ] ;;
@@ -118,19 +137,22 @@ function computer(t: TestContext, settings: Record<string, string> = {}) {
   websites('20270101-a', '20270102-b', '20270103-c');
   return {
     websites,
-    set: (name: 'signed-out' | 'website-broken') => writeFileSync(join(dir, name), ''),
+    set: (name: 'signed-out' | 'website-broken' | 'note-broken') => writeFileSync(join(dir, name), ''),
     noTunnel: () => program('curl', 'exit 1'),
-    run(...args: string[]) {
-      const { status, stderr } = spawnSync('bash', [join(dir, 'deploy/deploy.sh'), ...args], { encoding: 'utf8', env: { ...process.env, PATH: `${dir}/bin:${process.env.PATH}` } });
-      return { status, stderr, log: existsSync(join(dir, 'log')) ? readFileSync(join(dir, 'log'), 'utf8').trim().split('\n') : [] };
-    },
+    /** A test is no terminal, so it says that it has checked the address. */
+    run: (...args: string[]) => run(args, { ADDRESS_CHECKED: 'yes' }),
+    withoutTerminal: () => run([], {}),
   };
+  function run(args: string[], extra: Record<string, string>) {
+    const { status, stderr } = spawnSync('bash', [join(dir, 'deploy/deploy.sh'), ...args], { encoding: 'utf8', env: { ...process.env, ...extra, PATH: `${dir}/bin:${process.env.PATH}` } });
+    return { status, stderr, log: existsSync(join(dir, 'log')) ? readFileSync(join(dir, 'log'), 'utf8').trim().split('\n') : [] };
+  }
 }
 
 test('the server goes online first, then the website that belongs to it', (t) => {
   const { status, log } = computer(t).run();
   assert.equal(status, 0);
-  assert.deepEqual(log, ['build for https://api-seat.example.com', 'server install', 'website seat.example.com']);
+  assert.deepEqual(log, ['build for https://api-seat.example.com', 'server install', 'website seat.example.com', 'noted']);
 });
 
 test('the website stays as it is while the new server cannot be reached', (t) => {
@@ -145,9 +167,25 @@ test('the website stays as it is while the new server cannot be reached', (t) =>
 test('a website that fails is said clearly', (t) => {
   const c = computer(t);
   c.set('website-broken');
-  const { status, stderr } = c.run();
+  const { status, stderr, log } = c.run();
   assert.equal(status, 1);
   assert.match(stderr, /still the one before/);
+  assert.equal(log.at(-1), 'website seat.example.com'); // not noted as complete
+});
+
+test('it says so if the machine could not note that everything is online', (t) => {
+  const c = computer(t);
+  c.set('note-broken');
+  const { status, stderr } = c.run();
+  assert.equal(status, 1);
+  assert.match(stderr, /could not note that/);
+});
+
+test('without a terminal nothing starts, because Wrangler would not ask before taking over an address', (t) => {
+  const { status, stderr, log } = computer(t).withoutTerminal();
+  assert.equal(status, 1);
+  assert.match(stderr, /Run this in a terminal/);
+  assert.deepEqual(log, []);
 });
 
 test('nothing starts without a sign-in at Cloudflare', (t) => {
@@ -190,4 +228,10 @@ test('addresses that cannot work are refused', (t) => {
     assert.match(stderr, message);
   }
   assert.equal(computer(t, { WEB_ORIGIN: 'https://example.com' }).run('list').status, 0);
+});
+
+test('of the bot settings of the whole domain, only Bot Fight Mode changes', () => { // Terraform's own tests cannot see this before it runs
+  const text = readFileSync(new URL('../../deploy/terraform/main.tf', import.meta.url), 'utf8');
+  const block = text.match(/resource "cloudflare_bot_management" "off" \{\n([\s\S]*?)\n\}/)![1]!;
+  assert.deepEqual(block.split('\n').map((line) => line.trim().split(/ +=/)[0]), ['count', 'zone_id', 'fight_mode']);
 });
