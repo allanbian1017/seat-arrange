@@ -31,7 +31,7 @@ Do your best to turn every comment on a pull request into a deterministic check,
 - `src/language.tsx` — The language in use. Components take wording from `useWords()`: `T.key`, or `{...t('key')}` for an element holding only that text.
 - `src/teacher/` — The teacher's screens in React. `useChart.ts` holds the chart being edited, with undo and selection; `useSaving.ts` keeps it together with the server; `turns/` is the teacher's side of student turns and the printed slips.
 - `src/signin/` — The sign-in page, the only one that contacts Google.
-- `src/student/` — The page behind a class link, built on its own with `--mode student`. Import nothing from `src/teacher/` or `src/signin/` here. `src/arrows.ts` is shared by both charts.
+- `src/student/` — The page behind a class link, built on its own with `--mode student`. Import nothing from `src/teacher/` or `src/signin/` here; the linter refuses it. `src/arrows.ts` is shared by both charts.
 - `src/code.ts`, `src/time.ts`, `src/poll.ts` — Student codes, times and asking for news. Times from the server are in seconds.
 - `src/api.ts` — Every request to the server, and the types it answers with. The server has an address of its own, which the build writes into each page (`VITE_API_ORIGIN`).
 - `src/index.html`, `src/sign-in.html`, `src/student.html`, `src/style.css` — The page itself and its look.

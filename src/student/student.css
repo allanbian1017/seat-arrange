@@ -3,6 +3,7 @@ main.student { max-width: 900px; padding: 20px 12px 24px; gap: 12px; }
 .bar.student-bar { flex-flow: row wrap; align-items: center; gap: 8px; padding: 10px 12px; }
 .student-bar .bar-actions { width: auto; display: flex; }
 .student-bar .bar-actions button { flex: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .student h2 { font-size: 20px; }
 .student .big { font-size: 24px; font-weight: 700; }
 .student .notice { width: 100%; }

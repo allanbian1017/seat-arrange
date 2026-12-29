@@ -13,6 +13,7 @@ export function SeatPicker({ room, busy, onPick, onConfirm }: Props) {
   const order = Core.displayOrder(room);
   const [picked, setPicked] = useState<number | null>(null);
   const [focus, setFocus] = useState(() => order.find((i) => !taken[i]) ?? 0);
+  const locked = (i: number) => taken[i] || busy; // while a seat is being confirmed, no other can be picked
   const free = picked !== null && !taken[picked] ? picked : null; // the seat may have been taken since
   const place = (i: number) => [Math.floor(i / cols) + 1, (i % cols) + 1] as const;
 
@@ -20,8 +21,8 @@ export function SeatPicker({ room, busy, onPick, onConfirm }: Props) {
     <button
       type="button" key={i} data-seat={i} className={`seat${taken[i] ? ' full' : ''}${free === i ? ' picked' : ''}`}
       aria-label={T.seatLabel(T.seatName(...place(i)), taken[i] ? T.taken : undefined)}
-      aria-pressed={free === i} aria-disabled={taken[i]} tabIndex={i === focus ? 0 : -1}
-      onClick={() => { setFocus(i); if (!taken[i]) { setPicked(i); onPick(); } }}
+      aria-pressed={free === i} aria-disabled={locked(i)} tabIndex={i === focus ? 0 : -1}
+      onClick={() => { setFocus(i); if (!locked(i)) { setPicked(i); onPick(); } }}
       onKeyDown={(e) => {
         const next = neighbour(room, i, e.key);
         if (next === undefined) return;

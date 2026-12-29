@@ -30,7 +30,7 @@ test('a cancelled code stops working on an open page', async ({ page, teacher, s
   await confirmSeat(site, round!, code, 3, 3);
   await enterCode(page, round!.link, code);
   await state(page, 'seated');
-  await site.post(`${path}/turns/cancel`, { studentId }, cookie);
+  await site.post(`${path}/turns/cancel`, { link: round!.link, studentId }, cookie);
   await comeBack(page);
   await state(page, 'code');
   await expect(page.locator('#trouble')).toContainText('這個代碼已失效');
@@ -65,6 +65,36 @@ test('a seat taken in the meantime', async ({ page, teacher, site }) => {
   await expect(page.locator('#trouble')).toHaveCount(0);
   await page.locator('#confirm').click();
   await state(page, 'seated');
+});
+
+test('while a seat is being confirmed, no other can be picked', async ({ page, teacher, site }) => { // R46
+  const { round } = await startTurns(site, teacher);
+  await enterCode(page, round!.link, round!.students[0]!.code);
+  await state(page, 'choosing');
+  let answer = () => {};
+  const held = new Promise<void>((done) => { answer = done; });
+  await page.route('**/confirm', async (route) => { await held; await route.abort(); }, { times: 1 });
+  await page.locator('[data-seat="9"]').click();
+  await page.locator('#confirm').click();
+  await expect(page.locator('#confirm')).toBeDisabled();
+  await page.locator('[data-seat="10"]').click({ force: true });
+  answer();
+  await expect(page.locator('#trouble')).toContainText('還不確定座位是否已儲存');
+  await expect(page.locator('[data-seat="9"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-seat="10"]')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a page left open says when choosing is closed', async ({ page, teacher, site }) => { // R35
+  const { round, cookie, path } = await startTurns(site, teacher);
+  await enterCode(page, round!.link, round!.students[0]!.code);
+  await state(page, 'choosing');
+  await site.post(`${path}/turns/end`, { link: round!.link }, cookie);
+  await comeBack(page);
+  await state(page, 'ended');
+  await site.later(round!.closeAt - round!.openAt + 1);
+  await comeBack(page);
+  await state(page, 'closed');
+  await expect(page.locator('h1')).toHaveText('選座位'); // no longer the student's number
 });
 
 test('no answer to a student holds a name or anyone else\'s number', async ({ page, teacher, site }) => { // R13, R60

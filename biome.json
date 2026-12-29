@@ -12,6 +12,21 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["src/student/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [{ "group": ["**/teacher/**", "**/signin/**"], "message": "The student page holds no code of the teacher's. See docs/adr/0014-student-page-built-on-its-own.md" }]
+              }
+            }
+          }
+        }
+      }
+    },
     { "includes": ["tests/**"], "linter": { "rules": { "style": { "noNonNullAssertion": "off" } } } }
   ]
 }

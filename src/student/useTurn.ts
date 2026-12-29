@@ -109,17 +109,17 @@ export function useTurn() {
 
   const state = status?.state;
   const { startAt = 0, endAt = 0 } = status ?? {};
-  const over = state === 'closed' || state === 'out' || state === 'ended';
-  const refresh = () => { if (code && !busy && !over) send('status', code, {}); };
+  // After the closing time nothing changes any more. Until then every page asks, so that it can say so.
+  const refresh = () => { if (code && !busy && state !== 'closed') send('status', code, {}); };
   // Often during the student's own period, just before it, and while there is no connection. Seldom otherwise.
   const soon = state === 'choosing' || trouble === 'unavailable' || (state === 'waiting' && startAt - now() < 70);
   usePolling(soon ? 5 : 60, refresh);
 
-  // Once a second: the time left, and asking at the exact start and end of the period.
+  // Once a second: the time left, and asking at the exact moment something changes.
   const asked = useRef(0);
   const tick = useEffectEvent(() => {
     redraw((n) => n + 1);
-    const next = state === 'waiting' ? startAt : state === 'choosing' ? endAt : 0;
+    const next = state === 'waiting' ? startAt : state === 'choosing' ? endAt : status?.closeAt ?? 0;
     if (!next || now() < next || asked.current === next) return;
     asked.current = next;
     refresh();

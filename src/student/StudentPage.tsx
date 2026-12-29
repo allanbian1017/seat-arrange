@@ -1,5 +1,6 @@
 /* The page behind a class link. One student at a time enters a private code and chooses only their own seat. */
 import { type FormEvent, useEffect } from 'react';
+import type { Words } from '../i18n.ts';
 import { LanguageButton, useWords } from '../language.tsx';
 import { periodText, toDate } from '../time.ts';
 import { SeatPicker } from './SeatPicker.tsx';
@@ -45,6 +46,19 @@ function Waiting({ status, now }: { status: Status; now: number }) {
   );
 }
 
+/** What a screen reader says when the page changes, which it often does by itself. */
+function news(T: Words, status: Status | null) {
+  switch (status?.state) {
+    case 'waiting': return status.misses ? T.missedOnce : T.notYourTurn;
+    case 'choosing': return T.yourTurn;
+    case 'seated': return status.seat && `${T.yourSeat}: ${T.seatName(status.seat.row, status.seat.col)}`;
+    case 'out': return T.noMoreChances;
+    case 'ended': return T.choosingOver;
+    case 'closed': return T.choosingClosed;
+    case undefined: return '';
+  }
+}
+
 export function StudentPage() {
   const { T, t } = useWords();
   const turn = useTurn();
@@ -65,6 +79,7 @@ export function StudentPage() {
         </div>
       </header>
       <main className="page student" data-state={status?.state ?? 'code'}>
+        <p id="news" className="sr-only" role="status">{news(T, status)}</p>
         {trouble && <p className="notice" role="alert" id="trouble">{words[trouble]}</p>}
         {!status && <EnterCode turn={turn} />}
         {status?.state === 'waiting' && <Waiting status={status} now={turn.now} />}

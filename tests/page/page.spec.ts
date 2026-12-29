@@ -55,11 +55,17 @@ test('the build holds only the site', () => {
 });
 
 test('the student page holds no code of the teacher\'s', () => {
-  const html = readFileSync(`${site}student.html`, 'utf8');
-  const used = [...html.matchAll(/\/assets\/([^"]+)/g)].map((m) => m[1]!);
-  expect(used).toHaveLength(2); // one script, one style sheet
-  const script = readFileSync(`${site}assets/${used.find((f) => f.endsWith('.js'))}`, 'utf8');
-  expect(script).not.toMatch(/\/api\/(charts|teachers|me)|import\(/);
+  const read = (file: string) => readFileSync(`${site}${file}`, 'utf8');
+  const usedBy = (html: string) => [...read(html).matchAll(/\/assets\/([^"]+)/g)].map((m) => m[1]!);
+  const scriptsOf = (html: string) => usedBy(html).filter((f) => f.endsWith('.js')).map((f) => read(`assets/${f}`)).join('\n');
+  expect(usedBy('student.html')).toHaveLength(2); // one script, one style sheet
+  const student = scriptsOf('student.html');
+  const others = scriptsOf('index.html') + scriptsOf('sign-in.html');
+  expect(student).not.toContain('import(');
+  for (const address of ['/charts', '/teachers', '/me', '/auth/']) {
+    expect(others).toContain(address); // so that this test notices when an address changes
+    expect(student).not.toContain(address);
+  }
 });
 
 test.describe('accessibility', () => {
