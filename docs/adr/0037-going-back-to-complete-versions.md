@@ -11,7 +11,7 @@ Three more things could go wrong. Wrangler lists only the ten latest websites, a
 
 ## Decision
 
-- After the website is online, `deploy.sh` tells the machine, which puts a file named `online` into the folder of that version. The file holds the number of the website at Cloudflare. Going back uses that number and looks nothing up.
+- After the website is online, `deploy.sh` tells the machine, which puts a file named `online` into the folder of that version. The file holds the number of the website at Cloudflare and the server's address that is built into it. Going back uses that number and looks nothing up. If the server has another address now, going back is refused, because the old website could not reach it.
 - The number comes from what Wrangler writes down for other programs. Without a number the website counts as not online, whatever Wrangler ended with.
 - Going back gives Wrangler no input, so it cannot ask, and nobody can say no to half of it.
 - Installing a version removes the older ones without that file, once the new one answers. It also removes those that going back has left behind, which are newer than the one that ran until then. So the version before the current one is always the one that really ran before it.

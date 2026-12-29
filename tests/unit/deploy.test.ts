@@ -4,7 +4,8 @@
 import test, { after, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { once } from 'node:events';
+import { chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -44,7 +45,7 @@ function machine(t: TestContext) {
       return run(join(files, 'release.sh'), 'install', version);
     },
     /** Its website is online too. */
-    online: (version: string) => run(join(root, 'current/release.sh'), 'online', version, `id-of-${version}`),
+    online: (version: string) => run(join(root, 'current/release.sh'), 'online', version, `id-of-${version}`, 'https://api-seat.example.com'),
     run: (command: string) => run(join(root, 'current/release.sh'), command),
     list: () => run(script, 'list').stdout.trim().split('\n'),
     up: () => readFileSync(join(dir, 'up'), 'utf8'),
@@ -70,7 +71,7 @@ test('after going back, the next version follows the one that ran, not the ones 
   assert.deepEqual(m.list(), ['20270103-c', '20270102-b', '20270101-a  (running)']); // a failed attempt removes nothing
   assert.equal(m.install('20270105-e').status, 0);
   assert.equal(m.online('20270105-e').status, 0);
-  assert.equal(m.run('before').stdout, '20270101-a id-of-20270101-a\n');
+  assert.equal(m.run('before').stdout, '20270101-a id-of-20270101-a https://api-seat.example.com\n');
   assert.equal(m.run('back').status, 0);
   assert.equal(m.up(), '20270101-a');
 });
@@ -131,10 +132,10 @@ const onComputer = programs({
   gcloud: `case "$*" in
       *" install "*) cat >/dev/null; ${log('server install')}; echo "$*" | sed 's/.* install \\([^ ]*\\) .*/\\1/' > "$HERE/up" ;;
       *"release.sh before") [ ! -e "$HERE/nothing-before" ] || { echo "There is no version before 20270102-b." >&2; exit 1; }
-        echo "20270101-a id-of-20270101-a" ;;
+        echo "20270101-a id-of-20270101-a https://api-seat.example.com" ;;
       *"release.sh list") ;;
       *"release.sh back") ${log('server back')} ;;
-      *"release.sh online "*) ${log('noted $(echo "$*" | sed "s/.* //")')}; [ ! -e "$HERE/note-broken" ] ;;
+      *"release.sh online "*) ${log('noted $(echo "$*" | sed "s/.*online [^ ]* //")')}; [ ! -e "$HERE/note-broken" ] ;;
     esac`,
   npx: `case "$3" in
       whoami) [ ! -e "$HERE/signed-out" ] ;;
@@ -176,7 +177,7 @@ function computer(t: TestContext, settings: Record<string, string> = {}) {
 test('the server goes online first, then the website that belongs to it', (t) => {
   const { status, log } = computer(t).run();
   assert.equal(status, 0);
-  assert.deepEqual(log, ['build for https://api-seat.example.com', 'server install', 'website seat.example.com', 'noted id-of-new']);
+  assert.deepEqual(log, ['build for https://api-seat.example.com', 'server install', 'website seat.example.com', 'noted id-of-new https://api-seat.example.com']);
 });
 
 test('the website stays as it is while the new server cannot be reached', (t) => {
@@ -194,7 +195,7 @@ test('a website that fails is said clearly', (t) => {
     c.set(how);
     const { status, stderr, log } = c.run();
     assert.equal(status, 1, how);
-    assert.match(stderr, /still the one before/);
+    assert.match(stderr, /not certain/); // Wrangler can fail after it has changed the website
     assert.equal(log.at(-1), 'website seat.example.com'); // not noted as complete
   }
 });
@@ -243,6 +244,13 @@ test('going back takes the website first, then the server, both to the same vers
   assert.deepEqual(c.inTerminal('back').log.slice(2), log); // Wrangler must not ask: after a "no", only the server would go back
 });
 
+test('going back to a website that asks another address changes nothing', (t) => {
+  const { status, stderr, log } = computer(t, { API_ORIGIN: 'https://api2.example.com' }).run('back');
+  assert.equal(status, 1);
+  assert.match(stderr, /asks https:\/\/api-seat\.example\.com, but the server is now at https:\/\/api2\.example\.com[\s\S]*git checkout a;/);
+  assert.deepEqual(log, []);
+});
+
 test('without an older version, going back changes nothing', (t) => {
   const c = computer(t);
   c.set('nothing-before');
@@ -274,7 +282,7 @@ test('of the bot settings of the whole domain, only Bot Fight Mode changes', () 
   assert.deepEqual(block.split('\n').map((line) => line.trim().split(/ +=/)[0]), ['count', 'zone_id', 'fight_mode', 'is_robots_txt_managed', 'ai_bots_migration_opt_out']);
 });
 
-test('an update of cloudflared restarts the tunnel, and other updates do not', (t) => {
+test('an update of cloudflared restarts the tunnel, and other updates do not', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'seats-'));
   t.after(() => rmSync(dir, { recursive: true }));
   const text = readFileSync(new URL('../../deploy/machine.sh', import.meta.url), 'utf8');
@@ -299,11 +307,13 @@ test('an update of cloudflared restarts the tunnel, and other updates do not', (
   if (process.platform !== 'linux') return;
   // The same with a real program, replaced the way dpkg does it
   const program = join(dir, 'program');
-  copyFileSync('/bin/sleep', program);
-  const running = spawn(program, ['60']);
+  copyFileSync('/bin/bash', program); // not /bin/sleep: on Ubuntu that only works under its own name
+  const running = spawn(program, ['-c', 'echo ready; read -r']);
   t.after(() => running.kill());
+  await once(running.stdout, 'data');
+  assert.equal(readlinkSync(`/proc/${running.pid}/exe`), program);
   assert.equal(update(running.pid), '');
-  copyFileSync('/bin/sleep', `${program}.dpkg-new`);
+  copyFileSync('/bin/bash', `${program}.dpkg-new`);
   linkSync(program, `${program}.dpkg-tmp`);
   renameSync(`${program}.dpkg-new`, program);
   rmSync(`${program}.dpkg-tmp`);

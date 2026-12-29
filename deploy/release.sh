@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Runs on the machine as root, and changes which version of the server is running.
 #   release.sh install <version>   installs the files next to this script; goes back if they do not work
-#   release.sh online <version> <website>
-#                                  notes that its website is online too, and its number at Cloudflare
-#   release.sh before              shows the version before the current one, and the number of its website
+#   release.sh online <version> <website> <api>
+#                                  notes that its website is online too: its number at Cloudflare, and the address it asks
+#   release.sh before              shows the version before the current one, and what was noted about its website
 #   release.sh back                goes back to that version
 #   release.sh list
 # Versions start with their date, so their names sort by age.
@@ -67,8 +67,9 @@ case ${1:-} in
   online)
     version=${2:?version}
     website=${3:?website}
+    api=${4:?api}
     [ "$version" = "$(current)" ] || { echo "$version is not running." >&2; exit 1; }
-    echo "$website" > "$root/versions/$version/online"
+    echo "$website $api" > "$root/versions/$version/online"
     # Keep the last three
     versions | sort -r | tail -n +4 | while read -r name; do rm -rf "${root:?}/versions/${name:?}"; done
     ;;
@@ -89,5 +90,5 @@ case ${1:-} in
       if [ "$name" = "$(current)" ]; then echo "$name  (running)"; else echo "$name"; fi
     done
     ;;
-  *) echo "Usage: release.sh install <version> | online <version> <website> | before | back | list" >&2; exit 1 ;;
+  *) echo "Usage: release.sh install <version> | online <version> <website> <api> | before | back | list" >&2; exit 1 ;;
 esac

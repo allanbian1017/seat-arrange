@@ -18,9 +18,13 @@ release() { on_machine "sudo bash /opt/seats/current/release.sh $1"; }
 
 back() {
   signed_in
-  local before old website
+  local before old website api
   before=$(release before)
-  read -r old website <<<"$before"
+  read -r old website api <<<"$before"
+  if [ "$api" != "$API_ORIGIN" ]; then
+    echo "The website of $old asks $api, but the server is now at $API_ORIGIN. So nothing was changed. To use that version again, run: git checkout ${old##*-}; npm ci; npm run deploy" >&2
+    exit 1
+  fi
 
   echo "== Website"
   # Without input, so that it cannot ask: after a "no" it would end as if it had worked.
@@ -78,10 +82,10 @@ WRANGLER_OUTPUT_FILE_PATH="$new/wrangler" wrangler deploy --domain "$WEB_HOST" -
     const id = lines.find(({ type }) => type === "deploy")?.version_id;
     if (id) console.log(id); else process.exit(1);
   ' "$new/wrangler") || {
-  echo "The server is new, but the website is still the one before. The two work together. Run npm run deploy again." >&2
+  echo "The server is new. Whether the website is too is not certain, but the server works with the new one and the one before. Run npm run deploy again." >&2
   exit 1
 }
-release "online $version $website" || {
+release "online $version $website $API_ORIGIN" || {
   echo "$version is online at $WEB_ORIGIN, but the machine could not note that. Run npm run deploy again, or you cannot go back to it later." >&2
   exit 1
 }
