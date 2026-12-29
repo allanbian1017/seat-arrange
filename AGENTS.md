@@ -31,16 +31,17 @@ Do your best to turn every comment on a pull request into a deterministic check,
 - `src/language.tsx` — The language in use. Components take wording from `useWords()`: `T.key`, or `{...t('key')}` for an element holding only that text.
 - `src/teacher/` — The teacher's screens in React. `useChart.ts` holds the chart being edited, with undo and selection; `useSaving.ts` keeps it together with the server; `turns/` is the teacher's side of student turns and the printed slips.
 - `src/signin/` — The sign-in page, the only one that contacts Google.
+- `src/student/` — The page behind a class link, built on its own with `--mode student`. Import nothing from `src/teacher/` or `src/signin/` here; the linter refuses it. `src/arrows.ts` is shared by both charts.
 - `src/code.ts`, `src/time.ts`, `src/poll.ts` — Student codes, times and asking for news. Times from the server are in seconds.
 - `src/api.ts` — Every request to the server, and the types it answers with. The server has an address of its own, which the build writes into each page (`VITE_API_ORIGIN`).
-- `src/index.html`, `src/sign-in.html`, `src/style.css` — The page itself and its look.
+- `src/index.html`, `src/sign-in.html`, `src/student.html`, `src/style.css` — The page itself and its look.
 - `src/_headers`, `src/_redirects` — Which page belongs to which address, and what browsers may do there, in Cloudflare's format. `scripts/hosting.ts` follows the same rules on this computer.
 - `vite.config.ts` — Builds `src/` into `dist/` (or `.test-site/` for the browser tests). Never edit generated output in either.
 - `server/` — The Go server. It answers with JSON and has no pages; the website has an address of its own (ADR 0025). In layers: `domain/` has one file for each topic, with its data and its use case interface. `usecase/` (business logic) implements them, and `handler/` (HTTP, with Gin) uses them. `repo/` (Firestore) and `service/` (other companies' services) each define an interface and implement it, for `usecase/`. `domain/turns/` holds the rules of turns, with no clock or database. `main.go` connects them. `mocks/` is generated from the interfaces by `make mocks`; never edit it. The `Makefile` has every command for the server. `handler/dev_sign_in.go` is only in a program built with `-tags dev`, never in the one on the real site (ADR 0029). Read `docs/server-packages.md` before adding server code; `packages_test.go` checks the imports. `conventions/` is a linter of our own for what earlier reviews found, run by `make lint`; when a review finds something a program could have found, add a rule there (ADR 0035).
 - `scripts/firestore.ts` — Starts the local test database for the browser tests and `npm run dev`. `server/firestore.sh` holds its version, and starts it for the Go tests. `scripts/dev.ts` (`npm run dev`) runs the website and the server next to each other.
 - `scripts/coverage.ts` — How much of `src/` and `server/` all tests together run. It fails if they run nothing of a file. In a browser test, open extra browsers with `someoneElse()`, or what they run is not counted.
 - `docs/` — Approved product specifications (`docs/*-spec.md`), implementation plans (`docs/*-plan.md`), and ADRs (`docs/adr/`).
-- `tests/` — Unit (`tests/unit`), page (`tests/page`), and end-to-end (`tests/e2e`) suites. `tests/site.ts` gives each browser-test worker its own website, server and database.
+- `tests/` — Unit (`tests/unit`), page (`tests/page`), end-to-end (`tests/e2e`) and student page (`tests/student`, in Chromium and WebKit at three sizes) suites. `tests/site.ts` gives each browser-test worker its own website, server and database.
 
 ## Coding Conventions
 
@@ -62,6 +63,6 @@ Run relevant checks before finishing a change:
 - `make -C server test` — Go tests on a local Firestore. Needs Java 21+; the first run downloads the emulator
 - `npm run test:smoke` — Playwright `@smoke` browser tests
 - `npm run test:coverage` — Runs all tests while recording what they use, then writes `coverage/summary.md`
-- `npm test` — Full unit + server + Playwright (`page` and `e2e`) test suite
+- `npm test` — Full unit + server + Playwright test suite
 
 Note: `.husky/pre-commit` runs `lint`, `check`, `test:unit`, `test:smoke`, and the server's `lint` and `test` automatically for any commit touching non-doc files (commits touching only `docs/` or `*.md` skip it).

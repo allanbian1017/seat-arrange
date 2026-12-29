@@ -1,5 +1,5 @@
 /* The page itself: what loads, how it looks at each size, and whether everyone can use it. */
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
@@ -48,9 +48,24 @@ test('the Excel reader is downloaded only when an Excel file is opened', async (
 test('the build holds only the site', () => {
   const files = readdirSync(site, { recursive: true }).map((f) => String(f).replaceAll('\\', '/').replace(/-[\w-]{8}\./, '.')).sort();
   expect(files).toEqual([
-    '_headers', '_redirects', 'assets', 'assets/api.css', 'assets/api.js', 'assets/cpexcel.full.js', 'assets/index.js', 'assets/licenses.md',
-    'assets/sign-in.js', 'assets/xlsx.js', 'index.html', 'sign-in.html',
+    '_headers', '_redirects', 'assets', 'assets/api.css', 'assets/api.js', 'assets/cpexcel.full.js', 'assets/index.js',
+    'assets/licenses-student.md', 'assets/licenses.md', 'assets/sign-in.js', 'assets/student.css', 'assets/student.js', 'assets/xlsx.js',
+    'index.html', 'sign-in.html', 'student.html',
   ]);
+});
+
+test('the student page holds no code of the teacher\'s', () => {
+  const read = (file: string) => readFileSync(`${site}${file}`, 'utf8');
+  const usedBy = (html: string) => [...read(html).matchAll(/\/assets\/([^"]+)/g)].map((m) => m[1]!);
+  const scriptsOf = (html: string) => usedBy(html).filter((f) => f.endsWith('.js')).map((f) => read(`assets/${f}`)).join('\n');
+  expect(usedBy('student.html')).toHaveLength(2); // one script, one style sheet
+  const student = scriptsOf('student.html');
+  const others = scriptsOf('index.html') + scriptsOf('sign-in.html');
+  expect(student).not.toContain('import(');
+  for (const address of ['/charts', '/teachers', '/me', '/auth/']) {
+    expect(others).toContain(address); // so that this test notices when an address changes
+    expect(student).not.toContain(address);
+  }
 });
 
 test.describe('accessibility', () => {
