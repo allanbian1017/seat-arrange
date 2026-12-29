@@ -67,4 +67,4 @@ Run relevant checks before finishing a change:
 - `npm run test:coverage` — Runs all tests while recording what they use, then writes `coverage/summary.md`
 - `npm test` — Full unit + server + Playwright test suite
 
-Note: `.husky/pre-commit` runs `lint`, `check`, `test:unit`, `test:smoke`, and the server's `lint` and `test` automatically for any commit touching non-doc files (commits touching only `docs/` or `*.md` skip it).
+Note: `.husky/pre-commit` runs `lint`, `check`, `test:unit`, `test:smoke`, and the server's `lint` and `test` automatically for any commit touching non-doc files (commits touching only `docs/` or `*.md` skip these). Every commit is checked for private files, keys and tokens.

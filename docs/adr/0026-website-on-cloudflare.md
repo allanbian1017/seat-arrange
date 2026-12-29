@@ -1,6 +1,6 @@
 # 0026: The website is put on Cloudflare with its own program, Wrangler
 
-- **Status:** Accepted, 2026-12-24. Supersedes [0017](0017-website-served-from-the-machine.md), and the parts of [0015](0015-deploying-over-googles-gateway.md) about one archive for everything, of [0018](0018-cloudflare-in-terraform.md) about what the server does with pages and `http`, and of [0019](0019-domain-settings-in-terraform.md) about which settings of the domain may change
+- **Status:** Accepted, 2026-12-24. Supersedes [0017](0017-website-served-from-the-machine.md), and the parts of [0015](0015-deploying-over-googles-gateway.md) about one archive for everything, of [0018](0018-cloudflare-in-terraform.md) about what the server does with pages and `http`, and of [0019](0019-domain-settings-in-terraform.md) about which settings of the domain may change. How the older website is found when going back changed with [0037](0037-going-back-to-complete-versions.md)
 - **Decided by:** The user, in chat, for serving the website apart from the server. How, by Claude
 
 ## Context

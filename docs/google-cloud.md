@@ -86,8 +86,8 @@ gcloud compute instances start seats --zone=us-west1-b --project=my-seats-projec
 
 | To | Do |
 |---|---|
-| Put a new version online | Commit it, then `npm run deploy`. The server stops for a few seconds. If the new one does not answer, the old one comes back by itself, and the website is not changed |
-| Go back a version | `npm run deploy:back`. It takes the website back, then the server. Saved charts stay |
+| Put a new version online | Commit it, then `npm run deploy`. The server stops for a few seconds. If the new one does not answer, the old one comes back by itself, and the website is not changed. Read what Wrangler asks: a no stops the website |
+| Go back a version | `npm run deploy:back`. It takes the website back, then the server. Saved charts stay. The version you left is removed with the next `npm run deploy` |
 | See the versions | `npm run deploy:list`. The last three that were completely online are kept |
 | Change the admin or the client ID | Change `deploy/settings`, then `bash deploy/setup.sh`. The current admin loses that right |
 | Change an address | Change it in `deploy/settings`, then `bash deploy/setup.sh` and `npm run deploy`. Change the website's address also in the Google sign-in client, and delete its old one in Cloudflare |

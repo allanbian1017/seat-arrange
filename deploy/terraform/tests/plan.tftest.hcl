@@ -5,6 +5,9 @@ mock_provider "cloudflare" {
   mock_data "cloudflare_zone" {
     defaults = { status = "active" }
   }
+  mock_data "cloudflare_bot_management" {
+    defaults = { is_robots_txt_managed = true, ai_bots_migration_opt_out = true }
+  }
 }
 
 variables {
@@ -52,6 +55,10 @@ run "free_and_closed" {
   assert {
     condition     = { for name, setting in cloudflare_zone_setting.domain : name => setting.value } == { rocket_loader = "off", always_online = "off", always_use_https = "on" }
     error_message = "These are the only settings of the whole domain that may change."
+  }
+  assert {
+    condition     = !cloudflare_bot_management.off[0].fight_mode && cloudflare_bot_management.off[0].is_robots_txt_managed && cloudflare_bot_management.off[0].ai_bots_migration_opt_out
+    error_message = "Of the bot settings, only Bot Fight Mode may change. The others stay as they are."
   }
 }
 

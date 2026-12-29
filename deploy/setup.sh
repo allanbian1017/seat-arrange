@@ -45,7 +45,7 @@ done
 echo "== Software on the machine"
 new=$(mktemp -d)
 trap 'rm -rf "$new"' EXIT
-cp deploy/machine.sh deploy/*.service deploy/*.path "$new/"
+cp deploy/machine.sh deploy/*.service "$new/"
 cat > "$new/server.env" <<END
 GOOGLE_CLOUD_PROJECT=$PROJECT
 WEB_ORIGIN=$WEB_ORIGIN

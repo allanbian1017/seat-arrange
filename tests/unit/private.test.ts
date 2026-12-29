@@ -3,6 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const git = (...args: string[]) => spawnSync('git', args, { cwd: new URL('../../', import.meta.url).pathname, encoding: 'utf8', maxBuffer: 1e8 }).stdout;
 
@@ -34,4 +37,21 @@ test('no key or token is in any file in Git', () => {
   ];
   const found = git('grep', '--cached', '-lE', '-e', secrets.join('|'), '--', ':!tests/unit/private.test.ts', ':!package-lock.json');
   assert.equal(found, '', 'these files seem to hold a key or token');
+});
+
+test('a commit that only touches documents is checked too', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'seats-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  // `node` is made up here: it stands for this file, and finds something or not.
+  const commit = (found: boolean) => {
+    writeFileSync(join(dir, 'git'), '#!/bin/sh\necho docs/google-cloud.md\n');
+    writeFileSync(join(dir, 'node'), `#!/bin/sh\necho "$*"\nexit ${found ? 1 : 0}\n`);
+    for (const name of ['git', 'node']) chmodSync(join(dir, name), 0o755);
+    const hook = new URL('../../.husky/pre-commit', import.meta.url).pathname;
+    return spawnSync('sh', ['-e', hook], { encoding: 'utf8', env: { ...process.env, PATH: `${dir}:/usr/bin:/bin` } });
+  };
+  assert.equal(commit(false).status, 0);
+  const stopped = commit(true);
+  assert.equal(stopped.status, 1);
+  assert.match(stopped.stdout, /tests\/unit\/private\.test\.ts/);
 });

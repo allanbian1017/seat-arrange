@@ -7,7 +7,8 @@
 # its own version and with the one before it.
 . "$(dirname "$0")/common.sh"
 
-wrangler() { npx --yes wrangler@4.177.0 "$@" --config deploy/wrangler.jsonc; }
+# Wrangler answers its own questions with yes if it thinks nobody can. CI=false says that this is no automatic build.
+wrangler() { CI=false npx --yes wrangler@4.177.0 "$@" --config deploy/wrangler.jsonc; }
 signed_in() {
   wrangler whoami --json >/dev/null && return
   echo "Sign in to Cloudflare first: npx wrangler@4.177.0 login" >&2
@@ -17,17 +18,13 @@ release() { on_machine "sudo bash /opt/seats/current/release.sh $1"; }
 
 back() {
   signed_in
-  local old website
-  old=$(release list | awk 'found { print $1; found = 0 } /\(running\)/ { found = 1 }')
-  [ -n "$old" ] || { echo "There is no version before the current one." >&2; exit 1; }
-  website=$(wrangler versions list --json | node -e '
-    const versions = JSON.parse(require("fs").readFileSync(0, "utf8"));
-    console.log(versions.findLast((v) => v.annotations?.["workers/tag"] === process.argv[1])?.id ?? "");
-  ' "$old")
-  [ -n "$website" ] || { echo "Cloudflare has no website of $old, so nothing was changed." >&2; exit 1; }
+  local before old website
+  before=$(release before)
+  read -r old website <<<"$before"
 
   echo "== Website"
-  wrangler rollback "$website" --message "Back to $old" --yes
+  # Without input, so that it cannot ask: after a "no" it would end as if it had worked.
+  wrangler rollback "$website" --message "Back to $old" </dev/null
   echo "== Server"
   release back || { echo "The website is back at $old, but the server is not. The two still work together." >&2; exit 1; }
 }
@@ -39,9 +36,10 @@ case ${1:-} in
   *) echo "Unknown: $1" >&2; exit 1 ;;
 esac
 
-# Wrangler asks before it takes over an address that belongs to another website, but only in a terminal.
-if [ ! -t 1 ] && [ "${ADDRESS_CHECKED:-}" != yes ]; then
-  echo "Run this in a terminal, without | or >. If $WEB_ORIGIN surely belongs to no other website, ADDRESS_CHECKED=yes allows it anyway." >&2
+# Wrangler asks before it takes over an address that belongs to another website, but only if it can show the question and
+# read the answer.
+if { [ ! -t 0 ] || [ ! -t 1 ]; } && [ "${ADDRESS_CHECKED:-}" != yes ]; then
+  echo "Run this in a terminal, without |, < or >. If $WEB_ORIGIN surely belongs to no other website, ADDRESS_CHECKED=yes allows it anyway." >&2
   exit 1
 fi
 if [ -n "$(git status --porcelain)" ]; then
@@ -72,11 +70,18 @@ for try in 1 2 3 4 5 6; do
 done
 
 echo "== Website"
-wrangler deploy --domain "$WEB_HOST" --tag "$version" --message "$version" || {
+# Wrangler also ends as if it had worked when the answer to one of its questions was no. Only a number for the new website
+# shows that it is online. Going back needs that number.
+WRANGLER_OUTPUT_FILE_PATH="$new/wrangler" wrangler deploy --domain "$WEB_HOST" --tag "$version" --message "$version" &&
+  website=$(node -e '
+    const lines = require("fs").readFileSync(process.argv[1], "utf8").trim().split("\n").map((line) => JSON.parse(line));
+    const id = lines.find(({ type }) => type === "deploy")?.version_id;
+    if (id) console.log(id); else process.exit(1);
+  ' "$new/wrangler") || {
   echo "The server is new, but the website is still the one before. The two work together. Run npm run deploy again." >&2
   exit 1
 }
-release "online $version" || {
+release "online $version $website" || {
   echo "$version is online at $WEB_ORIGIN, but the machine could not note that. Run npm run deploy again, or you cannot go back to it later." >&2
   exit 1
 }

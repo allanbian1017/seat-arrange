@@ -1,31 +1,39 @@
 /* Putting versions online, tried in temporary folders. First release.sh, which changes versions on the machine.
  * `systemctl` and `curl` are made-up programs: the "server" answers with the version it was started with, unless that
  * version has a file named "broken". */
-import test, { type TestContext } from 'node:test';
+import test, { after, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const script = new URL('../../deploy/release.sh', import.meta.url).pathname;
+
+/** Writes made-up programs once for all tests, because macOS checks every new program for a while. $HERE is the folder of the test. */
+function programs(texts: Record<string, string>) {
+  const dir = mkdtempSync(join(tmpdir(), 'seats-bin-'));
+  after(() => rmSync(dir, { recursive: true }));
+  for (const [name, text] of Object.entries(texts)) {
+    writeFileSync(join(dir, name), `#!/bin/bash\n${text}\n`);
+    chmodSync(join(dir, name), 0o755);
+  }
+  return dir;
+}
+const onMachine = programs({
+  systemctl: 'rm -f "$HERE/up"; [ "$1" = stop ] || [ -e "$SEATS_ROOT/current/broken" ] || cat "$SEATS_ROOT/current/name" > "$HERE/up"',
+  curl: 'printf \'{"version":"%s"}\' "$(cat "$HERE/up")"',
+  sleep: ':',
+  journalctl: 'echo "log of the server"',
+});
 
 function machine(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'seats-'));
   t.after(() => rmSync(dir, { recursive: true }));
   const root = join(dir, 'opt');
   mkdirSync(join(root, 'versions'), { recursive: true });
-  mkdirSync(join(dir, 'bin'));
-  const program = (name: string, text: string) => {
-    writeFileSync(join(dir, 'bin', name), `#!/bin/bash\n${text}\n`);
-    chmodSync(join(dir, 'bin', name), 0o755);
-  };
-  program('systemctl', `rm -f "${dir}/up"; [ "$1" = stop ] || [ -e "$SEATS_ROOT/current/broken" ] || cat "$SEATS_ROOT/current/name" > "${dir}/up"`);
-  program('curl', `printf '{"version":"%s"}' "$(cat "${dir}/up")"`);
-  program('sleep', ':');
-  program('journalctl', 'echo "log of the server"');
   const run = (from: string, ...args: string[]) => spawnSync('bash', [from, ...args], {
-    encoding: 'utf8', env: { ...process.env, PATH: `${dir}/bin:${process.env.PATH}`, SEATS_ROOT: root, SEATS_TRIES: '1' },
+    encoding: 'utf8', env: { ...process.env, HERE: dir, PATH: `${onMachine}:${process.env.PATH}`, SEATS_ROOT: root, SEATS_TRIES: '1' },
   });
   return {
     install(version: string, broken = false) {
@@ -36,7 +44,7 @@ function machine(t: TestContext) {
       return run(join(files, 'release.sh'), 'install', version);
     },
     /** Its website is online too. */
-    online: (version: string) => run(join(root, 'current/release.sh'), 'online', version),
+    online: (version: string) => run(join(root, 'current/release.sh'), 'online', version, `id-of-${version}`),
     run: (command: string) => run(join(root, 'current/release.sh'), command),
     list: () => run(script, 'list').stdout.trim().split('\n'),
     up: () => readFileSync(join(dir, 'up'), 'utf8'),
@@ -51,6 +59,20 @@ test('a new version runs, and the last three are kept', (t) => {
   }
   assert.equal(m.up(), '20270104-d');
   assert.deepEqual(m.list(), ['20270104-d  (running)', '20270103-c', '20270102-b']);
+});
+
+test('after going back, the next version follows the one that ran, not the ones left behind', (t) => {
+  const m = machine(t);
+  for (const v of ['20270101-a', '20270102-b', '20270103-c']) { m.install(v); m.online(v); }
+  m.run('back');
+  m.run('back');
+  assert.equal(m.install('20270104-d', true).status, 1);
+  assert.deepEqual(m.list(), ['20270103-c', '20270102-b', '20270101-a  (running)']); // a failed attempt removes nothing
+  assert.equal(m.install('20270105-e').status, 0);
+  assert.equal(m.online('20270105-e').status, 0);
+  assert.equal(m.run('before').stdout, '20270101-a id-of-20270101-a\n');
+  assert.equal(m.run('back').status, 0);
+  assert.equal(m.up(), '20270101-a');
 });
 
 test('attempts without a website never push out a good version, and are skipped when going back', (t) => {
@@ -96,63 +118,65 @@ test('going back, step by step, until there is nothing older', (t) => {
   assert.equal(m.up(), '20270101-a');
 });
 
+const log = (text: string) => `echo "${text}" >> "$HERE/log"`;
 /* deploy.sh on this computer, with made-up programs for everything outside it. They write
  * down what was asked of them, in `log`. */
+const onComputer = programs({
+  git: '[ "$1" = status ] || echo abc1234',
+  // Anyone can sign in as anyone in a program built with this tag; see docs/adr/0029.
+  go: `case "$*" in *-tags*) ${log('server with a sign-in for tests')} ;; esac`,
+  sleep: ':',
+  npm: log('build for $VITE_API_ORIGIN'),
+  curl: `echo "$*" | grep -q https://api-seat.example.com/healthz && printf '{"version":"%s"}' "$(cat "$HERE/up")"`,
+  gcloud: `case "$*" in
+      *" install "*) cat >/dev/null; ${log('server install')}; echo "$*" | sed 's/.* install \\([^ ]*\\) .*/\\1/' > "$HERE/up" ;;
+      *"release.sh before") [ ! -e "$HERE/nothing-before" ] || { echo "There is no version before 20270102-b." >&2; exit 1; }
+        echo "20270101-a id-of-20270101-a" ;;
+      *"release.sh list") ;;
+      *"release.sh back") ${log('server back')} ;;
+      *"release.sh online "*) ${log('noted $(echo "$*" | sed "s/.* //")')}; [ ! -e "$HERE/note-broken" ] ;;
+    esac`,
+  npx: `case "$3" in
+      whoami) [ ! -e "$HERE/signed-out" ] ;;
+      # Like the real one: it asks if there is someone to ask, and a "no" is no failure.
+      rollback) [ ! -t 0 ] || { echo "Aborting rollback..."; exit 0; }; ${log('website back to $4')} ;;
+      deploy) if [ -t 0 ] && [ -t 1 ] && [ "$CI" = false ]; then ${log('can ask')}; fi; ${log('website $5')}
+        [ ! -e "$HERE/website-broken" ] || exit 1
+        echo '{"type":"wrangler-session"}' > "$WRANGLER_OUTPUT_FILE_PATH"
+        [ -e "$HERE/website-declined" ] || echo '{"type":"deploy","version_id":"id-of-new"}' >> "$WRANGLER_OUTPUT_FILE_PATH" ;;
+    esac`,
+});
+const withoutTunnel = programs({ curl: 'exit 1' });
 function computer(t: TestContext, settings: Record<string, string> = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'seats-'));
   t.after(() => rmSync(dir, { recursive: true }));
   mkdirSync(join(dir, 'deploy'));
-  mkdirSync(join(dir, 'bin'));
+  let bin = onComputer;
   for (const name of ['common.sh', 'deploy.sh', 'release.sh']) copyFileSync(new URL(`../../deploy/${name}`, import.meta.url), join(dir, 'deploy', name));
   const all = {
     PROJECT: 'test', DOMAIN: 'example.com', DOMAIN_SETTINGS: 'no', WEB_ORIGIN: 'https://seat.example.com',
     API_ORIGIN: 'https://api-seat.example.com', ADMIN_EMAIL: 'admin@example.com', GOOGLE_CLIENT_ID: 'x', ...settings,
   };
   writeFileSync(join(dir, 'deploy/settings'), Object.entries(all).map(([name, value]) => `${name}=${value}\n`).join(''));
-  const program = (name: string, text: string) => {
-    writeFileSync(join(dir, 'bin', name), `#!/bin/bash\n${text}\n`);
-    chmodSync(join(dir, 'bin', name), 0o755);
-  };
-  const log = (text: string) => `echo "${text}" >> "${dir}/log"`;
-  program('git', '[ "$1" = status ] || echo abc1234');
-  // Anyone can sign in as anyone in a program built with this tag; see docs/adr/0029.
-  program('go', `case "$*" in *-tags*) ${log('server with a sign-in for tests')} ;; esac`);
-  program('sleep', ':');
-  program('npm', log('build for $VITE_API_ORIGIN'));
-  program('curl', `echo "$*" | grep -q https://api-seat.example.com/healthz && printf '{"version":"%s"}' "$(cat "${dir}/up")"`);
-  program('gcloud', `cat >/dev/null
-    case "$*" in
-      *" install "*) ${log('server install')}; echo "$*" | sed 's/.* install \\([^ ]*\\) .*/\\1/' > "${dir}/up" ;;
-      *"release.sh list") printf '20270103-c\\n20270102-b  (running)\\n20270101-a\\n' ;;
-      *"release.sh back") ${log('server back')} ;;
-      *"release.sh online "*) ${log('noted')}; [ ! -e "${dir}/note-broken" ] ;;
-    esac`);
-  program('npx', `case "$3" in
-      whoami) [ ! -e "${dir}/signed-out" ] ;;
-      versions) cat "${dir}/websites" ;;
-      rollback) ${log('website back to $4')} ;;
-      deploy) ${log('website $5')}; [ ! -e "${dir}/website-broken" ] ;;
-    esac`);
-  const websites = (...versions: string[]) => writeFileSync(join(dir, 'websites'), JSON.stringify(versions.map((tag) => ({ id: `id-of-${tag}`, annotations: { 'workers/tag': tag } }))));
-  websites('20270101-a', '20270102-b', '20270103-c');
   return {
-    websites,
-    set: (name: 'signed-out' | 'website-broken' | 'note-broken') => writeFileSync(join(dir, name), ''),
-    noTunnel: () => program('curl', 'exit 1'),
+    set: (name: 'signed-out' | 'website-broken' | 'website-declined' | 'note-broken' | 'nothing-before') => writeFileSync(join(dir, name), ''),
+    noTunnel: () => { bin = `${withoutTunnel}:${onComputer}`; },
     /** A test is no terminal, so it says that it has checked the address. */
-    run: (...args: string[]) => run(args, { ADDRESS_CHECKED: 'yes' }),
-    withoutTerminal: () => run([], {}),
+    run: (...args: string[]) => run(['bash', join(dir, 'deploy/deploy.sh'), ...args], { ADDRESS_CHECKED: 'yes' }),
+    withoutTerminal: () => run(['bash', join(dir, 'deploy/deploy.sh')], {}),
+    /** In a made-up terminal. Everything it shows is in `shown`. */
+    inTerminal: (command = '', extra = {}) => run(['python3', '-c', 'import pty, sys; sys.exit(pty.spawn(sys.argv[1:]) >> 8)', 'bash', '-c', `bash "${dir}/deploy/deploy.sh" ${command}`], extra),
   };
-  function run(args: string[], extra: Record<string, string>) {
-    const { status, stderr } = spawnSync('bash', [join(dir, 'deploy/deploy.sh'), ...args], { encoding: 'utf8', env: { ...process.env, ...extra, PATH: `${dir}/bin:${process.env.PATH}` } });
-    return { status, stderr, log: existsSync(join(dir, 'log')) ? readFileSync(join(dir, 'log'), 'utf8').trim().split('\n') : [] };
+  function run([program, ...args]: string[], extra: Record<string, string>) {
+    const { status, stdout, stderr } = spawnSync(program!, args, { encoding: 'utf8', timeout: 20_000, env: { ...process.env, ...extra, HERE: dir, PATH: `${bin}:${process.env.PATH}` } });
+    return { status, stderr, shown: stdout, log: existsSync(join(dir, 'log')) ? readFileSync(join(dir, 'log'), 'utf8').trim().split('\n') : [] };
   }
 }
 
 test('the server goes online first, then the website that belongs to it', (t) => {
   const { status, log } = computer(t).run();
   assert.equal(status, 0);
-  assert.deepEqual(log, ['build for https://api-seat.example.com', 'server install', 'website seat.example.com', 'noted']);
+  assert.deepEqual(log, ['build for https://api-seat.example.com', 'server install', 'website seat.example.com', 'noted id-of-new']);
 });
 
 test('the website stays as it is while the new server cannot be reached', (t) => {
@@ -165,12 +189,14 @@ test('the website stays as it is while the new server cannot be reached', (t) =>
 });
 
 test('a website that fails is said clearly', (t) => {
-  const c = computer(t);
-  c.set('website-broken');
-  const { status, stderr, log } = c.run();
-  assert.equal(status, 1);
-  assert.match(stderr, /still the one before/);
-  assert.equal(log.at(-1), 'website seat.example.com'); // not noted as complete
+  for (const how of ['website-broken', 'website-declined'] as const) {
+    const c = computer(t);
+    c.set(how);
+    const { status, stderr, log } = c.run();
+    assert.equal(status, 1, how);
+    assert.match(stderr, /still the one before/);
+    assert.equal(log.at(-1), 'website seat.example.com'); // not noted as complete
+  }
 });
 
 test('it says so if the machine could not note that everything is online', (t) => {
@@ -186,6 +212,16 @@ test('without a terminal nothing starts, because Wrangler would not ask before t
   assert.equal(status, 1);
   assert.match(stderr, /Run this in a terminal/);
   assert.deepEqual(log, []);
+
+  const c = computer(t);
+  for (const command of ['</dev/null', '> /dev/null']) {
+    const half = c.inTerminal(command);
+    assert.equal(half.status, 1, command);
+    assert.deepEqual(half.log, []);
+  }
+  const whole = c.inTerminal('', { CI: 'true' }); // some programs set this, and Wrangler would then not ask either
+  assert.equal(whole.status, 0, whole.shown);
+  assert.ok(whole.log.includes('can ask'));
 });
 
 test('nothing starts without a sign-in at Cloudflare', (t) => {
@@ -200,17 +236,19 @@ test('nothing starts without a sign-in at Cloudflare', (t) => {
 });
 
 test('going back takes the website first, then the server, both to the same version', (t) => {
-  const { status, log } = computer(t).run('back');
+  const c = computer(t);
+  const { status, log } = c.run('back');
   assert.equal(status, 0);
   assert.deepEqual(log, ['website back to id-of-20270101-a', 'server back']);
+  assert.deepEqual(c.inTerminal('back').log.slice(2), log); // Wrangler must not ask: after a "no", only the server would go back
 });
 
-test('without the older website, going back changes nothing', (t) => {
+test('without an older version, going back changes nothing', (t) => {
   const c = computer(t);
-  c.websites('20270102-b', '20270103-c');
+  c.set('nothing-before');
   const { status, stderr, log } = c.run('back');
   assert.equal(status, 1);
-  assert.match(stderr, /nothing was changed/);
+  assert.match(stderr, /There is no version before/);
   assert.deepEqual(log, []);
 });
 
@@ -233,5 +271,41 @@ test('addresses that cannot work are refused', (t) => {
 test('of the bot settings of the whole domain, only Bot Fight Mode changes', () => { // Terraform's own tests cannot see this before it runs
   const text = readFileSync(new URL('../../deploy/terraform/main.tf', import.meta.url), 'utf8');
   const block = text.match(/resource "cloudflare_bot_management" "off" \{\n([\s\S]*?)\n\}/)![1]!;
-  assert.deepEqual(block.split('\n').map((line) => line.trim().split(/ +=/)[0]), ['count', 'zone_id', 'fight_mode']);
+  assert.deepEqual(block.split('\n').map((line) => line.trim().split(/ +=/)[0]), ['count', 'zone_id', 'fight_mode', 'is_robots_txt_managed', 'ai_bots_migration_opt_out']);
+});
+
+test('an update of cloudflared restarts the tunnel, and other updates do not', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'seats-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const text = readFileSync(new URL('../../deploy/machine.sh', import.meta.url), 'utf8');
+  const command = text.match(/DPkg::Post-Invoke \{ "(.*)"; \};/)![1]!;
+  writeFileSync(join(dir, 'systemctl'), `#!/bin/bash\ncase "$1" in show) cat "${dir}/pid" ;; *) echo "$*" ;; esac\n`);
+  chmodSync(join(dir, 'systemctl'), 0o755);
+  /** What systemd is asked to do after an update, if the tunnel is this process. */
+  const update = (pid: number | undefined, processes = '/proc') => {
+    writeFileSync(join(dir, 'pid'), `${pid}\n`);
+    const { status, stdout } = spawnSync('sh', ['-c', command.replace('/proc', processes)], { encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}` } });
+    assert.equal(status, 0); // anything else would make the update fail
+    return stdout.trim();
+  };
+  mkdirSync(join(dir, '1'));
+  mkdirSync(join(dir, '2'));
+  symlinkSync('/usr/bin/cloudflared', join(dir, '1/exe'));
+  symlinkSync('/usr/bin/cloudflared (deleted)', join(dir, '2/exe'));
+  assert.equal(update(0, dir), ''); // it does not run
+  assert.equal(update(1, dir), '');
+  assert.equal(update(2, dir), 'try-restart cloudflared');
+
+  if (process.platform !== 'linux') return;
+  // The same with a real program, replaced the way dpkg does it
+  const program = join(dir, 'program');
+  copyFileSync('/bin/sleep', program);
+  const running = spawn(program, ['60']);
+  t.after(() => running.kill());
+  assert.equal(update(running.pid), '');
+  copyFileSync('/bin/sleep', `${program}.dpkg-new`);
+  linkSync(program, `${program}.dpkg-tmp`);
+  renameSync(`${program}.dpkg-new`, program);
+  rmSync(`${program}.dpkg-tmp`);
+  assert.equal(update(running.pid), 'try-restart cloudflared');
 });

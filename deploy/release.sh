@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Runs on the machine as root, and changes which version of the server is running.
 #   release.sh install <version>   installs the files next to this script; goes back if they do not work
-#   release.sh online <version>    notes that its website is online too, which makes it a version to go back to
-#   release.sh back                goes back to the version before the current one
+#   release.sh online <version> <website>
+#                                  notes that its website is online too, and its number at Cloudflare
+#   release.sh before              shows the version before the current one, and the number of its website
+#   release.sh back                goes back to that version
 #   release.sh list
 # Versions start with their date, so their names sort by age.
 set -euo pipefail
@@ -11,6 +13,15 @@ tries=${SEATS_TRIES:-30}
 
 current() { if [ -L "$root/current" ]; then basename "$(readlink "$root/current")"; fi; }
 versions() { for dir in "$root"/versions/*/; do [ ! -d "$dir" ] || basename "$dir"; done; }
+
+# The version before the current one. Its website was online.
+before() {
+  local now old
+  now=$(current)
+  old=$(versions | sort | awk -v now="$now" '$0 < now' | tail -n 1)
+  [ -n "$old" ] || { echo "There is no version before $now." >&2; return 1; }
+  echo "$old"
+}
 
 # Starts a version and waits until exactly that version answers.
 start() {
@@ -33,9 +44,12 @@ case ${1:-} in
     chmod -R u=rwX,go=rX "$root/versions/$version"
     if start "$version"; then
       echo "$version is running."
-      # Nobody can go back to a version whose website never came online.
+      # Nobody can go back to a version whose website never came online. A version newer than the one that ran until now
+      # was left by going back, so nobody should get it again.
       versions | while read -r name; do
-        [ "$name" = "$version" ] || [ -e "$root/versions/$name/online" ] || rm -rf "${root:?}/versions/${name:?}"
+        if [ "$name" != "$version" ] && { [ ! -e "$root/versions/$name/online" ] || { [ -n "$old" ] && [[ "$name" > "$old" ]]; }; }; then
+          rm -rf "${root:?}/versions/${name:?}"
+        fi
       done
       exit
     fi
@@ -52,15 +66,19 @@ case ${1:-} in
     ;;
   online)
     version=${2:?version}
+    website=${3:?website}
     [ "$version" = "$(current)" ] || { echo "$version is not running." >&2; exit 1; }
-    touch "$root/versions/$version/online"
+    echo "$website" > "$root/versions/$version/online"
     # Keep the last three
     versions | sort -r | tail -n +4 | while read -r name; do rm -rf "${root:?}/versions/${name:?}"; done
     ;;
+  before)
+    old=$(before)
+    echo "$old $(cat "$root/versions/$old/online")"
+    ;;
   back)
     now=$(current)
-    old=$(versions | sort | awk -v now="$now" '$0 < now' | tail -n 1)
-    [ -n "$old" ] || { echo "There is no version before $now." >&2; exit 1; }
+    old=$(before)
     if start "$old"; then echo "$old is running."; exit; fi
     echo "$old did not answer. Returning to $now." >&2
     start "$now"
@@ -71,5 +89,5 @@ case ${1:-} in
       if [ "$name" = "$(current)" ]; then echo "$name  (running)"; else echo "$name"; fi
     done
     ;;
-  *) echo "Usage: release.sh install <version> | online <version> | back | list" >&2; exit 1 ;;
+  *) echo "Usage: release.sh install <version> | online <version> <website> | before | back | list" >&2; exit 1 ;;
 esac

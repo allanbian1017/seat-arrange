@@ -26,6 +26,11 @@ Unattended-Upgrade::Automatic-Reboot "true";
 Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
 Unattended-Upgrade::Automatic-Reboot-Time "04:00";
 END
+# The package of cloudflared does not restart the tunnel. So after every update: if the program that runs is no longer the
+# one on the disk, restart it.
+cat > /etc/apt/apt.conf.d/53seats-tunnel <<'END'
+DPkg::Post-Invoke { "readlink /proc/$(systemctl show -P MainPID cloudflared)/exe | grep -q deleted && systemctl try-restart cloudflared || true"; };
+END
 
 id seats >/dev/null 2>&1 || useradd --system --user-group --home-dir /opt/seats --shell /usr/sbin/nologin seats
 install -d -m 755 /opt/seats /opt/seats/versions
@@ -34,10 +39,9 @@ install -m 600 "$here/server.env" /etc/seats/server.env
 # Signs the teachers' sessions. It is made here and never leaves the machine. Deleting it signs everyone out.
 [ -s /etc/seats/jwt.key ] || (umask 077; head -c 32 /dev/urandom > /etc/seats/jwt.key)
 
-install -m 644 "$here"/*.service "$here"/*.path /etc/systemd/system/
+install -m 644 "$here"/*.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable -q seats cloudflared
-systemctl enable -q --now cloudflared-updated.path # the package does not restart the tunnel by itself
 [ ! -e /opt/seats/current ] || systemctl restart seats
 [ ! -s /etc/seats/tunnel.token ] || systemctl restart cloudflared
 echo "The machine is ready."

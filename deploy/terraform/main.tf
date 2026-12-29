@@ -161,10 +161,17 @@ resource "cloudflare_zone_setting" "domain" {
   value      = each.value
 }
 
+# The provider always sends the two other settings too, as "off" unless they are given. So they are read first and stay.
+data "cloudflare_bot_management" "now" {
+  count   = var.domain_settings ? 1 : 0
+  zone_id = data.cloudflare_zone.domain.zone_id
+}
 resource "cloudflare_bot_management" "off" {
-  count      = var.domain_settings ? 1 : 0
-  zone_id    = data.cloudflare_zone.domain.zone_id
-  fight_mode = false
+  count                     = var.domain_settings ? 1 : 0
+  zone_id                   = data.cloudflare_zone.domain.zone_id
+  fight_mode                = false
+  is_robots_txt_managed     = data.cloudflare_bot_management.now[0].is_robots_txt_managed
+  ai_bots_migration_opt_out = data.cloudflare_bot_management.now[0].ai_bots_migration_opt_out
 }
 
 # --- Cloudflare Tunnel and the server's address
