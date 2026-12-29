@@ -11,6 +11,18 @@ Use the `$architecture-decision-records` skill to record **all** architectural, 
 - Never silently rewrite an `Accepted` ADR. When a decision changes, write a new ADR that supersedes the previous one, mark the old one `Superseded by` it, and update `docs/adr/README.md`.
 - Record context, `Decided by`, considered/rejected options, rationale, and honest trade-offs/consequences.
 
+## Review Comments Become Checks
+
+Do your best to turn every comment on a pull request into a deterministic check, so that nobody has to make the same comment twice (ADR 0035).
+
+- Fix what the comment is about, everywhere it occurs. Then add the check in the same pull request.
+- Use the first of these that can find the mistake:
+  1. A setting of a linter we already have: `server/.golangci.yml`, `biome.json`, or the compiler options in `tsconfig.json`.
+  2. A rule of our own: for the server in `server/conventions/rules.go`, with samples of the mistake and of the right way in `rules_test.go`.
+  3. A test, for what the program does and not how it is written.
+- Show that the check fails on the code that got the comment, and passes once it is fixed. Its message says what to write instead.
+- If no program can decide it, such as whether a name is clear, do not force a rule. Say so in the reply to the comment, and write the convention down here or in `docs/`.
+
 ## Repository Layout
 
 - `src/core.ts` — Pure class-list parsing and seating rules. Keep it free of DOM access so it stays runnable under Node unit tests.
@@ -23,9 +35,9 @@ Use the `$architecture-decision-records` skill to record **all** architectural, 
 - `src/index.html`, `src/sign-in.html`, `src/style.css` — The page itself and its look.
 - `src/_headers`, `src/_redirects` — Which page belongs to which address, and what browsers may do there, in Cloudflare's format. `scripts/hosting.ts` follows the same rules on this computer.
 - `vite.config.ts` — Builds `src/` into `dist/` (or `.test-site/` for the browser tests). Never edit generated output in either.
-- `server/` — The Go server. It answers with JSON and has no pages; the website has an address of its own (ADR 0025). In layers: `domain/` has one file for each topic, with its data and its use case interface. `usecase/` (business logic) implements them, and `handler/` (HTTP, with Gin) uses them. `repo/` (Firestore) and `service/` (other companies' services) each define an interface and implement it, for `usecase/`. `domain/turns/` holds the rules of turns, with no clock or database. `main.go` connects them. `mocks/` is generated from the interfaces by `make mocks`; never edit it. The `Makefile` has every command for the server. `handler/dev_sign_in.go` is only in a program built with `-tags dev`, never in the one on the real site (ADR 0029). Read `docs/server-packages.md` before adding server code; `packages_test.go` checks the imports.
+- `server/` — The Go server. It answers with JSON and has no pages; the website has an address of its own (ADR 0025). In layers: `domain/` has one file for each topic, with its data and its use case interface. `usecase/` (business logic) implements them, and `handler/` (HTTP, with Gin) uses them. `repo/` (Firestore) and `service/` (other companies' services) each define an interface and implement it, for `usecase/`. `domain/turns/` holds the rules of turns, with no clock or database. `main.go` connects them. `mocks/` is generated from the interfaces by `make mocks`; never edit it. The `Makefile` has every command for the server. `handler/dev_sign_in.go` is only in a program built with `-tags dev`, never in the one on the real site (ADR 0029). Read `docs/server-packages.md` before adding server code; `packages_test.go` checks the imports. `conventions/` is a linter of our own for what earlier reviews found, run by `make lint`; when a review finds something a program could have found, add a rule there (ADR 0035).
 - `scripts/firestore.ts` — Starts the local test database for the browser tests and `npm run dev`. `server/firestore.sh` holds its version, and starts it for the Go tests. `scripts/dev.ts` (`npm run dev`) runs the website and the server next to each other.
-- `scripts/coverage.ts` — How much of `src/` and `server/` all tests together run. In a browser test, open extra browsers with `someoneElse()`, or what they run is not counted.
+- `scripts/coverage.ts` — How much of `src/` and `server/` all tests together run. It fails if they run nothing of a file. In a browser test, open extra browsers with `someoneElse()`, or what they run is not counted.
 - `docs/` — Approved product specifications (`docs/*-spec.md`), implementation plans (`docs/*-plan.md`), and ADRs (`docs/adr/`).
 - `tests/` — Unit (`tests/unit`), page (`tests/page`), and end-to-end (`tests/e2e`) suites. `tests/site.ts` gives each browser-test worker its own website, server and database.
 
@@ -45,7 +57,7 @@ Run relevant checks before finishing a change:
 - `npm run check` — TypeScript type check (`tsc`)
 - `npm run build` — Type check + build `dist/`
 - `npm run test:unit` — Fast Node unit tests (`tests/unit/*.test.ts`)
-- `make -C server lint` — golangci-lint, set up in `server/.golangci.yml`. `make -C server format` fixes the layout
+- `make -C server lint` — golangci-lint with our own rules, set up in `server/.golangci.yml`. `make -C server format` fixes the layout
 - `make -C server test` — Go tests on a local Firestore. Needs Java 21+; the first run downloads the emulator
 - `npm run test:smoke` — Playwright `@smoke` browser tests
 - `npm run test:coverage` — Runs all tests while recording what they use, then writes `coverage/summary.md`

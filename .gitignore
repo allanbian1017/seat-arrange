@@ -12,4 +12,7 @@ playwright-report/
 # Made by npm run test:coverage
 coverage/
 
+# Made by make lint in server/
+server/.bin/
+
 .DS_Store

@@ -44,16 +44,15 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
+          cache-dependency-path: |
+            server/go.sum
+            server/conventions/go.sum
+            server/.golangci-lint-version
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 25
-      # The same check as make lint, without building the linter first.
-      - uses: golangci/golangci-lint-action@v10.0.0
-        with:
-          version-file: .golangci-lint-version
-          working-directory: server
+      - run: make -C server lint # builds the linter, mostly from the cache
       - run: make -C server coverage
       - uses: actions/upload-artifact@v7
         with:
@@ -121,8 +120,9 @@ jobs:
           pattern: coverage-*
           merge-multiple: true
           path: coverage
-      - run: node scripts/coverage.ts report
+      - run: node scripts/coverage.ts report # fails if no test runs anything of a file
       - id: summary
+        if: ${{ !cancelled() && hashFiles('coverage/summary.md') != '' }} # the report is worth reading then too
         run: |
           cat coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
           {
@@ -135,6 +135,7 @@ jobs:
     name: Comment with test coverage
     needs: coverage
     if: >-
+      !cancelled() &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&

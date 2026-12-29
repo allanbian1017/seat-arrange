@@ -2,7 +2,7 @@
  * It runs all the tests while recording, then writes tables to coverage/summary.md, and the website's code with
  * colours to coverage/index.html. Each part can run by itself, as CI does:
  *   node scripts/coverage.ts unit|server|browser|report
- * The server's part is `make coverage` in server/. */
+ * The server's part is `make coverage` in server/. The report fails if no test runs anything of a file. */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname } from 'node:path';
@@ -120,15 +120,22 @@ export function table(title: string, columns: string[], files: FileCoverage[]) {
   ].join('\n');
 }
 
+/** Files with code of which nothing ran. */
+export const untested = (files: FileCoverage[]) =>
+  files.filter(({ counts: [[covered, total] = [0, 0]] }) => total > 0 && covered === 0).map(({ path }) => path);
+
 async function report() {
+  const [web, go] = [await website(), goServer()];
   const summary = [
     '## Test coverage', '',
     'What the unit, server and browser tests run, taken together. A file that no test loads is listed at 0%.', '',
-    table('Website', ['Lines', 'Branches', 'Functions'], await website()),
-    table('Server', ['Statements'], goServer()),
+    table('Website', ['Lines', 'Branches', 'Functions'], web),
+    table('Server', ['Statements'], go),
   ].join('\n');
   writeFileSync(`${folder}summary.md`, summary);
   console.log(`\n${summary}\nThe website's code, line by line: ${folder}index.html`);
+  const missed = untested([...web, ...go]);
+  if (missed.length) throw new Error(`No test runs any of ${missed.join(', ')}. Add one, or remove the file.`);
 }
 
 if (import.meta.main) {

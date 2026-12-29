@@ -1,5 +1,5 @@
 # Checks the server against Uber's Go style guide: https://github.com/uber-go/guide/blob/master/style.md
-# Run: make lint. The version is in .golangci-lint-version. Why these rules: docs/adr/0023-golangci-lint-with-ubers-guide.md
+# Run: make lint. Our own rules are in conventions/. Why these rules: docs/adr/0023-golangci-lint-with-ubers-guide.md
 version: "2"
 
 run:
@@ -24,18 +24,39 @@ linters:
     - perfsprint # Prefer strconv over fmt
     - prealloc # Specifying Slice Capacity
     - predeclared # Avoid Using Built-In Names
+    # From reviews; see docs/adr/0035-review-remarks-become-checks.md:
+    - conventions # our own rules
+    - forbidigo # nothing is erased
+    - goconst # a text that already is a constant
     # Not from the guide:
     - ineffassign
+    - nolintlint # an exception names its linter and its reason
     - testifylint # mistakes with testify, which the tests use
     - unused
   settings:
+    custom:
+      conventions:
+        type: module
+        description: What reviews of this server asked for
     errcheck:
       check-type-assertions: true # Handle Type Assertion Failures
     embeddedstructfieldcheck:
       forbid-mutex: true
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^firestore\..+\.Delete$
+          msg: Deleting only marks a record. See docs/adr/0030-deleting-only-marks-a-record.md
+    goconst:
+      min-len: 3
+      min-occurrences: 2
+      ignore-calls: false
     lll:
       line-length: 99
       tab-width: 4
+    nolintlint:
+      require-explanation: true
+      require-specific: true
     revive:
       rules:
         # What golint checked, which revive replaces.
@@ -68,6 +89,13 @@ linters:
         - name: empty-block
         - name: unreachable-code
         - name: unused-parameter
+
+  exclusions:
+    rules:
+      - linters: [goconst]
+        text: make it a constant # a text used twice is fine, as long as there is no constant for it
+      - linters: [conventions, goconst]
+        path: _test\.go$ # a test says by itself what it expects
 
 formatters:
   enable:

@@ -34,7 +34,7 @@ func newSite(set *settings, db *firestore.Client, google service.GoogleService) 
 	now := set.now
 	var test domain.TestClock
 	if set.dev {
-		clock := &usecase.TestClock{}
+		clock := usecase.NewTestClock()
 		now, test = clock.Now, clock
 	}
 	access := usecase.NewAccess(store, google, set.admin, set.key, now)

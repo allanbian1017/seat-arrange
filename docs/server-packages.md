@@ -112,6 +112,8 @@ So the middleware only carries the token. What makes it a good one is decided in
 - **Never log a class link, a code or a name.** This is why Gin's own logger is left out. When logging an address, use `c.FullPath()`, which says `:link` instead of the real link.
 - **Read JSON with `read`, not with Gin's `ShouldBindJSON`.** Ours refuses unknown fields and anything after the end.
 
+Many of these rules, and the names above, are checked by `make lint`, with a linter of our own in [`conventions/`](../server/conventions/rules.go). It says what to do and which record explains it. When a review finds a mistake that a program could have found, add a rule to `rules.go` and samples to `rules_test.go`. If one line needs an exception, write `//nolint:conventions // the reason`. More in [0035](adr/0035-review-remarks-become-checks.md).
+
 ## Two shortcuts
 
 These bend the usual textbook layers, on purpose:
@@ -127,7 +129,8 @@ These bend the usual textbook layers, on purpose:
 | `usecase/` | The rules | Mocks of the repo and of Google |
 | `domain/` | Checks on the data | – |
 | `repo/` | Reading, writing, searching and transactions | A local Firestore |
-| `server/*_test.go` | A few whole stories, the settings, and the imports | A local Firestore |
+| `conventions/` | That our linter finds each mistake | Samples of code |
+| `server/*_test.go` | A few whole stories, the settings and the imports | A local Firestore |
 
 For the first three, `make test-quick` in `server/` is enough. It needs no Java and takes about a second. The others need the local Firestore, which `make test` starts first. More in [0022](adr/0022-each-layer-tested-alone.md).
 
@@ -143,10 +146,10 @@ The server has a [Makefile](../server/Makefile). Run these in `server/`, or from
 
 | To | Run | Which is |
 |---|---|---|
-| Run every test | `make test` | `./firestore.sh go test ./...`, then the same for `. ./handler` with `-tags dev` |
+| Run every test | `make test` | `go test ./...` in `conventions/`, `./firestore.sh go test ./...`, then the same for `. ./handler` with `-tags dev` |
 | Run the tests that need no database | `make test-quick` | `go test ./domain/... ./usecase ./handler` |
-| Check the style | `make lint` | `golangci-lint run`, in the version from `.golangci-lint-version` |
-| Fix the layout | `make format` | `golangci-lint fmt` |
+| Check the style and our own rules | `make lint` | `.bin/golangci-lint run`, built first if needed |
+| Fix the layout | `make format` | `.bin/golangci-lint fmt` |
 | Make the mocks after changing an interface | `make mocks` | `go generate ./...` |
 | Build it as it is on the real site | `make build` | `go build .` |
 | Record what the tests use | `make coverage` | `go test` with `-coverprofile` |

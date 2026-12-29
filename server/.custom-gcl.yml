@@ -1,0 +1,7 @@
+# The linter for the server: golangci-lint with our own rules added. "make lint" builds it.
+version: v2.16.0 # the same as in .golangci-lint-version
+name: golangci-lint
+destination: .bin
+plugins:
+  - module: seats/conventions
+    path: ./conventions
