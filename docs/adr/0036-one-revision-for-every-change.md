@@ -24,7 +24,10 @@ Deleting and restoring happen on the list of charts, which shows no revision. Th
 - **The round's link and the student's code,** as this pull request first had it. They tell exactly whether the action still means the same thing, so a teacher is never refused without need. But each action needs a check of its own, and a new action can forget it.
 - **A second number that only teachers' changes raise.** Students choosing would then refuse nobody, but there would be two numbers to keep apart.
 - **Comparing the number in our own code,** inside the transaction. It is safe as well, but only as long as the code does it everywhere.
-- **Firestore's own time of the last change.** Firestore can store something only if a document was last changed at a given time, which is the closest it has to `UPDATE … WHERE revision = 8` in SQL. But then we would have to trust that two changes never get the same time. It also needed a counter, because Firestore does not count a save that changes nothing in the chart, and more code to learn the new time. An explicit number is easier to follow, in the database as well.
+- **Firestore's own time of the last change, instead of a number.** Firestore cannot store something "only if `revision` is 8", but it can store it "only if this document was last changed at 10:05:03.123456". An earlier version of this pull request did that. There are three reasons against it:
+  - If two changes ever got the same time, an old page would look up to date, and its change would overwrite the newer one. That is very unlikely, but with a number that goes up by one it cannot happen.
+  - If only the round changes, such as its closing time, the chart can stay exactly as it was, and Firestore then keeps its old time. So every save also had to raise a counter in the chart.
+  - The server learns the new time only after storing, and had to pick it out of Firestore's answer. It knows the next number beforehand.
 - **Showing the newest chart at once, without a word.** The teacher might believe that the action had worked.
 
 ## Consequences
