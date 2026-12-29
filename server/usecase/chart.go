@@ -101,7 +101,7 @@ func changeChart(
 		switch {
 		case s.Round == nil:
 			return nil
-		case s.Round != before:
+		case before == nil || s.Round.Link != before.Link: // new turns have a new link
 			return tx.CreateRound(s.Round)
 		}
 		return tx.SaveRound(s.Round)

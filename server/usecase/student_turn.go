@@ -34,24 +34,24 @@ func NewStudentTurns(
 func turnOf(r *domain.Round, student *turns.Student, room *domain.Chart, now int64) *domain.Turn {
 	t := &domain.Turn{Now: now, CloseAt: r.CloseAt, Student: student}
 	if student == nil {
-		t.State = "closed"
+		t.State = domain.TurnClosed
 		return t
 	}
-	start, end, waits := r.Period(student.StudentID)
+	startAt, endAt, waits := r.Period(student.StudentID)
 	switch {
 	case student.Pick != nil:
-		t.State = "seated"
+		t.State = domain.TurnSeated
 	case waits && r.Choosing(now) == student.StudentID:
-		t.State, t.Room = "choosing", room
+		t.State, t.Room = domain.TurnChoosing, room
 	case waits:
-		t.State = "waiting"
+		t.State = domain.TurnWaiting
 	case student.Misses > 1:
-		t.State = "out"
+		t.State = domain.TurnOut
 	default:
-		t.State = "ended"
+		t.State = domain.TurnEnded
 	}
 	if waits {
-		t.Start, t.End = start, min(end, r.CloseAt)
+		t.StartAt, t.EndAt = startAt, min(endAt, r.CloseAt)
 	}
 	return t
 }

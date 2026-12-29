@@ -27,6 +27,7 @@ Why the site is built the way it is. Each record covers one decision, the choice
 | [0029](0029-test-sign-in-in-a-build-of-its-own.md) | The sign-in for tests is only in a build of its own | Accepted | 2026-12-28 |
 | [0030](0030-deleting-only-marks-a-record.md) | Deleting only marks a record as deleted | Accepted | 2026-12-28 |
 | [0031](0031-makefile-for-the-server.md) | The server's commands are in a Makefile, not in npm | Accepted | 2026-12-28 |
+| [0032](0032-enums-stored-as-words.md) | A fixed set of values is an enum in Go, and a word everywhere else | Accepted | 2026-12-29 |
 
 **Decided by** in each record says who made the choice: the user in chat, the plan where Spec v8 leaves the choice to it (its `[Delegated]` line), or Claude for choices made while building.
 

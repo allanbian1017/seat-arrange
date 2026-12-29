@@ -24,12 +24,12 @@ func visit() domain.Visit {
 // choosing is s2 in front of a room with someone in its second seat.
 func choosing() *domain.Turn {
 	return &domain.Turn{
-		State:   "choosing",
+		State:   domain.TurnChoosing,
 		Now:     now,
 		CloseAt: now + domain.Hour,
 		Student: &turns.Student{StudentID: "s2", No: "2", Code: "code2", Misses: 1},
-		Start:   now,
-		End:     now + limit,
+		StartAt: now,
+		EndAt:   now + limit,
 		Room:    state().Chart,
 	}
 }
@@ -37,14 +37,14 @@ func choosing() *domain.Turn {
 // choosingJSON is all of choosing that a student may see: no name, and nobody else's number (R13).
 const choosingJSON = `{
 	"state": "choosing", "now": 1799632800, "no": "2", "misses": 1,
-	"start": 1799632800, "end": 1799633400, "closeAt": 1799636400,
+	"startAt": 1799632800, "endAt": 1799633400, "closeAt": 1799636400,
 	"room": {"cols": 2, "rows": 1, "frontAtTop": true, "taken": [false, true]}
 }`
 
 func TestStudentStatus(t *testing.T) {
 	t.Parallel()
 	seated := &domain.Turn{
-		State:   "seated",
+		State:   domain.TurnSeated,
 		Now:     now,
 		CloseAt: now + domain.Hour,
 		Student: &turns.Student{
@@ -62,12 +62,12 @@ func TestStudentStatus(t *testing.T) {
 			"state": "seated", "now": 1799632800, "no": "2", "misses": 0, "closeAt": 1799636400,
 			"seat": {"row": 1, "col": 2, "at": 1799632800}
 		}`},
-		{&domain.Turn{State: "closed", Now: now, CloseAt: now}, `{
+		{&domain.Turn{State: domain.TurnClosed, Now: now, CloseAt: now}, `{
 			"state": "closed", "now": 1799632800, "misses": 0, "closeAt": 1799632800
 		}`},
 	}
 	for _, tt := range tests {
-		t.Run(tt.turn.State, func(t *testing.T) {
+		t.Run(tt.turn.State.String(), func(t *testing.T) {
 			t.Parallel()
 			s := asVisitor(t)
 			s.students.EXPECT().Status(mock.Anything, visit()).Return(tt.turn, nil)

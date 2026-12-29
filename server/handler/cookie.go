@@ -6,8 +6,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// signInCookie holds the token that keeps a teacher signed in.
-const signInCookie = "seats"
+const (
+	// signInCookie holds the token that keeps a teacher signed in.
+	signInCookie = "seats"
+	// visitorCookie holds the random name of a browser that opened a class link.
+	visitorCookie = "visitor"
+)
 
 // secureName makes the browser accept a cookie only from this exact address, over https.
 func (h *Handler) secureName(name string) string {

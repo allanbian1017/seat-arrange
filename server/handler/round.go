@@ -23,7 +23,7 @@ type closingReq struct {
 type roundResp struct {
 	Link         string             `json:"link"`
 	Status       string             `json:"status"`
-	EndReason    *string            `json:"endReason"`
+	EndReason    *string            `json:"endReason"` // null while it runs
 	OpenAt       int64              `json:"openAt"`
 	CloseAt      int64              `json:"closeAt"`
 	LimitSeconds int64              `json:"limitSeconds"`
@@ -37,14 +37,14 @@ type roundStudentResp struct {
 	Code      string      `json:"code"`
 	Misses    int         `json:"misses"`
 	Pick      *turns.Pick `json:"pick"`
-	Start     *int64      `json:"start"` // of the next or current period
-	End       *int64      `json:"end"`
+	StartAt   *int64      `json:"startAt"` // of the next or current period
+	EndAt     *int64      `json:"endAt"`
 }
 
 type periodResp struct {
 	StudentID string `json:"studentId"`
-	Start     int64  `json:"start"`
-	End       int64  `json:"end"`
+	StartAt   int64  `json:"startAt"`
+	EndAt     int64  `json:"endAt"`
 }
 
 // checkTurnsResp shows what would happen if the turns started like this.
@@ -61,8 +61,7 @@ func newRoundResp(r *domain.Round, now int64) *roundResp {
 	}
 	v := &roundResp{
 		Link:         r.Link,
-		Status:       r.Status,
-		EndReason:    r.EndReason,
+		Status:       r.Status.String(),
 		OpenAt:       r.OpenAt,
 		CloseAt:      r.CloseAt,
 		LimitSeconds: r.LimitSeconds,
@@ -71,13 +70,15 @@ func newRoundResp(r *domain.Round, now int64) *roundResp {
 	}
 	if r.IsRunning() {
 		v.NeedsUntil = r.NeedsUntil()
+	} else {
+		v.EndReason = new(r.EndReason.String())
 	}
 	for _, s := range r.Students {
 		student := roundStudentResp{
 			StudentID: s.StudentID, Code: s.Code, Misses: s.Misses, Pick: s.Pick,
 		}
-		if start, end, ok := r.Period(s.StudentID); ok {
-			student.Start, student.End = &start, &end
+		if startAt, endAt, ok := r.Period(s.StudentID); ok {
+			student.StartAt, student.EndAt = &startAt, &endAt
 		}
 		v.Students = append(v.Students, student)
 	}
@@ -97,7 +98,9 @@ func (h *Handler) checkTurns(c *gin.Context) {
 	round := &check.Round
 	periods := make([]periodResp, 0, len(round.Queue))
 	for _, w := range round.Queue {
-		periods = append(periods, periodResp{w.StudentID, w.Start, w.Start + round.LimitSeconds})
+		periods = append(periods, periodResp{
+			StudentID: w.StudentID, StartAt: w.StartAt, EndAt: w.StartAt + round.LimitSeconds,
+		})
 	}
 	c.JSON(http.StatusOK, checkTurnsResp{periods, check.Obstacles, round.NeedsUntil(), check.Now})
 }

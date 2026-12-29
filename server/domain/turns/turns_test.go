@@ -77,7 +77,7 @@ func TestMissedPeriod(t *testing.T) {
 	expectChoosing(t, r, 45, "")
 	expectChoosing(t, r, 55, "s1")
 	r.Settle(at(60)) // the second miss: out, and nobody is left (R12)
-	if r.IsRunning() || *r.EndReason != Finished || r.Find("s1").Misses != 2 {
+	if r.IsRunning() || r.EndReason != Finished || r.Find("s1").Misses != 2 {
 		t.Errorf("%+v", r)
 	}
 }
@@ -97,7 +97,7 @@ func TestClosing(t *testing.T) { // R35
 	r.CloseAt = at(15)
 	expectChoosing(t, r, 14.9, "s2")
 	expectChoosing(t, r, 15, "")
-	if r.IsRunning() || *r.EndReason != Closed {
+	if r.IsRunning() || r.EndReason != Closed {
 		t.Errorf("%+v", r)
 	}
 }
@@ -168,7 +168,7 @@ func TestLongStop(t *testing.T) { // 20 minutes: nobody loses a chance they did 
 
 	past := round(3, 10, 60)
 	past.Stopped(at(5), at(70)) // over after the closing time
-	if past.IsRunning() || *past.EndReason != Closed || past.Find("s1").Misses != 0 {
+	if past.IsRunning() || past.EndReason != Closed || past.Find("s1").Misses != 0 {
 		t.Errorf("%+v", past)
 	}
 }
@@ -186,15 +186,15 @@ func check(r *Round) error {
 	end := int64(0)
 	for _, w := range r.Queue {
 		place[w.StudentID]++
-		if w.Start < end {
+		if w.StartAt < end {
 			return fmt.Errorf(
 				"%s starts at %d, before the last period ends at %d",
 				w.StudentID,
-				w.Start,
+				w.StartAt,
 				end,
 			)
 		}
-		end = w.Start + r.LimitSeconds
+		end = w.StartAt + r.LimitSeconds
 	}
 	if r.IsRunning() && (len(r.Queue) == 0 || r.Tail < end) {
 		return fmt.Errorf("running with queue %v and tail %d", r.Queue, r.Tail)

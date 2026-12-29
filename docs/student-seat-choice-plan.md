@@ -198,7 +198,7 @@ A tiny room of 3 columns × 2 rows, on 11 January 2027 at 10:05. Lin's five stud
       "pick": { "row": 2, "col": 2, "at": 1799632920 } },
     { "studentId": "s4", "no": "A1018", "code": "D4vUSNSzE7f7bez238PSbs", "misses": 0, "pick": null }
   ],
-  "queue": [{ "studentId": "s4", "start": 1799633400 }],
+  "queue": [{ "studentId": "s4", "startAt": 1799633400 }],
   "tail": 1799634000,
   "settledAt": 1799633100
 }
@@ -278,7 +278,7 @@ system                                  stands alone
 | `openAt`, `closeAt` | time | |
 | `limitSeconds` | number, 60–604800 | 1 minute to 7 days |
 | `students` | list, in the chosen order, of `{studentId, no, code, misses, pick?}` | `no` is copied from the chart to show the student their own number. `pick` is `{row, col, at}`. No names here |
-| `queue` | list of `{studentId, start}` | Waiting students only, earliest first |
+| `queue` | list of `{studentId, startAt}` | Waiting students only, earliest first |
 | `tail` | time | End of the last planned period |
 | `settledAt` | time | The clock has been worked through up to here |
 

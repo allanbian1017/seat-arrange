@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"seats/domain"
+	"seats/domain/turns"
 	"seats/mocks"
 	"seats/usecase"
 )
@@ -31,29 +32,32 @@ func TestStatus(t *testing.T) {
 		name   string
 		later  int64
 		change func(round *domain.Round)
-		want   string
+		want   domain.TurnState
 		start  int64
 	}{
-		{name: "their period", want: "choosing", start: now},
-		{name: "after missing one", later: limit, want: "waiting", start: now + 2*limit}, // R5
-		{name: "after missing two", later: 3 * limit, want: "out"},
+		{name: "their period", want: domain.TurnChoosing, start: now},
+		{ // R5
+			name: "after missing one", later: limit,
+			want: domain.TurnWaiting, start: now + 2*limit,
+		},
+		{name: "after missing two", later: 3 * limit, want: domain.TurnOut},
 		{
 			name:   "with a seat",
 			change: func(round *domain.Round) { round.Confirm("s2", 1, 2, now) },
-			want:   "seated",
+			want:   domain.TurnSeated,
 		},
 		{
 			name: "with a seat, ended by the teacher", // R40
 			change: func(round *domain.Round) {
 				round.Confirm("s2", 1, 2, now)
-				round.End("teacher")
+				round.End(turns.ByTeacher)
 			},
-			want: "seated",
+			want: domain.TurnSeated,
 		},
 		{
 			name:   "ended by the teacher",
-			change: func(round *domain.Round) { round.End("teacher") },
-			want:   "ended",
+			change: func(round *domain.Round) { round.End(turns.ByTeacher) },
+			want:   domain.TurnEnded,
 		},
 	}
 	for _, tt := range tests {
@@ -67,16 +71,16 @@ func TestStatus(t *testing.T) {
 			}
 			reader := expectRead(t, repo)
 			reader.EXPECT().Round(round.Link).Return(round, nil)
-			if tt.want == "choosing" { // R1, R40: nobody else gets to see the seats
+			if tt.want == domain.TurnChoosing { // R1, R40: nobody else gets to see the seats
 				reader.EXPECT().Chart(chart.ID).Return(chart, nil)
 			}
 			clock.seconds += tt.later
 			turn, err := students.Status(t.Context(), visit(round, "code2"))
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, turn.State)
-			assert.Equal(t, tt.start, turn.Start)
+			assert.Equal(t, tt.start, turn.StartAt)
 			assert.Equal(t, "s2", turn.Student.StudentID)
-			assert.Equal(t, tt.want == "choosing", turn.Room != nil)
+			assert.Equal(t, tt.want == domain.TurnChoosing, turn.Room != nil)
 		})
 	}
 }
@@ -89,7 +93,7 @@ func TestStatusAfterClosing(t *testing.T) { // R35
 	clock.seconds += domain.Hour
 	turn, err := students.Status(t.Context(), visit(round, "whatever"))
 	require.NoError(t, err)
-	assert.Equal(t, "closed", turn.State)
+	assert.Equal(t, domain.TurnClosed, turn.State)
 	assert.Nil(t, turn.Student)
 }
 
@@ -106,7 +110,7 @@ func TestConfirm(t *testing.T) {
 	clock.seconds += 60
 	turn, err := students.Confirm(t.Context(), visit(round, "code2"), 2, 1)
 	require.NoError(t, err)
-	assert.Equal(t, "seated", turn.State)
+	assert.Equal(t, domain.TurnSeated, turn.State)
 	assert.Equal(t, new("s2"), chart.Seats[3])
 	assert.Equal(t, []string{"s1", "s2"}, chart.Locked)
 	assert.Equal(t, int64(8), chart.Revision)
@@ -133,7 +137,7 @@ func TestConfirmThatChangesNothing(t *testing.T) {
 	_, err := students.Confirm(t.Context(), visit(round, "code2"), 1, 1)
 	turn, ok := requireRefusal(t, err, domain.Conflict, "taken").(*domain.Turn)
 	require.True(t, ok)
-	assert.Equal(t, "choosing", turn.State)
+	assert.Equal(t, domain.TurnChoosing, turn.State)
 	assert.NotNil(t, turn.Room)
 
 	for _, seat := range [][2]int{{0, 1}, {3, 1}, {1, 4}, {1, 0}, {-1, 5}} {
@@ -142,15 +146,15 @@ func TestConfirmThatChangesNothing(t *testing.T) {
 	}
 	turn, err = students.Confirm(t.Context(), visit(round, "code3"), 1, 2) // R4: too early
 	require.NoError(t, err)
-	assert.Equal(t, "waiting", turn.State)
+	assert.Equal(t, domain.TurnWaiting, turn.State)
 	clock.seconds = now + limit
 	turn, err = students.Confirm(t.Context(), visit(round, "code2"), 1, 2) // R5: too late
 	require.NoError(t, err)
-	assert.Equal(t, "waiting", turn.State)
+	assert.Equal(t, domain.TurnWaiting, turn.State)
 	clock.seconds = now + domain.Hour
 	turn, err = students.Confirm(t.Context(), visit(round, "code2"), 1, 2) // R24
 	require.NoError(t, err)
-	assert.Equal(t, "closed", turn.State)
+	assert.Equal(t, domain.TurnClosed, turn.State)
 }
 
 func TestWhatIsNoCode(t *testing.T) {
@@ -263,5 +267,5 @@ func TestTheFirstRequestAfterAStop(t *testing.T) {
 
 	turn, err := students.Confirm(t.Context(), visit(round, "code2"), 2, 1)
 	require.NoError(t, err)
-	assert.Equal(t, "seated", turn.State)
+	assert.Equal(t, domain.TurnSeated, turn.State)
 }

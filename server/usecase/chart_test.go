@@ -327,7 +327,7 @@ func TestLockEndsTurnsAndDropsTheOldCopy(t *testing.T) { // R42
 	require.NoError(t, err)
 	assert.True(t, state.Chart.AllLocked)
 	assert.Equal(t, content().Seats, state.Chart.Seats)
-	assert.Equal(t, new(turns.Locked), round.EndReason)
+	assert.Equal(t, turns.Locked, round.EndReason)
 }
 
 func TestOpenShowsTheRoundAsItIsNow(t *testing.T) {

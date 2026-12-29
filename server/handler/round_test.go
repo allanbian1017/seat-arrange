@@ -34,11 +34,11 @@ func turnsJSON() string {
 		"needsUntil": 1799634600, "choosing": "s2",
 		"students": [
 			{"studentId": "s2", "code": "code2", "misses": 1, "pick": null,
-				"start": 1799632800, "end": 1799633400},
+				"startAt": 1799632800, "endAt": 1799633400},
 			{"studentId": "s3", "code": "code3", "misses": 0, "pick": null,
-				"start": 1799633400, "end": 1799634000},
+				"startAt": 1799633400, "endAt": 1799634000},
 			{"studentId": "s4", "code": "code4", "misses": 0,
-				"pick": {"row": 1, "col": 2, "at": 1799632800}, "start": null, "end": null}
+				"pick": {"row": 1, "col": 2, "at": 1799632800}, "startAt": null, "endAt": null}
 		]
 	}`
 	return strings.Replace(stateJSON, `"round": null`, running, 1)
@@ -79,8 +79,8 @@ func TestCheckTurns(t *testing.T) {
 	path, body := "/charts/"+id+"/turns/check", toJSON(t, plan())
 	requireAnswer(t, s.send("POST", path, body), http.StatusOK, `{
 		"periods": [
-			{"studentId": "s2", "start": 1799632800, "end": 1799633400},
-			{"studentId": "s3", "start": 1799633400, "end": 1799634000}
+			{"studentId": "s2", "startAt": 1799632800, "endAt": 1799633400},
+			{"studentId": "s3", "startAt": 1799633400, "endAt": 1799634000}
 		],
 		"problems": [{"code": "all_locked"}], "needsUntil": 1799635200, "now": 1799632800
 	}`)

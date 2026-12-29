@@ -304,7 +304,7 @@ func TestEndTurns(t *testing.T) { // R44
 	rounds := newRounds(repo)
 	_, err := rounds.End(t.Context(), byLin(), chart.ID)
 	require.NoError(t, err)
-	assert.Equal(t, new(turns.ByTeacher), round.EndReason)
+	assert.Equal(t, turns.ByTeacher, round.EndReason)
 
 	_, err = rounds.End(t.Context(), byLin(), chart.ID)
 	requireRefusal(t, err, domain.Conflict, "turns_ended")

@@ -23,8 +23,8 @@ type turnResp struct {
 	State   string      `json:"state"` // waiting, choosing, seated, out, ended or closed
 	Now     int64       `json:"now"`
 	No      string      `json:"no,omitempty"` // the student's own number, and never anyone else's
-	Start   int64       `json:"start,omitempty"`
-	End     int64       `json:"end,omitempty"`
+	StartAt int64       `json:"startAt,omitempty"`
+	EndAt   int64       `json:"endAt,omitempty"`
 	CloseAt int64       `json:"closeAt"`
 	Misses  int         `json:"misses"`
 	Seat    *turns.Pick `json:"seat,omitempty"`
@@ -39,7 +39,10 @@ type roomResp struct {
 }
 
 func newTurnResp(t *domain.Turn) turnResp {
-	v := turnResp{State: t.State, Now: t.Now, CloseAt: t.CloseAt, Start: t.Start, End: t.End}
+	v := turnResp{
+		State: t.State.String(), Now: t.Now, CloseAt: t.CloseAt,
+		StartAt: t.StartAt, EndAt: t.EndAt,
+	}
 	if t.Student != nil {
 		v.No, v.Misses, v.Seat = t.Student.No, t.Student.Misses, t.Student.Pick
 	}

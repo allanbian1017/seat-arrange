@@ -126,8 +126,8 @@ func TestSettle(t *testing.T) { // R45
 	uptime, repo, clock := newUptime(t)
 	repo.EXPECT().Heartbeat(mock.Anything).Return(now+limit, nil).Once()
 	missed, quiet := roundOf(stored()), roundOf(stored())
-	quiet.Queue[0].Start += limit
-	quiet.Queue[1].Start += limit
+	quiet.Queue[0].StartAt += limit
+	quiet.Queue[1].StartAt += limit
 	repo.EXPECT().RunningRounds(mock.Anything).Return([]domain.Round{*missed, *quiet}, nil)
 	tx := expectTransaction(t, repo)
 	tx.EXPECT().Round(missed.Link).Return(missed, nil)

@@ -25,7 +25,7 @@ func (r *Firestore) Transaction(ctx context.Context, change func(Tx) error) erro
 
 func (t transaction) RunningRoundsOf(owner string) ([]domain.Round, error) {
 	running := t.db.Collection("rounds").
-		Where("owner", "==", owner).Where("status", "==", turns.Running)
+		Where("owner", "==", owner).Where("status", "==", turns.Running.String())
 	return all(t.tx.Documents(running), roundFrom)
 }
 
@@ -34,11 +34,11 @@ func (t transaction) SaveChart(chart *domain.Chart) error {
 }
 
 func (t transaction) CreateRound(round *domain.Round) error {
-	return t.tx.Create(t.round(round.Link), round)
+	return t.tx.Create(t.round(round.Link), storedRoundOf(round))
 }
 
 func (t transaction) SaveRound(round *domain.Round) error {
-	return t.tx.Set(t.round(round.Link), round)
+	return t.tx.Set(t.round(round.Link), storedRoundOf(round))
 }
 
 func (t transaction) SaveTeacher(teacher *domain.Teacher) error {

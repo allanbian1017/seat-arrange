@@ -26,12 +26,17 @@ const (
 // newRepo has an empty database of its own.
 func newRepo(t *testing.T) *repo.Firestore {
 	t.Helper()
+	return repo.New(newDatabase(t))
+}
+
+func newDatabase(t *testing.T) *firestore.Client {
+	t.Helper()
 	require.NotEmpty(t, os.Getenv("FIRESTORE_EMULATOR_HOST"),
 		"these tests need the local test database: make test")
 	db, err := firestore.NewClient(t.Context(), "repo-"+strings.ToLower(domain.NewID()))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, db.Close()) })
-	return repo.New(db)
+	return db
 }
 
 func chartOf(owner string) *domain.Chart {
@@ -146,12 +151,41 @@ func TestRoundsComeBackAsTheyWere(t *testing.T) {
 	got, err = r.Read(t.Context()).Round(round.Link)
 	require.NoError(t, err)
 	assert.Equal(t, round.Students, got.Students)
+	assert.Equal(t, turns.Ended, got.Status)
+	assert.Equal(t, turns.Finished, got.EndReason)
 
 	require.Error(t, r.Transaction(t.Context(), func(tx repo.Tx) error {
 		return tx.CreateRound(round)
 	}), "a link is used only once")
 	_, err = r.Read(t.Context()).Round(domain.NewLink())
 	assert.ErrorIs(t, err, domain.ErrNotFound)
+}
+
+// ADR 0032: the database holds words, and a word that nobody knows is an error.
+func TestRoundsAreStoredWithWords(t *testing.T) {
+	t.Parallel()
+	db := newDatabase(t)
+	r := repo.New(db)
+	running, ended := roundOf(chartOf(lin)), roundOf(chartOf(lin))
+	ended.End(turns.TeacherRemoved)
+	createRounds(t, r, running, ended)
+	words := func(link string) []any {
+		doc, err := db.Collection("rounds").Doc(link).Get(t.Context())
+		require.NoError(t, err)
+		return []any{doc.Data()["status"], doc.Data()["endReason"]}
+	}
+	assert.Equal(t, []any{"running", nil}, words(running.Link))
+	assert.Equal(t, []any{"ended", "teacher_removed"}, words(ended.Link))
+
+	for _, field := range []string{"status", "endReason"} {
+		broken := roundOf(chartOf(lin))
+		createRounds(t, r, broken)
+		_, err := db.Collection("rounds").Doc(broken.Link).
+			Update(t.Context(), []firestore.Update{{Path: field, Value: "bored"}})
+		require.NoError(t, err)
+		_, err = r.Read(t.Context()).Round(broken.Link)
+		require.ErrorContains(t, err, "bored", field)
+	}
 }
 
 func TestRunningRounds(t *testing.T) {

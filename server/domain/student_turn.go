@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"strconv"
 
 	"seats/domain/turns"
 )
@@ -13,14 +14,46 @@ type Visit struct {
 	Code    string
 }
 
+// TurnState says where a student stands. Pages use its word. It is worked out for every answer and
+// never stored, so nothing reads the word back.
+type TurnState int
+
+// Where a student can stand.
+const (
+	TurnWaiting  TurnState = iota + 1 // the student's period is still to come
+	TurnChoosing                      // it is the student's period
+	TurnSeated                        // the student has a seat
+	TurnOut                           // the student missed every period
+	TurnEnded                         // the turns ended before the student had a seat
+	TurnClosed                        // the closing time has passed
+)
+
+func (s TurnState) String() string {
+	switch s {
+	case TurnWaiting:
+		return "waiting"
+	case TurnChoosing:
+		return "choosing"
+	case TurnSeated:
+		return "seated"
+	case TurnOut:
+		return "out"
+	case TurnEnded:
+		return "ended"
+	case TurnClosed:
+		return "closed"
+	}
+	return "TurnState(" + strconv.Itoa(int(s)) + ")"
+}
+
 // Turn is where a student stands. It never holds anything about another student.
 type Turn struct {
-	State   string // waiting, choosing, seated, out, ended or closed
+	State   TurnState
 	Now     int64
 	CloseAt int64
 	Student *turns.Student // nil once the closing time has passed, whatever the code
-	Start   int64          // of the next or current period; 0 if there is none
-	End     int64
+	StartAt int64          // of the next or current period; 0 if there is none
+	EndAt   int64
 	Room    *Chart // only during the student's own period
 }
 

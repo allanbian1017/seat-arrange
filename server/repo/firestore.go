@@ -43,7 +43,11 @@ func chartFrom(doc *snapshot) (domain.Chart, error) {
 }
 
 func roundFrom(doc *snapshot) (domain.Round, error) {
-	return into(doc, domain.Round{Link: doc.Ref.ID})
+	stored, err := into(doc, storedRound{Round: domain.Round{Link: doc.Ref.ID}})
+	if err != nil {
+		return domain.Round{}, err
+	}
+	return stored.round()
 }
 
 func teacherFrom(doc *snapshot) (domain.Teacher, error) {
@@ -122,7 +126,7 @@ func (r *Firestore) Teachers(ctx context.Context) ([]domain.Teacher, error) {
 }
 
 func (r *Firestore) RunningRounds(ctx context.Context) ([]domain.Round, error) {
-	running := r.db.Collection("rounds").Where("status", "==", turns.Running)
+	running := r.db.Collection("rounds").Where("status", "==", turns.Running.String())
 	return all(running.Documents(ctx), roundFrom)
 }
 

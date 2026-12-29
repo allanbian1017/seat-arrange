@@ -265,7 +265,7 @@ func TestRemovingATeacherEndsTheirTurns(t *testing.T) { // R52
 	tx.EXPECT().RunningRoundsOf(lin).Return([]domain.Round{*running}, nil)
 	tx.EXPECT().SaveRound(mock.Anything).Return(nil).Run(func(round *domain.Round) {
 		assert.Equal(t, turns.Ended, round.Status)
-		assert.Equal(t, new(turns.TeacherRemoved), round.EndReason)
+		assert.Equal(t, turns.TeacherRemoved, round.EndReason)
 	}).Once()
 	tx.EXPECT().SaveTeacher(mock.Anything).Return(nil)
 	require.NoError(t, access.RemoveTeacher(t.Context(), lin))

@@ -5,21 +5,6 @@ package turns
 
 import "slices"
 
-// The two states of a round.
-const (
-	Running = "running"
-	Ended   = "ended"
-)
-
-// Why a round ended.
-const (
-	Finished       = "finished"        // nobody is left to choose
-	Closed         = "closed"          // the closing time came
-	ByTeacher      = "teacher"         // the teacher ended it early
-	Locked         = "locked"          // the teacher locked all seats
-	TeacherRemoved = "teacher_removed" // the admin removed the teacher
-)
-
 // How long each student's period may be, in seconds.
 const (
 	MinLimit = 60
@@ -37,8 +22,8 @@ const (
 // Round is one round of student turns. Times are UNIX timestamps in seconds. A period includes its
 // first second and not its last, so the next one can start right there.
 type Round struct {
-	Status       string    `firestore:"status"`
-	EndReason    *string   `firestore:"endReason"`
+	Status       Status    `firestore:"-"` // stored as a word, which repo does
+	EndReason    EndReason `firestore:"-"` // the same
 	OpenAt       int64     `firestore:"openAt"`
 	CloseAt      int64     `firestore:"closeAt"`
 	LimitSeconds int64     `firestore:"limitSeconds"`
@@ -67,7 +52,7 @@ type Pick struct {
 // Waiting is a place in the queue.
 type Waiting struct {
 	StudentID string `firestore:"studentId"`
-	Start     int64  `firestore:"start"`
+	StartAt   int64  `firestore:"startAt"`
 }
 
 // New plans one period per student, back to back from the opening time.
@@ -108,7 +93,7 @@ func (r *Round) Settle(now int64) {
 	}
 	r.SettledAt = now
 	until := min(now, r.CloseAt)
-	for len(r.Queue) > 0 && r.Queue[0].Start+r.LimitSeconds <= until {
+	for len(r.Queue) > 0 && r.Queue[0].StartAt+r.LimitSeconds <= until {
 		s := r.Find(r.Queue[0].StudentID)
 		r.Queue = slices.Delete(slices.Clone(r.Queue), 0, 1)
 		if s.Misses++; s.Misses < chances {
@@ -123,22 +108,22 @@ func (r *Round) Settle(now int64) {
 }
 
 // End stops the round. Confirmed seats stay.
-func (r *Round) End(reason string) {
+func (r *Round) End(reason EndReason) {
 	if r.IsRunning() {
-		r.Status, r.EndReason, r.Queue = Ended, &reason, []Waiting{}
+		r.Status, r.EndReason, r.Queue = Ended, reason, []Waiting{}
 	}
 }
 
 // moveBack makes sure nobody's period starts before this moment. If the first one has to move,
 // everyone moves by the same amount, and an interrupted student starts again with a full period.
 func (r *Round) moveBack(to int64) {
-	if len(r.Queue) == 0 || r.Queue[0].Start >= to {
+	if len(r.Queue) == 0 || r.Queue[0].StartAt >= to {
 		return
 	}
-	by := to - r.Queue[0].Start
+	by := to - r.Queue[0].StartAt
 	r.Queue = slices.Clone(r.Queue)
 	for i := range r.Queue {
-		r.Queue[i].Start += by
+		r.Queue[i].StartAt += by
 	}
 	r.Tail += by
 }
@@ -158,17 +143,17 @@ func (r *Round) Stopped(from, to int64) {
 
 // Choosing returns the id of the student whose period it is, or "". The round must be settled.
 func (r *Round) Choosing(now int64) string {
-	if r.IsRunning() && len(r.Queue) > 0 && r.Queue[0].Start <= now && now < r.CloseAt {
+	if r.IsRunning() && len(r.Queue) > 0 && r.Queue[0].StartAt <= now && now < r.CloseAt {
 		return r.Queue[0].StudentID
 	}
 	return ""
 }
 
 // Period returns the next or current period of a student who still waits.
-func (r *Round) Period(id string) (start, end int64, ok bool) {
+func (r *Round) Period(id string) (startAt, endAt int64, ok bool) {
 	for _, w := range r.Queue {
 		if w.StudentID == id {
-			return w.Start, w.Start + r.LimitSeconds, true
+			return w.StartAt, w.StartAt + r.LimitSeconds, true
 		}
 	}
 	return 0, 0, false

@@ -98,7 +98,7 @@ func (g *game) expect(id, state string, period ...int64) {
 	s := g.status(id)
 	require.Equal(g.t, state, s["state"], id)
 	if len(period) == 2 {
-		got := []any{s["start"], s["end"]}
+		got := []any{s["startAt"], s["endAt"]}
 		require.Equal(g.t, []any{float64(start + period[0]), float64(start + period[1])}, got, id)
 	}
 }
