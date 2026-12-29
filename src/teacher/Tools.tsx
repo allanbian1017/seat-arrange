@@ -4,16 +4,16 @@ import * as Core from '../core.ts';
 import { useWords } from '../language.tsx';
 import { type Chart, label } from './useChart.ts';
 
-interface StepperProps { id: 'cols' | 'rows'; value: number; less: string; more: string; onSet: (n: number) => void }
+interface StepperProps { id: 'cols' | 'rows'; value: number; off: boolean; less: string; more: string; onSet: (n: number) => void }
 
-function Stepper({ id, value, less, more, onSet }: StepperProps) {
+function Stepper({ id, value, off, less, more, onSet }: StepperProps) {
   const { T } = useWords();
   const name = id === 'cols' ? 'columns' : 'rows';
   const [typed, setTyped] = useState<string | null>(null);
   const step = (by: number, name: string, sign: string) => (
     <button
       type="button" data-step={id} data-by={by} aria-label={name} onClick={() => onSet(value + by)}
-      disabled={value + by < Core.MIN_SIDE || value + by > Core.MAX_SIDE}
+      disabled={off || value + by < Core.MIN_SIDE || value + by > Core.MAX_SIDE}
     >{sign}</button>
   );
   return (
@@ -21,7 +21,7 @@ function Stepper({ id, value, less, more, onSet }: StepperProps) {
       <label htmlFor={id} data-t={name}>{T[name]}</label>
       {step(-1, less, '−')}
       <input
-        id={id} inputMode="numeric" autoComplete="off" value={typed ?? value}
+        id={id} inputMode="numeric" autoComplete="off" readOnly={off} value={typed ?? value}
         onFocus={(e) => e.target.select()} onChange={(e) => setTyped(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
         onBlur={() => {
@@ -35,37 +35,38 @@ function Stepper({ id, value, less, more, onSet }: StepperProps) {
   );
 }
 
-export function Tools({ chart }: { chart: Chart }) {
+export function Tools({ chart, children }: { chart: Chart; children: ReactNode }) {
   const { T, t } = useWords();
   const { plan } = chart;
-  const none = !plan.students.length;
+  const none = chart.frozen || !plan.students.length;
   return (
     <div className="tools">
       <div className="tool-group" role="group" aria-label={T.layout}>
-        <Stepper id="cols" value={plan.cols} less={T.removeColumn} more={T.addColumn} onSet={(n) => chart.setLayout(n, plan.rows)} />
-        <Stepper id="rows" value={plan.rows} less={T.removeRow} more={T.addRow} onSet={(n) => chart.setLayout(plan.cols, n)} />
+        <Stepper id="cols" value={plan.cols} off={chart.frozen} less={T.removeColumn} more={T.addColumn} onSet={(n) => chart.setLayout(n, plan.rows)} />
+        <Stepper id="rows" value={plan.rows} off={chart.frozen} less={T.removeRow} more={T.addRow} onSet={(n) => chart.setLayout(plan.cols, n)} />
       </div>
       <div className="tool-group">
         <button type="button" id="by-number" disabled={none} onClick={() => chart.arrange(Core.seatByNumber(plan))} {...t('byNumber')} />
         <button type="button" id="shuffle" disabled={none} onClick={() => chart.arrange(Core.shuffle(plan))} {...t('shuffle')} />
         <button
-          type="button" id="clear" disabled={!plan.seats.some(Boolean)} onClick={() => chart.change(Core.clearSeats(plan))}
+          type="button" id="clear" disabled={chart.frozen || !plan.seats.some((id) => id && !plan.locked.includes(id))} onClick={() => chart.change(Core.clearSeats(plan))}
           {...t('clearSeats')}
         />
+        {children}
       </div>
     </div>
   );
 }
 
-export function Foot({ chart, problem }: { chart: Chart; problem?: string | undefined }) {
+export function Foot({ chart }: { chart: Chart }) {
   const { T, t } = useWords();
   const { plan, picked, message } = chart;
   const s = chart.person(picked?.student);
   let text: string;
   if (s) text = T.studentPicked(label(s));
   else if (picked?.seat !== undefined) text = T.seatPicked(chart.seatName(T, picked.seat));
-  else if (problem) text = problem;
   else if (message) text = message(T);
+  else if (chart.frozen) text = T.allLockedNow;
   else if (plan.students.length) text = T.filled(plan.seats.filter(Boolean).length, plan.seats.length);
   else text = T.seatCount(plan.seats.length);
 
@@ -80,6 +81,7 @@ export function Foot({ chart, problem }: { chart: Chart; problem?: string | unde
         <span id="status" role="status">{text}</span>
         <span id="status-actions">
           {s && plan.seats.includes(s.id) && <button type="button" onClick={() => chart.takeOff(s.id)}>{T.takeOff}</button>}
+          {s && <button type="button" onClick={() => chart.remove(new Set([s.id]))}>{T.deleteStudent}</button>}
           {picked && <button type="button" onClick={() => chart.pick(null)}>{T.cancel}</button>}
         </span>
       </div>

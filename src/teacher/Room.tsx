@@ -6,6 +6,10 @@ import { type Chart, label } from './useChart.ts';
 
 const STEPS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
+const Lock = () => (
+  <svg className="lock" viewBox="0 0 12 14" aria-hidden="true"><path d="M2 6V4a4 4 0 0 1 8 0v2h1v8H1V6zm2 0h4V4a2 2 0 0 0-4 0z" /></svg>
+);
+
 export function Room({ chart }: { chart: Chart }) {
   const { T, t } = useWords();
   const { plan, picked, focusSeat } = chart;
@@ -32,16 +36,18 @@ export function Room({ chart }: { chart: Chart }) {
 
   const seat = (i: number) => {
     const s = chart.person(plan.seats[i]);
+    const isLocked = s !== undefined && (chart.frozen || plan.locked.includes(s.id));
     const isPicked = picked !== null && (picked.seat === i || (s !== undefined && picked.student === s.id));
     return (
       <button
         type="button" key={i} data-seat={i} data-student={s?.id} title={s && label(s)} tabIndex={i === focusSeat ? 0 : -1}
         className={`seat${s ? ' taken' : ''}${isPicked ? ' picked' : ''}`} aria-pressed={isPicked}
-        aria-label={T.seatLabel(chart.seatName(T, i), s && label(s))}
+        aria-label={T.seatLabel(chart.seatName(T, i), s && label(s)) + (isLocked ? T.andLocked : '')}
         onClick={() => chart.clickSeat(i)} onKeyDown={(e) => keyDown(e, i)}
       >
         {s?.no && <span className="no">{s.no}</span>}
         {s && <span className="name">{s.name}</span>}
+        {isLocked && <Lock />}
       </button>
     );
   };

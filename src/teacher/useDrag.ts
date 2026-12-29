@@ -19,7 +19,7 @@ const closest = (e: Event, selector: string) =>
   (e.target instanceof Element ? e.target.closest<HTMLElement>(selector) : null);
 
 export function useDrag(chart: Chart) {
-  const person = useEffectEvent((id: string) => chart.person(id));
+  const person = useEffectEvent((id: string) => (chart.frozen ? undefined : chart.person(id)));
   const lifted = useEffectEvent(() => { if (chart.picked) chart.pick(null); });
   const dropped = useEffectEvent((id: string, over: HTMLElement) => {
     if (over.dataset.seat === undefined) return chart.takeOff(id);
