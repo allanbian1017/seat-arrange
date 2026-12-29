@@ -11,6 +11,18 @@ Use the `$architecture-decision-records` skill to record **all** architectural, 
 - Never silently rewrite an `Accepted` ADR. When a decision changes, write a new ADR that supersedes the previous one, mark the old one `Superseded by` it, and update `docs/adr/README.md`.
 - Record context, `Decided by`, considered/rejected options, rationale, and honest trade-offs/consequences.
 
+## Review Comments Become Checks
+
+Do your best to turn every comment on a pull request into a deterministic check, so that nobody has to make the same comment twice (ADR 0035).
+
+- Fix what the comment is about, everywhere it occurs. Then add the check in the same pull request.
+- Use the first of these that can find the mistake:
+  1. A setting of a linter we already have: `server/.golangci.yml`, `biome.json`, or the compiler options in `tsconfig.json`.
+  2. A rule of our own: for the server in `server/conventions/rules.go`, with samples of the mistake and of the right way in `rules_test.go`.
+  3. A test, for what the program does and not how it is written.
+- Show that the check fails on the code that got the comment, and passes once it is fixed. Its message says what to write instead.
+- If no program can decide it, such as whether a name is clear, do not force a rule. Say so in the reply to the comment, and write the convention down here or in `docs/`.
+
 ## Repository Layout
 
 - `src/core.ts` — Pure class-list parsing and seating rules. Keep it free of DOM access so it stays runnable under Node unit tests.

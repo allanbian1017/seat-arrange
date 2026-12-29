@@ -1,7 +1,7 @@
 # 0035: Review remarks become checks where a program can find them
 
 - **Status:** Accepted, 2026-12-29
-- **Decided by:** The user, in chat, for turning earlier remarks into checks, for making them linter rules instead of a test, and for failing when nothing of a file is tested. How each one is checked, by Claude
+- **Decided by:** The user, in chat, for turning earlier remarks into checks, for making them linter rules instead of a test, for doing the same with every later remark, and for failing when nothing of a file is tested. How each one is checked, by Claude
 
 ## Context
 
@@ -16,7 +16,7 @@ The reviews of steps 2 to 4 of the plan found the same kinds of mistakes more th
 | `filename` | Files named after a kind of thing, such as `usecase.go` or `utils.go` | [0024](0024-one-file-for-each-topic.md) |
 | `interface` | A use case that is not in the file for its topic, and any other interface in `domain`, except `TestClock` | [0024](0024-one-file-for-each-topic.md) |
 | `clock` | A use case that is told the time | [0028](0028-use-cases-have-a-clock.md) |
-| `timename` | An `int64` whose name does not say whether it is a time (`…At`) or a length of time (`…Seconds`) | [0008](0008-unix-timestamps.md) |
+| `timename` | An `int64` whose name does not say whether it is a time (`StartAt`, not `Start`) or a length of time (`LimitSeconds`) | [0008](0008-unix-timestamps.md) |
 | `enum` | Several texts as constants in `domain`, and a text put straight into a field | [0032](0032-enums-stored-as-words.md) |
 | `storedmodel` | `firestore` tags outside `repo` | [0034](0034-stored-models-in-repo.md) |
 | `reqresp` | A type with `json` tags in `handler` that does not end in `Req` or `Resp` | [0027](0027-names-for-requests-answers-and-constructors.md) |
@@ -29,6 +29,8 @@ The reviews of steps 2 to 4 of the plan found the same kinds of mistakes more th
 - `//nolint:conventions // the reason` makes an exception for one line. `nolintlint` refuses one without a reason.
 - Two remarks needed only settings of golangci-lint: `forbidigo` refuses Firestore's `Delete` ([0030](0030-deleting-only-marks-a-record.md)), and `goconst` refuses a repeated text for which a constant exists.
 - The coverage report fails if no test runs anything of a file that has code. CI still posts the report then.
+
+From now on, every remark in a review gets such a check if at all possible. `AGENTS.md` says how to choose one.
 
 Some remarks stay with the reviewer: whether a name is clear, whether something is worth its complexity, and when a test should be a table.
 

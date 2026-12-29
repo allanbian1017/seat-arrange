@@ -136,7 +136,7 @@ func unclearTimes(s source) (found []broken) {
 			isInt64 := types.Identical(kind, types.Typ[types.Int64])
 			if isInt64 && field.Exported() && !saysWhatItCounts(field.Name()) {
 				found = append(found, broken{field.Pos(), fmt.Sprintf(
-					"%s.%s is an int64: a time ends in At, a length of time in Seconds",
+					"%s.%s is unclear: call a time %[2]sAt, and a length of time %[2]sSeconds",
 					name.Name, field.Name())})
 			}
 		}

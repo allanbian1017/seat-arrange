@@ -51,7 +51,8 @@ func TestRulesFindMistakes(t *testing.T) {
 
 		{
 			"timename", "domain/turns/turns.go",
-			`type Waiting struct { Start int64; Deleted *int64 }`, []string{"Start", "Deleted"},
+			`type Waiting struct { Start int64; Deleted *int64 }`,
+			[]string{"StartAt", "DeletedAt"},
 		},
 		{
 			"timename", "domain/turns/turns.go",
