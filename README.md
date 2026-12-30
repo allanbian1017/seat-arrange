@@ -66,6 +66,6 @@ GitHub runs everything again on each pull request and each push to `main` (`.git
 
 When all tests pass, the Actions run summary shows how much of the code they run: unit, server and browser tests together, with files that no test loads at 0%. On same-repository pull requests, CI also creates or updates a comment with it when it has permission to post.
 
-To show a reviewer what changed for teachers or students, run `npm run record -- "name of a browser test"` after pushing. It films the test and puts the videos, and what they show, in the description of the branch's pull request. [Why, and when](docs/adr/0044-videos-of-changed-steps.md)
+To show a reviewer what changed for teachers or students, run `npm run record -- "name of a browser test"` after pushing. It films the test and puts the videos, and what each one shows, in the description of the branch's pull request. [Why, and when](docs/adr/0044-videos-of-changed-steps.md)
 
 Git holds only the source. `node_modules` and `dist` are ignored, because `npm install` and `npm run build` recreate them. The Excel reader (SheetJS) comes from the publisher's own site, `cdn.sheetjs.com`, which is where it releases current versions.

@@ -81,6 +81,10 @@ export class Site {
 
 let teachers = 0;
 
+const told = new WeakMap<Page, string[]>();
+/** Says what happens next on this page, for whoever watches its video (npm run record). */
+export const shows = (page: Page, what: string) => { told.set(page, [...told.get(page) ?? [], what]); };
+
 /** Whose screen a video shows. */
 function whose(page: Page) {
   const width = page.viewportSize()?.width ?? 0;
@@ -117,9 +121,8 @@ class Recorder {
   }
   private async list(pages: Page[], folder: string) {
     if (!pages.length) return;
-    const videos = await Promise.all(pages.map(async (page) => ({ who: whose(page), file: basename(await page.video()!.path()) })));
-    const shows = this.test.annotations.filter(({ type }) => type === 'shows').map(({ description }) => description ?? '');
-    writeFileSync(join(folder, `${this.test.testId}.json`), JSON.stringify({ test: this.test.title, shows, videos } satisfies Filmed));
+    const videos = await Promise.all(pages.map(async (page) => ({ who: whose(page), file: basename(await page.video()!.path()), shows: told.get(page) ?? [] })));
+    writeFileSync(join(folder, `${this.test.testId}.json`), JSON.stringify({ test: this.test.title, videos } satisfies Filmed));
   }
 }
 
@@ -174,9 +177,6 @@ export const test = base.extend<{
     expect(problems).toEqual([]);
   }, { auto: true }],
 });
-
-/** Says what happens next, for whoever watches the videos of this test (npm run record). */
-export const shows = (what: string) => { test.info().annotations.push({ type: 'shows', description: what }); };
 
 /** "1<tab>S1", "2<tab>S2", … as pasted from a spreadsheet. */
 export const listOf = (count: number) =>
