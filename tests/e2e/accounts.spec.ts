@@ -54,7 +54,10 @@ test('several charts: make, name, delete and restore', async ({ page, teacher })
   await page.getByRole('button', { name: '刪除「三年甲班」' }).click();
   await page.locator('#ask-yes').click();
   await expect(page.locator('#charts a')).toHaveText(['三年乙班']);
-  await page.getByRole('button', { name: '還原「三年甲班」' }).click(); // R50
+  const restore = page.getByRole('button', { name: '還原「三年甲班」' });
+  await expect(restore).toBeHidden(); // R50: out of sight until the teacher opens the section
+  await page.getByText('已刪除的座位表', { exact: true }).click();
+  await restore.click();
   await expect(page.locator('#charts a')).toHaveCount(2);
   await page.getByRole('link', { name: '三年甲班' }).click();
   await expect(page.locator('#title')).toHaveValue('三年甲班');
@@ -198,6 +201,14 @@ test('moving a locked student, or shrinking the room under one, asks first', asy
   await page.locator('#ask-yes').click();
   await expect.poll(async () => (await room(page))[0]![0]).toBe('7');
   await expect(page.locator('.seat .lock')).toHaveCount(1); // the lock goes along
+
+  await (await seatAt(page, 5, 0)).dragTo(await seatAt(page, 0, 0)); // a swap with a locked student is one question
+  await expect(page.locator('#ask-text')).toHaveText(
+    '1 S1 和 7 S7 會對調座位。7 S7的座位已鎖定。這項變更會移動或取消這些座位，要繼續嗎？',
+  );
+  await page.locator('#ask-yes').click();
+  await expect(page.locator('#ask')).toHaveCount(0);
+  expect([(await room(page))[0]![0], (await room(page))[5]![0]]).toEqual(['1', '7']);
 });
 
 test('the teacher locks one student, and unlocks them again', async ({ page, teacher }) => { // R69

@@ -5,7 +5,7 @@ import * as Core from '../core.ts';
 import type { Plan, Student } from '../core.ts';
 import type { Words } from '../i18n.ts';
 import { useWords } from '../language.tsx';
-import { useAsk } from './Ask.tsx';
+import { type Question, useAsk } from './Ask.tsx';
 
 /** A selected student, or a selected empty seat. */
 export type Picked = { student: string; seat?: undefined } | { seat: number; student?: undefined };
@@ -124,21 +124,27 @@ export function useChart(start: ChartAnswer) {
 
   /** The chart is still the one on screen when this began, and no newer one waits. A question may have been open since. */
   const current = () => latest.current.plan === plan && !latest.current.behind;
-  const agreed = async (text: string, yes: string) => await ask({ text, yes }) && current();
+  const agreed = async (question: Question) => await ask(question) && current();
 
-  async function change(next: Plan, note: Message | null = null) {
+  /** `asking` makes the question for a change that always needs one. It is told what to say about locked seats, so
+   * that there is never a second question. */
+  async function change(next: Plan, note: Message | null = null, asking?: (locked: string | null) => Question) {
     if (frozen || !current()) return;
     const moved = Core.lockedMoved(plan, next);
-    if (moved.length) {
-      const names = moved.slice(0, 3).map(label);
-      if (!await agreed(T.lockedMove(names, moved.length), T.goOn)) return;
-    }
+    const locked = moved.length ? T.lockedMove(moved.slice(0, 3).map(label), moved.length) : null;
+    const question = asking?.(locked) ?? (locked && { text: locked, yes: T.goOn });
+    if (question && !await agreed(question)) return;
     dispatch({ do: 'change', next, note });
   }
   const pick = (next: Picked | null) => dispatch({ do: 'pick', next });
+  const person = (id: string | null | undefined) => plan.students.find((s) => s.id === id);
   const seatStudent = (id: string, seat: number) => {
-    if (plan.seats[seat] === id) pick(null);
-    else change(Core.place(plan, id, seat));
+    const [who, other] = [person(id), person(plan.seats[seat])];
+    if (!who) return;
+    if (who === other) return pick(null);
+    change(Core.place(plan, id, seat), null, other && ((locked) => (plan.seats.includes(id)
+      ? { text: T.swapAsk(label(who), label(other), locked), yes: T.swap }
+      : { text: T.replaceAsk(label(who), label(other), locked), yes: T.replace })));
   };
   const takeOff = (id: string) => { if (plan.seats.includes(id)) change(Core.unseat(plan, id)); };
 
@@ -152,7 +158,7 @@ export function useChart(start: ChartAnswer) {
     focusSeat: Math.min(state.focusSeat, plan.seats.length - 1),
     canUndo: !frozen && state.past.length > 0,
     canRedo: !frozen && state.future.length > 0,
-    person: (id: string | null | undefined) => plan.students.find((s) => s.id === id),
+    person,
     seatName,
     change,
     pick,
@@ -169,7 +175,7 @@ export function useChart(start: ChartAnswer) {
     wasBehind: (answer: ChartAnswer) => dispatch({ do: 'behind', answer }),
     /** Frees the seat of a student who is going to choose one, if the teacher agrees. */
     async freeSeat(who: Student) {
-      if (!await agreed(T.freeSeatAsk(label(who), seatName(T, plan.seats.indexOf(who.id))), T.freeSeat)) return false;
+      if (!await agreed({ text: T.freeSeatAsk(label(who), seatName(T, plan.seats.indexOf(who.id))), yes: T.freeSeat })) return false;
       dispatch({ do: 'change', next: Core.unseat(plan, who.id), note: null });
       return true;
     },

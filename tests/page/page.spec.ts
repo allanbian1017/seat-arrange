@@ -83,6 +83,11 @@ test.describe('accessibility', () => {
     await page.locator('#my-charts').click();
     await expect(page.locator('#charts li')).toHaveCount(1);
     await check(page);
+    await page.locator('#charts button').click();
+    await page.locator('#ask-yes').click();
+    await page.locator('summary').click();
+    await expect(page.locator('#deleted li')).toHaveCount(1);
+    await check(page);
     await signIn(page.context(), ADMIN);
     await page.goto('/admin');
     await expect(page.locator('#teachers li').first()).toBeVisible();

@@ -5,7 +5,7 @@ Teachers sign in with Google and arrange their classes; charts are saved in thei
 - **Language:** Traditional Chinese by default, with a button to switch to English. The PDF uses the language on screen.
 - **Class list:** import Excel (`.xlsx`, `.xls`) or CSV, or paste from a spreadsheet. Number and name columns are detected, with English or Chinese headings.
 - **Layout:** starts at 7 columns × 6 rows with the front of the room at the bottom. Any size up to 12 × 12.
-- **Arrange:** drag a student to a seat, or select a student and then a seat. Dropping on a taken seat swaps the two. You can also seat by number or shuffle, or lock all seats.
+- **Arrange:** drag a student to a seat, or select a student and then a seat. Dropping on a taken seat swaps the two, after a question. You can also seat by number or shuffle, or lock all seats.
 - **Save:** a chart is saved only with the save button. An old copy on another computer cannot overwrite a newer one.
 - **Download PDF:** one A4 landscape page, drawn the way the room is shown on screen.
 
