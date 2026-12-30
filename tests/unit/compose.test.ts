@@ -1,9 +1,16 @@
-/* The site in Docker is only for this computer: there, anyone can sign in as anyone. See docs/adr/0040. */
+/* The site in Docker. It is only for this computer: there, anyone can sign in as anyone. See docs/adr/0040. */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const compose = readFileSync(new URL('../../compose.yaml', import.meta.url), 'utf8');
+
+test('every part has a Dockerfile of its own', () => {
+  const parts = [...compose.matchAll(/^ {2}(\w+):.*\n {4}build: \{ dockerfile: docker\/(\w+)\.Dockerfile \}$/gm)];
+  assert.deepEqual(parts.map(([, service]) => service), [...compose.matchAll(/^ {2}(\w+):/gm)].map(([, service]) => service), 'write build: { dockerfile: docker/….Dockerfile } first');
+  for (const [, service, file] of parts) assert.equal(file, service, 'the file is named after its part');
+  assert.deepEqual(readdirSync(new URL('../../docker/', import.meta.url)).sort(), parts.map(([, name]) => `${name}.Dockerfile`).sort());
+});
 
 /** What is wrong with the ports of a compose file. This knows only the way compose.yaml writes them. */
 function openPorts(text: string) {
