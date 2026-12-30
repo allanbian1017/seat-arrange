@@ -304,7 +304,6 @@ test('a whole round: a teacher, a phone and a computer', { tag: '@smoke' }, asyn
 
   // Student 1 opens the page before the round and leaves it open. The seats appear by themselves.
   await phone.goto(`/c/${round!.link}#${one}`);
-  await phone.locator('#enter').click();
   await state(phone, 'waiting');
   await to(0);
   await comeBack(phone);

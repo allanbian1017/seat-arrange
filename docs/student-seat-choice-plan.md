@@ -1,6 +1,6 @@
 # Student seat choice — implementation plan
 
-Plan for [Spec v11 · 10b602e8](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Nothing here is built yet.
+Plan for [Spec v12 · 5324ba16](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Nothing here is built yet.
 
 **In short:** a Go server on one small, always-on Google machine keeps its data in Firestore, a NoSQL database. The React website is separate: only files, which Cloudflare serves for free. The machine and database fit Google's free tier, but the machine's internet address does not, so expect **about US$3.65 a month**. The work is seven pull requests. The first six can be built and tested on this computer without a Google Cloud account, but an early trial at the school after step 3 is worth doing.
 
@@ -110,9 +110,9 @@ All three come from the `shortuuid` package:
 **Codes cannot be guessed.** Each holds 122 random bits. Trying codes is hopeless even without the 30-second wait after five wrong ones, which stays as a second barrier (R41).
 
 **Entering a long code.** 22 characters in mixed case are slow to type, so the page and slips help (R63, R64):
-- The QR code on a student's slip opens the page with the code filled in. The code sits after a `#` in that address. Browsers do not send that part to the server, so it does not end up in logs, and the page removes it from the address bar at once.
-- The teacher can copy a student's link and code as text, and the student can paste the code.
-- Printed codes are shown in groups, such as `D4vUS NSzE7 f7bez 238PSbs`. Spaces are ignored. `shortuuid` never uses 0, O, 1, I or l, but capital and small letters do matter.
+- Each student has a link of their own, which enters the code by itself ([0041](adr/0041-own-link-enters-the-code.md)). The QR code on their slip holds the same link. The code sits after a `#` in that address. Browsers do not send that part to the server, so it does not end up in logs, and the page removes it from the address bar at once.
+- The teacher can copy a student's own link, or only the code, and the student can paste the code.
+- Codes are printed without spaces, because students took those for part of the code. Spaces that slip in while typing are ignored. `shortuuid` never uses 0, O, 1, I or l, but capital and small letters do matter.
 
 The class link stays short because students at a computer may have to type it from a slip. It uses the last characters because the first ones of a `shortuuid` are not evenly random: in a test of a million, the first character used only 18 of 31 letters.
 
@@ -421,7 +421,7 @@ Nothing changes for teachers, except that this is where the folder version ends 
 - **Choose:** click students in the list or on the chart. Numbers show the order, and buttons move a student up, down or out. Ask before taking someone off a seat (R29, R37).
 - **Set times:** opening, closing and a limit from 1 minute to 7 days. Every student's period is shown with its date before starting, so one at midnight is easy to see (R30).
 - **Running:** who is choosing, who has chosen, missed or is waiting; cancel a pick, end early, set a later closing time. A notice appears when time is too short (R36).
-- **Slips:** one printed slip per student with name, number, class link, code, period and a personal QR code (R64). A copy button per student gives the same as text (R22, R39).
+- **Slips:** one printed slip per student with name, number, class link, code, period and a personal QR code (R64). Two buttons per student copy their own link and only the code (R39).
 - When turns start, and again when they end, undo history is cleared (R55). PDF, print and language stay available while turns run.
 
 **Done when** a browser test chooses students, sees their periods, starts, prints slips, cancels a pick and gets a new code, then ends the turns, and "shuffle" leaves the chosen seats alone.
@@ -434,7 +434,7 @@ For phones, tablets and computers.
 - Screens: enter code · not your turn yet, with the period · choose a seat, then confirm, with the time left · your seat · you missed it, with the second period · no more chances · code no longer works · choosing is closed · no connection.
 - After the code is accepted, the page shows the student's own number and never a name (R60). A student without a number sees none.
 - Seats are drawn the same way round as on the teacher's chart, with the same column and row numbers. They fit a phone screen, use the space on a large one, and work by touch, mouse and keyboard.
-- The code box accepts pasting, ignores spaces, and fills itself from the slip's QR code (R63, R64).
+- The code box accepts pasting and ignores spaces. A student's own link, copied or scanned, enters the code without it (R63, R64).
 - **Shared computers** (R65): the code is kept only while the page is open, never saved in the browser. A "use another code" button clears the screen for the next student. Reloading asks for the code again. A teacher signed in on the same computer makes no difference to this page (R27).
 - The class link is short enough to type from a slip, for students at a computer.
 - The time left and the opening of the seats follow the time the server sends, not the device's clock. A page changed to show the seats early still cannot choose, because the server refuses it (R68).
@@ -481,6 +481,6 @@ For phones, tablets and computers.
 - **Cloudflare or internet trouble:** if students cannot reach a server that is still working, it cannot tell, and periods keep running. The teacher can end the turns and start a new round.
 - **Distance:** each request travels to Oregon and back, so expect a short delay of a fraction of a second. The trial will show how it feels.
 - **Commits:** the checks before each commit will also start the Go server and the local database, so they need Go and Java and take a little longer.
-- **The seating chart spec** still says charts stay in the browser and are saved automatically. Spec v11 replaces those points. I suggest a new version of it after launch.
+- **The seating chart spec** still says charts stay in the browser and are saved automatically. Spec v12 replaces those points. I suggest a new version of it after launch.
 
 Sources: [Google sign-in and email addresses](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) · [shortuuid](https://github.com/lithammer/shortuuid) · [Google free tier](https://docs.cloud.google.com/free/docs/free-cloud-features) · [internet addresses and traffic](https://cloud.google.com/vpc/network-pricing) · [Firestore prices](https://cloud.google.com/firestore/pricing) · [Cloud Run prices](https://cloud.google.com/run/pricing) · [Firestore data model](https://firebase.google.com/docs/firestore/data-model) · [Firestore document size](https://docs.cloud.google.com/firestore/native/docs/storage-size) · [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/)

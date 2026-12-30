@@ -17,7 +17,7 @@ Why the site is built the way it is. Each record covers one decision, the choice
 | [0011](0011-tests-on-the-real-server.md) | Tests use the real server, a local Firestore and a clock they can move | Accepted; `DEV_SIGN_IN` part superseded by 0029, and starting the emulator by 0031 | 2026-12-24 |
 | [0012](0012-coverage-of-the-server.md) | Coverage of the server, in a table of its own | Accepted | 2026-12-24 |
 | [0013](0013-qr-codes-drawn-on-the-page.md) | QR codes drawn on the teacher's page | Accepted | 2026-12-24 |
-| [0014](0014-student-page-built-on-its-own.md) | The student page is a build of its own | Accepted | 2026-12-24 |
+| [0014](0014-student-page-built-on-its-own.md) | The student page is a build of its own | Accepted; a code in the address only going to the box superseded by 0041 | 2026-12-24 |
 | [0020](0020-gin-and-layered-packages.md) | Gin, and the server divided into layers | Accepted; `model` and place of the interfaces superseded by 0021 | 2026-12-24 |
 | [0021](0021-domain-package-first.md) | Interfaces and models are defined first, in `domain` | Accepted; place of the database and Google interfaces superseded by 0024 | 2026-12-24 |
 | [0022](0022-each-layer-tested-alone.md) | Each layer of the server is tested alone, with mocks | Accepted | 2026-12-24 |
@@ -37,6 +37,7 @@ Why the site is built the way it is. Each record covers one decision, the choice
 | [0039](0039-database-times-changes.md) | The database keeps the time of a chart's last change | Accepted | 2026-12-29 |
 | [0038](0038-qr-codes-read-back-in-tests.md) | Tests read the printed QR codes back | Accepted | 2026-12-29 |
 | [0040](0040-docker-compose-for-trying-the-site.md) | Docker Compose runs the site for trying it out | Accepted | 2026-12-30 |
+| [0041](0041-own-link-enters-the-code.md) | A student's own link enters the code | Accepted | 2026-12-30 |
 
 **Decided by** in each record says who made the choice: the user in chat, the plan where Spec v8 leaves the choice to it (its `[Delegated]` line), or Claude for choices made while building.
 

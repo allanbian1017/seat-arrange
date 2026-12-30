@@ -1,4 +1,4 @@
-# Student seat choice in priority order — Spec v11 · 10b602e8
+# Student seat choice in priority order — Spec v12 · 5324ba16
 
 ## Spec
 
@@ -49,7 +49,7 @@
 36. [Proposed] When a cancelled pick leaves too little time → the teacher is told and can set a later closing time
 37. [Proposed] When the teacher chooses a student who already has a seat → the site asks before taking them off it, because arranged seats are locked. If the teacher says no, the student is not selected
 38. [Proposed] When there are fewer empty seats than selected students → the turns cannot start, and a message says how many seats are missing
-39. [Proposed] When the teacher starts → the site shows one class link and each student's code, to print as slips or copy one by one. Student numbers are not used as codes because classmates may know them
+39. When the teacher starts → the site shows one class link, and for each student a button that copies their own link and one that copies only their code. All of it can also be printed as slips. Student numbers are not used as codes because classmates may know them (source: Q29)
 40. [Proposed] When a code is entered before its period → the student page says "not your turn yet" with the period, and opens for choosing when it starts. After a seat is confirmed, it only shows that seat until the closing time
 41. [Proposed] When five wrong codes in a row are entered in the same browser → it waits 30 seconds. Wrong guesses never block anyone on another device
 42. [Proposed] When the turns are running → seating and class list tools are off on the teacher's screen. The teacher can still export the PDF, cancel a pick, end the turns early or lock all seats, which also ends the turns
@@ -73,9 +73,9 @@
 60. When a student's code has been accepted → the page shows their own student number, and no student's name (source: Q18)
 61. When a student opens the class link on a phone, a tablet or a computer → they can choose a seat in the same way (source: Q21)
 62. When codes are made → each one is a full 22-character random code, too long to guess (source: Q19)
-63. [Proposed] When a student types a code → capital and small letters count as different, spaces are ignored, and pasting works
-64. [Proposed] When a student scans the QR code on their own slip → the student page opens with their code already filled in, so nobody has to type 22 characters on a phone
-65. [Proposed] When a student closes or reloads the page → the code has to be entered again, because the browser does not keep it. On a shared computer, a button clears the page for the next student
+63. When a student types a code → capital and small letters count as different, and pasting works. Codes are shown without spaces, and a space that slips in while typing is ignored (source: Q29)
+64. When a student opens their own link, or scans the QR code on their slip, which holds the same link → the page goes straight to their turn, with no code to type and no button to press (source: Q29)
+65. [Proposed] When a student closes or reloads the page → they open their own link or enter the code again, because the browser does not keep it. On a shared computer, a button clears the page for the next student
 66. When the server was stopped, for however long → no period, opening time or closing time changes by itself. A student who lost their time because of it can ask the teacher, who sets a later closing time, starts new turns or seats them by hand (source: Q28)
 67. [Proposed] When a teacher has been signed in for 12 hours → they have to sign in again. Unsaved changes stay on the open page meanwhile
 68. When a student changes the time on their own device → it makes no difference. Only the server's clock decides whose period it is, and a seat chosen outside the student's period is refused (source: answer "User, PR #5 review 2026-12-24")
@@ -125,7 +125,7 @@
 Flow:
 
 - Before: teacher imports the list → teacher seats everyone → PDF
-- After: admin adds the teacher's email address → teacher signs in with Google and opens or makes a chart → imports the list → seats anyone who must have a fixed seat → chooses and orders students on the chart screen → sets the opening time, closing time and time limit, and starts → shares the class link and private codes → students see their time period and choose in turn on their devices → teacher seats the rest → saves → locks all seats → PDF
+- After: admin adds the teacher's email address → teacher signs in with Google and opens or makes a chart → imports the list → seats anyone who must have a fixed seat → chooses and orders students on the chart screen → sets the opening time, closing time and time limit, and starts → gives each student their own link, or the class link and their private code → students see their time period and choose in turn on their devices → teacher seats the rest → saves → locks all seats → PDF
 
 **Risk review**
 
@@ -189,4 +189,5 @@ Flow:
 - Q26 [Decided] The server is written in Go and the website in React. Teachers stay signed in with a signed token (JWT), and times are stored as UNIX timestamps (source: answer "User, chat 2026-12-24")
 - Q27 [Decided] Deleting only marks a record as deleted. Nothing is erased from the database, for charts and for removed teachers alike (source: answer "User, chat 2026-12-28")
 - Q28 [Decided] Opening times, closing times and periods stay as they were set when the server stops. Nothing recovers by itself; the student asks the teacher (source: answer "User, chat 2026-12-29")
+- Q29 [Decided] Codes are shown without spaces, because those confuse students. The teacher can copy a student's code, or a link with the code in it, so that the student does not have to enter it (source: answer "User, chat 2026-12-30")
 - [Delegated] Other server technology, how codes are stored and checked, how student pages learn that a turn has opened, and the exact look of the student screen and slips, within the rules above

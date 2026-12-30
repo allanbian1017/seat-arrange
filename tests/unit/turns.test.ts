@@ -1,14 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { grouped, readCode } from '../../src/code.ts';
+import { readCode } from '../../src/code.ts';
 import { languages } from '../../src/i18n.ts';
 import { hasSecondChance, periodLeft } from '../../src/teacher/turns/period.ts';
 import { fromBox, momentText, nextRound, periodText, toBox, upToMinute } from '../../src/time.ts';
 
-test('codes are shown in groups and read without spaces', () => {
+test('codes are read without spaces', () => {
   const code = 'D4vUSNSzE7f7bez238PSbs';
-  assert.equal(grouped(code), 'D4vUS NSzE7 f7bez 238PSbs');
-  for (const typed of [grouped(code), ` ${code}\n`, `D4vUS\u3000NSzE7\u00a0f7bez\t238PSbs`, `https://seats.example/c/k7m2q9x4w8np#${code}`]) {
+  for (const typed of [code, 'D4vUS NSzE7 f7bez 238PSbs', ` ${code}\n`, `D4vUS\u3000NSzE7\u00a0f7bez\t238PSbs`, `https://seats.example/c/k7m2q9x4w8np#${code}`]) {
     assert.equal(readCode(typed), code, typed);
   }
   assert.notEqual(readCode(code.toLowerCase()), code); // R63
