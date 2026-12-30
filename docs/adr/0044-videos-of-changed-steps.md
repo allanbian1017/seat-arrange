@@ -32,4 +32,4 @@ Tests show that a changed journey works, but not what it is like for a teacher o
 - Videos show only what a test does. What no test does cannot be seen.
 - The time limits of tests are longer while filming, because each click is shown for half a second. A test that needs more time than others says `test.slow()`, not a number of seconds, or filming could exceed it.
 - Recording needs version 2.99 or newer of the GitHub CLI, and the right to push. GitHub takes videos of up to 10 MB.
-- The repository is public, and so are the videos. A replaced video is gone from the description, but whoever kept its address may still open it.
+- The repository is public, and so are the videos. Once a video is replaced, the public can no longer open it, but GitHub still keeps it for the owner of the repository.
