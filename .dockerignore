@@ -1,0 +1,10 @@
+# Only what the Dockerfile copies. Anything else, such as settings and keys, stays out unless it is named here.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!scripts/hosting.ts
+!src
+!server
+server/.bin
