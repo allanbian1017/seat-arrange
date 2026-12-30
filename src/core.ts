@@ -13,8 +13,8 @@ export interface Plan {
   /** Student ids, row by row from the front of the room. Within a row they run left
    *  to right as the teacher sees it, standing at the front and facing the class. */
   seats: (string | null)[];
-  /** Students the one-click tools leave alone: seated before student turns started, or
-   *  in a seat they chose. Each one has a seat. Losing the seat ends the lock. */
+  /** Students the one-click tools leave alone: locked by the teacher, seated before student
+   *  turns started, or in a seat they chose. Each one has a seat. Losing the seat ends the lock. */
   locked: string[];
 }
 
@@ -250,6 +250,12 @@ export function place(plan: Plan, studentId: string, seat: number): Plan {
 
 export const unseat = (plan: Plan, studentId: string): Plan =>
   withSeats(plan, plan.seats.map((id) => (id === studentId ? null : id)));
+
+/** Locks a seated student, or ends the lock. Someone without a seat cannot be locked. */
+export function setLocked(plan: Plan, studentId: string, on: boolean): Plan {
+  const others = plan.locked.filter((id) => id !== studentId);
+  return { ...plan, locked: on && plan.seats.includes(studentId) ? [...others, studentId] : others };
+}
 
 export const clearSeats = (plan: Plan): Plan => withSeats(plan, lockedSeats(plan));
 

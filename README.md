@@ -42,7 +42,7 @@ To only try the site, you need Docker and nothing else. In this folder, run:
 docker compose up --build
 ```
 
-The first start takes a few minutes. Then open `http://localhost:5173` and sign in as `admin@school.example`. To play a student, start student turns, open the class link in a private window and type a code. Ctrl+C stops everything.
+The first start takes a few minutes. Then open `http://localhost:5173` and sign in as `admin@school.example`. To play a student, start student turns, press "Copy link" (複製連結) next to a student, and open that link in a private window. Ctrl+C stops everything.
 
 It uses the same ports as `npm run dev`, so only one of them can run at a time. The database is empty at every start too, and other devices cannot open the site, because here anyone can sign in as anyone. After changing the code, run the command again. [Why it works this way](docs/adr/0040-docker-compose-for-trying-the-site.md)
 

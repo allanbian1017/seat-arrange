@@ -7,12 +7,12 @@ import { useAsk } from '../Ask.tsx';
 import { type Chart, label } from '../useChart.ts';
 import type { Saving } from '../useSaving.ts';
 import { periodLeft } from './period.ts';
-import { classLink, printSlips, slipText } from './slips.tsx';
+import { classLink, personalLink, printSlips } from './slips.tsx';
 
 export function Running({ chart, saving, round }: { chart: Chart; saving: Saving; round: Round }) {
   const { T, t } = useWords();
   const ask = useAsk();
-  /** The text copied last, or 'failed'. A student's text changes with a new code or period, and then counts as not copied. */
+  /** The text copied last, or 'failed'. A student's link and code change with a new code, and then count as not copied. */
   const [copied, setCopied] = useState<string | null>(null);
   const [closing, setClosing] = useState('');
   const [tooFar, setTooFar] = useState<string | null>(null); // the closing time the server refused
@@ -81,24 +81,26 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
       )}
       {freshOne && <div className="notice" role="alert" id="new-code">{T.newCode(nameOf(freshOne))}</div>}
 
+      <p className="note" {...t('ownLinks')} />
       <ol className="order" id="order">
         {round.students.map((s) => {
           const who = nameOf(s);
+          const own = personalLink(round, s);
           return (
             <li key={s.studentId} className={round.choosing === s.studentId ? 'now' : undefined}>
               <span className="who">{who}</span>
               <span className="when">{news(s)}</span>
-              <span className="buttons">
-                {s.pick ? <button type="button" className="quiet" disabled={blocked} aria-label={T.cancelPickFor(who)} onClick={() => cancel(s)}>{T.cancelPick}</button>
-                  : periodLeft(round, s) && (
-                    <>
-                      <button type="button" className="quiet" aria-label={T.copyFor(who)} onClick={() => copy(slipText(chart.plan, round, s, T))}>
-                        {copied === slipText(chart.plan, round, s, T) ? T.copied : T.copy}
-                      </button>
-                      <button type="button" className="quiet" aria-label={T.printFor(who)} onClick={() => printSlips(chart.plan, round, slips([s]), T)}>{T.print}</button>
-                    </>
-                  )}
-              </span>
+              {s.pick ? (
+                <span className="buttons">
+                  <button type="button" className="quiet" disabled={blocked} aria-label={T.cancelPickFor(who)} onClick={() => cancel(s)}>{T.cancelPick}</button>
+                </span>
+              ) : periodLeft(round, s) && (
+                <span className="buttons share">
+                  <button type="button" aria-label={T.copyLinkFor(who)} onClick={() => copy(own)}>{copied === own ? T.copied : T.copyLink}</button>
+                  <button type="button" aria-label={T.copyCodeFor(who)} onClick={() => copy(s.code)}>{copied === s.code ? T.copied : T.copyCode}</button>
+                  <button type="button" aria-label={T.printFor(who)} onClick={() => printSlips(chart.plan, round, slips([s]), T)}>{T.print}</button>
+                </span>
+              )}
             </li>
           );
         })}

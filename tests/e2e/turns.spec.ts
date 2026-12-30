@@ -2,7 +2,6 @@
 import type { Locator, Page } from '@playwright/test';
 import jsqr from 'jsqr';
 import { contentOf, type Round } from '../../src/api.ts';
-import { grouped } from '../../src/code.ts';
 import { languages } from '../../src/i18n.ts';
 import { periodText, toBox } from '../../src/time.ts';
 import { api, comeBack, confirmSeat, expect, fromServer, listOf, openChart, openSeated, pasteList, room, save, type Site, test } from '../site.ts';
@@ -92,7 +91,7 @@ test('from choosing students to ending the turns', { tag: '@smoke' }, async ({ p
     const slip = page.locator('.slip').nth(i);
     const s = round.students[i]!;
     await expect(slip).toContainText(who);
-    await expect(slip).toContainText(grouped(s.code));
+    await expect(slip).toContainText(s.code);
     await expect(slip).toContainText(`/c/${round.link}`);
     await expect(slip).toContainText(periodText(languages['zh-Hant'], s.startAt!, s.endAt!));
     expect(await scan(page, slip.locator('.qr'))).toBe(`${site.url}/c/${round.link}#${s.code}`);
@@ -103,9 +102,17 @@ test('from choosing students to ending the turns', { tag: '@smoke' }, async ({ p
 
   // Someone uses the stolen code of student 1. The teacher cancels, and student 1 gets a new one (R6).
   await page.evaluate(() => { navigator.clipboard.writeText = async (text) => { document.body.dataset.copied = text; }; });
-  const copy = page.getByRole('button', { name: '複製 1 S1 的連結和代碼' });
-  await copy.click();
-  await expect(copy).toHaveText('已複製');
+  const copyLink = page.getByRole('button', { name: '複製連結：1 S1' });
+  const copyCode = page.getByRole('button', { name: '複製代碼：1 S1' });
+  const copied = (text: string) => expect(page.locator('body')).toHaveAttribute('data-copied', text);
+  await copyLink.click();
+  await expect(copyLink).toHaveText('已複製');
+  await expect(copyCode).toHaveText('複製代碼');
+  await copied(`${site.url}/c/${round.link}#${code}`);
+  await copyCode.click();
+  await expect(copyCode).toHaveText('已複製');
+  await expect(copyLink).toHaveText('複製連結');
+  await copied(code);
   await confirmSeat(site, round, code, 3, 3);
   await comeBack(page);
   await expect(page.locator('#order li').first()).toContainText('已選第 3 橫排第 3 直排');
@@ -117,10 +124,11 @@ test('from choosing students to ending the turns', { tag: '@smoke' }, async ({ p
   expect((await room(page))[3]![2]).toBe('');
   const renewed = (await fromServer(page)).round!.students[0]!.code;
   expect(renewed).not.toBe(code);
-  await expect(copy).toHaveText('複製'); // the text copied before holds the old code
-  await copy.click();
-  await expect(copy).toHaveText('已複製');
-  await expect(page.locator('body')).toHaveAttribute('data-copied', new RegExp(renewed));
+  await expect(copyCode).toHaveText('複製代碼'); // the one copied before is the old code
+  await copyCode.click();
+  await copied(renewed);
+  await copyLink.click();
+  await copied(`${site.url}/c/${round.link}#${renewed}`);
   expect((await confirmSeat(site, round, renewed, 2, 2)).state).toBe('seated');
   await comeBack(page);
   await expect(page.locator('#order li').first()).toContainText('已選第 2 橫排第 2 直排');

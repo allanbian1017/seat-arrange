@@ -1,6 +1,6 @@
 # 0014: The student page is a build of its own
 
-- **Status:** Accepted, 2026-12-24
+- **Status:** Accepted, 2026-12-24. A code in the address only going to the box is superseded by [0041](0041-own-link-enters-the-code.md)
 - **Decided by:** The plan ("built separately, with no teacher code in it"). How, and what is shared, by Claude while building it
 
 ## Context
