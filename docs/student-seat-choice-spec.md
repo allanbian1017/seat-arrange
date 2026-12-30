@@ -1,4 +1,4 @@
-# Student seat choice in priority order — Spec v13 · 08bee737
+# Student seat choice in priority order — Spec v14 · d91c40d9
 
 ## Spec
 
@@ -60,7 +60,7 @@
 47. [Proposed] When the server stops → nobody can choose, the teacher cannot save, and the page says so. When it returns, saved charts and seats are intact
 48. [Proposed] When a teacher has started turns → only someone signed in with the same email address can cancel a pick or end those turns
 49. [Proposed] When a teacher signs in → they see only their own charts, never another teacher's
-50. When a teacher deletes a chart → it moves to their deleted charts, and they can restore it at any time. Nothing is erased (source: Q27)
+50. When a teacher deletes a chart → it is no longer shown among their charts. It moves to a section for deleted charts, which stays closed until the teacher opens it, and they can restore it there at any time. Nothing is erased (source: Q27, Q32)
 51. [Proposed] When the admin opens the admin page → they see the list of teacher email addresses and can add or remove them, but not the teachers' charts
 52. [Proposed] When the admin removes a teacher → that teacher is signed out and refused from then on. Any student turns they are running end, and confirmed seats stay. Adding the same email address again, at any time, gives back access and charts (Q27)
 53. [Proposed] When the site is set up → there is one admin, whose Google email address you set on GCP. The admin can also use the teacher tools
@@ -80,6 +80,7 @@
 67. [Proposed] When a teacher has been signed in for 12 hours → they have to sign in again. Unsaved changes stay on the open page meanwhile
 68. When a student changes the time on their own device → it makes no difference. Only the server's clock decides whose period it is, and a seat chosen outside the student's period is refused (source: answer "User, PR #5 review 2026-12-24")
 69. When the teacher selects a student who has a seat → they can lock that seat, or unlock it. The one-click tools leave a locked student alone, and changing the seat by hand asks first, as for seats that students chose. It is saved with the chart, and undo takes it back (source: Q30)
+70. When the teacher moves a student onto a taken seat → the page asks first, and names both students. This covers two students swapping, and a student without a seat taking someone's place. If one of them is locked, the same question says so. Moving to an empty seat does not ask (source: Q31)
 
 **Constraints**
 1. The site has no server today. Each chart is saved only in the browser that made it (source: file "README.md", file "src/app.ts")
@@ -192,4 +193,6 @@ Flow:
 - Q28 [Decided] Opening times, closing times and periods stay as they were set when the server stops. Nothing recovers by itself; the student asks the teacher (source: answer "User, chat 2026-12-29")
 - Q29 [Decided] Codes are shown without spaces, because those confuse students. The teacher can copy a student's code, or a link with the code in it, so that the student does not have to enter it (source: answer "User, chat 2026-12-30")
 - Q30 [Decided] The teacher can lock single students by hand, not only all seats at once (source: answer "User, chat 2026-12-30")
+- Q31 [Decided] The teacher confirms before two students swap seats (source: answer "User, chat 2026-12-30")
+- Q32 [Decided] Deleted charts are not shown in the list of charts. They are out of sight, so that a teacher restores one only on purpose and never by an accidental click (source: answer "User, chat 2026-12-30")
 - [Delegated] Other server technology, how codes are stored and checked, how student pages learn that a turn has opened, and the exact look of the student screen and slips, within the rules above

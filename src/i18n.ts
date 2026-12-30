@@ -73,8 +73,8 @@ const zh = {
   savedAt: (when: string) => `${when} 儲存`,
   deleteChart: '刪除',
   deleteChartNamed: (name: string) => `刪除「${name}」`,
-  deleteChartAsk: (name: string) => `要刪除「${name}」嗎？之後隨時可以在這一頁還原。`,
-  deletedCharts: '已刪除',
+  deleteChartAsk: (name: string) => `要刪除「${name}」嗎？之後隨時可以在這一頁下方的「已刪除的座位表」還原。`,
+  deletedCharts: '已刪除的座位表',
   deletedOn: (when: string) => `${when} 刪除`,
   restoreChart: '還原',
   restoreChartNamed: (name: string) => `還原「${name}」`,
@@ -104,6 +104,11 @@ const zh = {
   lockedMove: (names: string[], n: number) =>
     `${names.join('、')}${n > names.length ? `等 ${n} 位學生` : ''}的座位已鎖定。這項變更會移動或取消這些座位，要繼續嗎？`,
   goOn: '繼續',
+  swapAsk: (who: string, other: string, locked: string | null) => `${who} 和 ${other} 會對調座位。${locked ?? '要對調嗎？'}`,
+  swap: '對調',
+  replaceAsk: (who: string, other: string, locked: string | null) =>
+    `${who} 會坐到 ${other} 的座位，${other} 會移回「未入座」名單。${locked ?? '要取代嗎？'}`,
+  replace: '取代',
 
   addStudent: '新增學生',
   studentNo: '學號',
@@ -360,8 +365,8 @@ const en: Words = {
   savedAt: (when: string) => `Saved ${when}`,
   deleteChart: 'Delete',
   deleteChartNamed: (name: string) => `Delete ${name}`,
-  deleteChartAsk: (name: string) => `Delete ${name}? You can restore it on this page at any time.`,
-  deletedCharts: 'Deleted',
+  deleteChartAsk: (name: string) => `Delete ${name}? You can restore it at any time, under “Deleted charts” at the bottom of this page.`,
+  deletedCharts: 'Deleted charts',
   deletedOn: (when: string) => `Deleted ${when}`,
   restoreChart: 'Restore',
   restoreChartNamed: (name: string) => `Restore ${name}`,
@@ -391,6 +396,11 @@ const en: Words = {
   lockedMove: (names: string[], n: number) =>
     `${names.join(', ')}${n > names.length ? ` and ${count(n - names.length, 'other')}` : ''} ${n === 1 ? 'has a locked seat' : 'have locked seats'}. This change moves or removes ${n === 1 ? 'it' : 'them'}. Go on?`,
   goOn: 'Go on',
+  swapAsk: (who: string, other: string, locked: string | null) => `${who} and ${other} will swap seats. ${locked ?? 'Swap them?'}`,
+  swap: 'Swap',
+  replaceAsk: (who: string, other: string, locked: string | null) =>
+    `${who} will take the seat of ${other}, who goes back to the “Not seated” list. ${locked ?? 'Replace them?'}`,
+  replace: 'Replace',
 
   addStudent: 'Add student',
   studentNo: 'Student number',
