@@ -34,6 +34,7 @@ Omit this section if no tickets qualify.
 <!-- Needed when a teacher or student does something different, or gets a different result (ADR 0044).
 After each push, run: npm run record -- "name of the browser test that shows it"
 It puts the newest videos between the two lines below. If no browser test shows the change, write one first.
+What the videos show is listed above them, from the shows('…') lines in the test.
 Not for changes of only wording, color or spacing: then write "N/A" and why. -->
 
 <!-- recording:start -->

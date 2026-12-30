@@ -4,10 +4,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { search, section, withRecording } from '../../scripts/record.ts';
 
-const videos = (commit: string) => section([{ test: 'a whole round', videos: [{ who: 'Teacher, computer', file: 'a.webm' }, { who: 'Student, phone', file: 'b.webm' }] }], commit);
+const videos = (commit: string) => section([{ test: 'a whole round', shows: ['Turns start', 'A seat is chosen'], videos: [{ who: 'Teacher, computer', file: 'a.webm' }, { who: 'Student, phone', file: 'b.webm' }] }], commit);
 
 test('each video stands alone in its paragraph, or GitHub shows a link instead of a player', () => {
-  assert.deepEqual(videos('abc').split('\n\n').slice(1), ['**a whole round**', 'Teacher, computer', '![](a.webm)', 'Student, phone', '![](b.webm)']);
+  assert.deepEqual(videos('abc').split('\n\n').slice(1), ['### a whole round', '1. Turns start\n2. A seat is chosen', '**Teacher, computer**', '![](a.webm)', '**Student, phone**', '![](b.webm)']);
+});
+
+test('videos are refused if their test does not say what they show', () => {
+  const filmed = { videos: [{ who: 'Teacher, computer', file: 'a.webm' }] };
+  assert.throws(() => section([{ test: 'undo', shows: ['Undo'], ...filmed }, { test: 'shuffle', shows: [], ...filmed }], 'abc'), /these tests show: "shuffle"\. Say it in the test/);
 });
 
 test('new videos take the place of the earlier ones, and nothing else changes', () => {

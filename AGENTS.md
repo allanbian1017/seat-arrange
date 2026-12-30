@@ -78,5 +78,6 @@ Note: `.husky/pre-commit` runs `lint`, `check`, `test:unit`, `test:smoke`, and t
 ### Videos of changed steps (ADR 0044)
 
 - When a teacher or student does something different, or gets a different result, the pull request shows it. After each push, run `npm run record -- "name of the browser test that shows it"`. It puts the newest videos in the description, and needs the GitHub CLI 2.99 or newer.
+- The test says what the videos show, for a reviewer who does not know the code: `shows('Student 1 confirms a seat')` before each part. The command refuses a test that does not.
 - If no browser test shows the change, write one in the same pull request. In a browser test that needs more time, use `test.slow()`.
 - Not for changes of only wording, color or spacing. If the videos cannot be made, say why and leave the pull request a draft.

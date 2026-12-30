@@ -118,7 +118,8 @@ class Recorder {
   private async list(pages: Page[], folder: string) {
     if (!pages.length) return;
     const videos = await Promise.all(pages.map(async (page) => ({ who: whose(page), file: basename(await page.video()!.path()) })));
-    writeFileSync(join(folder, `${this.test.testId}.json`), JSON.stringify({ test: this.test.title, videos } satisfies Filmed));
+    const shows = this.test.annotations.filter(({ type }) => type === 'shows').map(({ description }) => description ?? '');
+    writeFileSync(join(folder, `${this.test.testId}.json`), JSON.stringify({ test: this.test.title, shows, videos } satisfies Filmed));
   }
 }
 
@@ -173,6 +174,9 @@ export const test = base.extend<{
     expect(problems).toEqual([]);
   }, { auto: true }],
 });
+
+/** Says what happens next, for whoever watches the videos of this test (npm run record). */
+export const shows = (what: string) => { test.info().annotations.push({ type: 'shows', description: what }); };
 
 /** "1<tab>S1", "2<tab>S2", … as pasted from a spreadsheet. */
 export const listOf = (count: number) =>

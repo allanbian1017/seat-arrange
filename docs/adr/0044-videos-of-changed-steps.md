@@ -1,7 +1,7 @@
 # 0044: A pull request that changes what people do shows it in short videos
 
 - **Status:** Accepted, 2026-12-30. Adds to [0043](0043-evidence-driven-verification.md)
-- **Decided by:** The user, in chat: what the videos are for, when they are needed, one command that replays a browser test, keeping them only in the pull request, and making them again after every push. How the command works, by Claude
+- **Decided by:** The user, in chat: what the videos are for, when they are needed, one command that replays a browser test, keeping them only in the pull request, making them again after every push, and saying what each one shows. How the command works, by Claude
 
 ## Context
 
@@ -11,6 +11,7 @@ Tests show that a changed journey works, but not what it is like for a teacher o
 
 - **When:** a teacher or student does something different, or gets a different result, such as a new button, dialog, message or order of steps. Not for changes of only wording, color or spacing. The pull request then says "N/A" and why.
 - **How:** `npm run record -- "name of a browser test"` replays that test, films everyone in it, each in the size of their screen, and marks where they click. If no browser test goes through the changed steps, the same pull request adds one.
+- **What they show** is written above the videos of each test, as a short list in the order it happens. The test says it itself, with `shows('…')` before each part, so it is still right when the videos are made again. The command refuses a test that says nothing.
 - **Where:** in the description of the pull request, uploaded with the GitHub CLI. Git holds no videos.
 - **After every push,** whoever pushed runs the command again. It replaces the earlier videos in the description, and names the commit. It refuses to run if something is not pushed yet.
 - For a corrected mistake, only the corrected steps are shown. The test that failed before proves the mistake.
@@ -22,6 +23,7 @@ Tests show that a changed journey works, but not what it is like for a teacher o
 
 - **Recording the screen by hand.** It can show anything, but differs each time, and has to be done again after every push.
 - **Scripts only for showing a journey,** with pauses and captions. Nicer to watch, but one more thing to keep working next to the tests.
+- **Writing what a video shows in the pull request, or after the command.** It could speak of this change only, but would have to be written again, or checked, after every push.
 - **GitHub makes the videos.** Nobody could forget them. But the job that may write to pull requests runs no code from them ([0010](0010-coverage-of-all-tests.md)), and it would have to be told which test to film.
 - **Videos in Git, or in a release.** Each set is larger than the whole repository, or is kept in a place of its own that needs tidying up.
 - **Before and after.** The test stops halfway in the old code, so the first video would too.

@@ -17,14 +17,22 @@ const MAX_MB = 10; // GitHub takes no larger video
 export const filming = (size: BrowserContextOptions['viewport']): BrowserContextOptions =>
   (process.env.RECORD && size ? { recordVideo: { dir: process.env.RECORD, size, showActions: { style: { title: 'display: none', highlight: 'outline: 3px solid #e8590c' } } } } : {});
 
-/** What one test left; tests/site.ts writes it. */
-export interface Filmed { test: string; videos: { who: string; file: string }[] }
+/** What one test left; tests/site.ts writes it. `shows` is what the test says about itself, in the order it happens. */
+export interface Filmed { test: string; shows: string[]; videos: { who: string; file: string }[] }
 
-/** The part of the description with the videos. gh puts the uploaded video in place of each `![](file)`. */
-export const section = (filmed: Filmed[], commit: string) => [
-  `Recorded at ${commit}, with made-up data.`,
-  ...filmed.flatMap(({ test, videos }) => [`**${test}**`, ...videos.flatMap(({ who, file }) => [who, `![](${file})`])]),
-].join('\n\n');
+/** The part of the description with the videos, and what to look for in them. gh puts the uploaded video in place of each `![](file)`. */
+export function section(filmed: Filmed[], commit: string) {
+  const silent = filmed.filter(({ shows }) => !shows.length).map(({ test }) => `"${test}"`);
+  if (silent.length) throw new Error(`A reviewer cannot tell what these tests show: ${silent.join(', ')}. Say it in the test, before each part: shows('Student 1 confirms a seat')`);
+  return [
+    `Recorded at ${commit}, with made-up data.`,
+    ...filmed.flatMap(({ test, shows, videos }) => [
+      `### ${test}`,
+      shows.map((what, i) => `${i + 1}. ${what}`).join('\n'),
+      ...videos.flatMap(({ who, file }) => [`**${who}**`, `![](${file})`]),
+    ]),
+  ].join('\n\n');
+}
 
 /** The description with only the newest videos in it. The rest stays as it is. */
 export function withRecording(body: string, videos: string) {
