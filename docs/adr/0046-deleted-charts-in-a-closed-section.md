@@ -1,4 +1,4 @@
-# 0045: Deleted charts are in a section that starts closed
+# 0046: Deleted charts are in a section that starts closed
 
 - **Status:** Accepted, 2026-12-30
 - **Decided by:** The user, in chat (Spec v14, Q32). That it is a closed section on the same page, by Claude

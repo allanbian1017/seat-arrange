@@ -1,4 +1,4 @@
-# 0044: Moving a student onto a taken seat asks first
+# 0045: Moving a student onto a taken seat asks first
 
 - **Status:** Accepted, 2026-12-30
 - **Decided by:** The user asked in chat for a question before seats are swapped (Spec v14, Q31). That it covers every taken seat, and is one question together with the one about locks, by Claude

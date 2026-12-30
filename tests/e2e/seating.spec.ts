@@ -1,6 +1,6 @@
 /* Arranging a class, from a pasted list to the PDF. R numbers are requirements in docs/seating-chart-spec.md. */
 import { readFileSync } from 'node:fs';
-import { expect, listOf, openChart, openSeated, pasteList, room, save, seatAt, test } from '../site.ts';
+import { expect, listOf, openChart, openSeated, pasteList, room, save, seatAt, shows, test } from '../site.ts';
 
 test('from pasted list to PDF', { tag: '@smoke' }, async ({ page, teacher }) => {
   await openChart(page, teacher);
@@ -46,6 +46,7 @@ test('dragging to an empty seat, then back to the list', async ({ page, teacher 
 test('a student from the list replaces whoever is in the seat', async ({ page, teacher }) => {
   await openSeated(page, teacher, 2);
   await pasteList(page, listOf(3));
+  shows(page, 'Student 3 has no seat. The teacher drags them onto the seat of student 1, and the page asks first');
   await page.locator('.waiting .person').dragTo(await seatAt(page, 5, 0)); // R5
   await expect(page.locator('#ask-text')).toHaveText('3 S3 會坐到 1 S1 的座位，1 S1 會移回「未入座」名單。要取代嗎？'); // R70
   await page.locator('#ask-yes').click();
@@ -67,12 +68,14 @@ test('swapping two students asks first, and moving to an empty seat does not', a
   await openSeated(page, teacher, 3);
   const before = await room(page);
   const first = await seatAt(page, 5, 0);
+  shows(page, 'The teacher drags student 1 onto the seat of student 2. The page asks first, and after "cancel" nobody has moved');
   await first.dragTo(await seatAt(page, 5, 1));
   await expect(page.locator('#ask-text')).toHaveText('1 S1 和 2 S2 會對調座位。要對調嗎？');
   await page.locator('#ask-no').click();
   await expect(page.locator('#ask')).toHaveCount(0);
   expect(await room(page)).toEqual(before);
 
+  shows(page, 'The same by clicking one student, then the other. This time the teacher agrees, and the two swap');
   await first.click(); // the same by clicking one student, then the other
   await (await seatAt(page, 5, 1)).click();
   await page.keyboard.press('Escape');
@@ -83,6 +86,7 @@ test('swapping two students asks first, and moving to an empty seat does not', a
   await expect(page.locator('#ask')).toHaveCount(0);
   expect((await room(page))[5]!.slice(0, 3)).toEqual(['2', '1', '3']);
 
+  shows(page, 'Moving student 2 to an empty seat does not ask');
   await first.dragTo(await seatAt(page, 0, 0));
   await expect(page.locator('#ask')).toHaveCount(0);
   expect((await room(page))[0]![0]).toBe('2');

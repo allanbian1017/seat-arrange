@@ -1,12 +1,15 @@
 /* Shared by the browser tests: the page under test, and short names for what teachers do on it. */
 import { type ChildProcess, spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test as base, type BrowserContext, type BrowserContextOptions, expect, type Page } from '@playwright/test';
+import { test as base, type BrowserContext, type BrowserContextOptions, expect, type Page, type TestInfo } from '@playwright/test';
 import { type ChartAnswer, contentOf } from '../src/api.ts';
 import { newPlan, type Plan } from '../src/core.ts';
 import { answers, freePort } from '../scripts/firestore.ts';
 import { serveWebsite } from '../scripts/hosting.ts';
+import { type Filmed, filming } from '../scripts/record.ts';
 
 export { expect };
 
@@ -78,26 +81,48 @@ export class Site {
 
 let teachers = 0;
 
-/** Records which of the website's code runs on a page, if COVERAGE says where to. Only Chromium can. */
+const told = new WeakMap<Page, string[]>();
+/** Says what happens next on this page, for whoever watches its video (npm run record). */
+export const shows = (page: Page, what: string) => { told.set(page, [...told.get(page) ?? [], what]); };
+
+/** Whose screen a video shows. */
+function whose(page: Page) {
+  const width = page.viewportSize()?.width ?? 0;
+  const device = width < 600 ? 'phone' : width < 1100 ? 'tablet' : 'computer';
+  return `${new URL(page.url()).pathname.startsWith('/c/') ? 'Student' : 'Teacher'}, ${device}`;
+}
+
+/** Records which of the website's code runs on a page, if COVERAGE says where to. Only Chromium can.
+ * If RECORD is set, it lists the videos of the test instead. */
 class Recorder {
   private readonly pages: Page[] = [];
   private readonly outputDir: string | undefined;
-  constructor(browserName: string) { this.outputDir = browserName === 'chromium' ? process.env.COVERAGE : undefined; }
+  private readonly test: TestInfo;
+  constructor(browserName: string, info: TestInfo) {
+    this.outputDir = browserName === 'chromium' ? process.env.COVERAGE : undefined;
+    this.test = info;
+  }
 
   async add(page: Page) {
-    if (!this.outputDir) return;
-    await page.coverage.startJSCoverage({ resetOnNavigation: false });
+    if (this.outputDir) await page.coverage.startJSCoverage({ resetOnNavigation: false });
     this.pages.push(page);
   }
   /** Pages must still be open. */
   async save() {
+    const pages = this.pages.splice(0);
+    if (process.env.RECORD) await this.list(pages.filter((page) => page.url() !== 'about:blank'), process.env.RECORD);
     if (!this.outputDir) return;
-    const recorded = (await Promise.all(this.pages.splice(0).map((page) => page.coverage.stopJSCoverage()))).flat()
+    const recorded = (await Promise.all(pages.map((page) => page.coverage.stopJSCoverage()))).flat()
       .filter(({ url }) => /\/assets\/(?!xlsx|cpexcel)/.test(url)) // the Excel reader is not ours
       .map((script) => ({ ...script, url: `http://site${new URL(script.url).pathname}` })); // the port differs per worker
     if (!recorded.length) return;
     const { MCR } = await import('monocart-coverage-reports');
     await MCR({ outputDir: this.outputDir, logging: 'error' }).add(recorded);
+  }
+  private async list(pages: Page[], folder: string) {
+    if (!pages.length) return;
+    const videos = await Promise.all(pages.map(async (page) => ({ who: whose(page), file: basename(await page.video()!.path()), shows: told.get(page) ?? [] })));
+    writeFileSync(join(folder, `${this.test.testId}.json`), JSON.stringify({ test: this.test.title, videos } satisfies Filmed));
   }
 }
 
@@ -115,17 +140,17 @@ export const test = base.extend<{
     await site.end();
   }, { scope: 'worker' }],
   baseURL: async ({ site }, use) => use(site.url),
-  recorder: [async ({ page, browserName }, use) => {
-    const recorder = new Recorder(browserName);
+  recorder: [async ({ page, browserName }, use, info) => {
+    const recorder = new Recorder(browserName, info);
     await recorder.add(page);
     await use(recorder);
     await recorder.save();
   }, { auto: true }],
   /** Opens a browser for another person, who shares nothing with `page`. */
-  someoneElse: async ({ browser, baseURL, recorder }, use) => {
+  someoneElse: async ({ browser, baseURL, viewport, recorder }, use) => {
     const contexts: BrowserContext[] = [];
     await use(async (device = {}) => {
-      const context = await browser.newContext({ ...device, baseURL: baseURL! });
+      const context = await browser.newContext({ ...device, ...filming(device.viewport ?? viewport), baseURL: baseURL! });
       contexts.push(context);
       const page = await context.newPage();
       await recorder.add(page);

@@ -12,6 +12,9 @@ playwright-report/
 # Made by npm run test:coverage
 coverage/
 
+# Made by npm run record
+recordings/
+
 # Made by make lint in server/
 server/.bin/
 

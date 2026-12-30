@@ -1,5 +1,5 @@
 /* Signing in, saving to the account, locks and the class list. R numbers are in docs/student-seat-choice-spec.md. */
-import { ADMIN, api, comeBack, expect, listOf, openChart, openSeated, pasteList, room, save, seatAt, signIn, test } from '../site.ts';
+import { ADMIN, api, comeBack, expect, listOf, openChart, openSeated, pasteList, room, save, seatAt, shows, signIn, test } from '../site.ts';
 
 test('signing in, and being refused', { tag: '@smoke' }, async ({ page, teacher }) => {
   await page.goto('/');
@@ -44,6 +44,7 @@ test('signing in with Google sends its token to the server once', async ({ site,
 test('several charts: make, name, delete and restore', async ({ page, teacher }) => {
   await signIn(page.context(), teacher);
   await page.goto('/');
+  shows(page, 'The teacher makes two charts');
   for (const name of ['三年甲班', '三年乙班']) { // R19
     await page.locator('#new-chart').click();
     await page.locator('#title').fill(name);
@@ -51,11 +52,13 @@ test('several charts: make, name, delete and restore', async ({ page, teacher })
     await page.locator('#my-charts').click();
   }
   await expect(page.locator('#charts a')).toHaveText(['三年乙班', '三年甲班']);
+  shows(page, 'The teacher deletes one of them. It is gone from the list, and only the closed line "Deleted charts" is left');
   await page.getByRole('button', { name: '刪除「三年甲班」' }).click();
   await page.locator('#ask-yes').click();
   await expect(page.locator('#charts a')).toHaveText(['三年乙班']);
   const restore = page.getByRole('button', { name: '還原「三年甲班」' });
   await expect(restore).toBeHidden(); // R50: out of sight until the teacher opens the section
+  shows(page, 'The teacher opens that line on purpose, restores the chart, and opens it');
   await page.getByText('已刪除的座位表', { exact: true }).click();
   await restore.click();
   await expect(page.locator('#charts a')).toHaveCount(2);
