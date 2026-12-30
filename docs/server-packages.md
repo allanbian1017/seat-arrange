@@ -52,8 +52,8 @@ A test (`TestPackagesKeepToTheirLayer` in [`packages_test.go`](../server/package
 
 1. **Define it in `domain/`,** in the file for its topic: what goes in, what comes out, and a method on the interface. Nothing works yet, but the feature can already be discussed.
 2. **Make the mocks:** `make mocks` in `server/`.
-3. **Implement it** in `usecase/`, and in `repo/` if it needs a new query. Test each by itself.
-4. **Add the address** in `handler/`, and test it with a mock of the use case.
+3. **Implement it** in `usecase/`, and in `repo/` if it needs a new query. Verify the business rules and persistence contract at the simplest reliable layer.
+4. **Add the address** in `handler/`. Test meaningful HTTP contracts with a mock of the use case where an equivalent higher-level test does not already cover them.
 
 ## One request, from start to end
 
@@ -124,6 +124,8 @@ These bend the usual textbook layers, on purpose:
 - The JWT that keeps a teacher signed in is made in `usecase/access.go`, not in `service/`. It is a calculation with our own key, and calls nobody.
 
 ## Tests
+
+Choose tests by behavior and risk (ADR [0043](adr/0043-evidence-driven-verification.md)), not by a requirement to test every method or layer separately. The table describes the available test boundaries; keep database integration tests and meaningful contract assertions.
 
 | Tests in | Show | With |
 |---|---|---|

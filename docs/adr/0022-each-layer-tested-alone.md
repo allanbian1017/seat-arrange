@@ -1,6 +1,6 @@
 # 0022: Each layer of the server is tested alone, with mocks
 
-- **Status:** Accepted, 2026-12-24. Adds to [0011](0011-tests-on-the-real-server.md), which stays in force for the database and the whole server
+- **Status:** Accepted, 2026-12-24. Adds to [0011](0011-tests-on-the-real-server.md), which stays in force for the database and the whole server. Requiring separate tests for each layer is superseded by [0043](0043-evidence-driven-verification.md); the test boundaries and tools remain valid.
 - **Decided by:** The user, in the review of the pull request, for the tests of each layer and for `testify/mock`. What stays on Firestore, and making the mocks with `mockery`, by Claude
 
 ## Context
