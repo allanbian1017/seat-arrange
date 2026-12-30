@@ -46,7 +46,7 @@ Do your best to turn every comment on a pull request into a deterministic check,
 
 ## Coding Conventions
 
-- Server: Go 1.27 (older versions fetch it by themselves), with Gin, in the style of [Uber's guide](https://github.com/uber-go/guide/blob/master/style.md). Define the interface and its types first, then implement them. One file for each topic, with the same name in every layer; the name says what the file is for. Test each layer alone: handlers and use cases with mocks, `repo/` on Firestore. Write several cases as a table, each with a name. In `handler/`, name the types of requests `…Req` and of answers `…Resp`. Make each part with a `New…` function, and keep its fields private. Handlers decide nothing, and use cases know neither HTTP nor Firestore. A fixed set of values is an enum with `String()`, and with `Parse…` if it is stored; the database and the pages get the word (ADR 0032). Types in `domain/` have no `firestore` tags: `repo/` has a `…Model` for each document (ADR 0034). Deleting only marks a record; never erase one (ADR 0030). Use cases ask the clock they were made with, once, and take no time as input (ADR 0028). Read JSON with `read`, not Gin's binding. Never log a class link, a code or a name, so leave Gin's logger out.
+- Server: Go 1.27 (older versions fetch it by themselves), with Gin, in the style of [Uber's guide](https://github.com/uber-go/guide/blob/master/style.md). Define the interface and its types first, then implement them. One file for each topic, with the same name in every layer; the name says what the file is for. Choose tests by what they prove (ADR 0043): fast ones with mocks for rules, refusals and answers in `usecase/` and `handler/`, and `repo/` on Firestore. Write several cases as a table, each with a name. In `handler/`, name the types of requests `…Req` and of answers `…Resp`. Make each part with a `New…` function, and keep its fields private. Handlers decide nothing, and use cases know neither HTTP nor Firestore. A fixed set of values is an enum with `String()`, and with `Parse…` if it is stored; the database and the pages get the word (ADR 0032). Types in `domain/` have no `firestore` tags: `repo/` has a `…Model` for each document (ADR 0034). Deleting only marks a record; never erase one (ADR 0030). Use cases ask the clock they were made with, once, and take no time as input (ADR 0028). Read JSON with `read`, not Gin's binding. Never log a class link, a code or a name, so leave Gin's logger out.
 - Runtime/toolchain: Node 24+, TypeScript (`strict`, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `allowImportingTsExtensions` — include `.ts` extensions on relative imports).
 - Keep all UI wording in `src/i18n.ts` in both Traditional Chinese and English.
 - Consult `docs/` specs before changing user-facing behavior.
@@ -67,3 +67,9 @@ Run relevant checks before finishing a change:
 - `npm test` — Full unit + server + Playwright test suite
 
 Note: `.husky/pre-commit` runs `lint`, `check`, `test:unit`, `test:smoke`, and the server's `lint` and `test` automatically for any commit touching non-doc files (commits touching only `docs/` or `*.md` skip it).
+
+### Choosing tests (ADR 0043)
+
+- Write the simplest reliable check that proves the behavior, and name the mistake it would catch. Rules, refusals and answers get a fast test; the database is tested on Firestore, and the most important journeys in the browser. A handler that only passes a request on needs no test of its own.
+- Remove a test only if another one would catch the same mistake.
+- Read the coverage report for changed code where a mistake would do harm. Do not add tests only to raise a number, or leave files out of the report. A missing check of important behavior blocks the merge.
