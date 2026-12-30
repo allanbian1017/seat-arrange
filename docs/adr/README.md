@@ -38,6 +38,7 @@ Why the site is built the way it is. Each record covers one decision, the choice
 | [0038](0038-qr-codes-read-back-in-tests.md) | Tests read the printed QR codes back | Accepted | 2026-12-29 |
 | [0040](0040-docker-compose-for-trying-the-site.md) | Docker Compose runs the site for trying it out | Accepted | 2026-12-30 |
 | [0041](0041-own-link-enters-the-code.md) | A student's own link enters the code | Accepted | 2026-12-30 |
+| [0042](0042-teacher-locks-one-student.md) | The teacher locks one student with the lock that turns use | Accepted | 2026-12-30 |
 
 **Decided by** in each record says who made the choice: the user in chat, the plan where Spec v8 leaves the choice to it (its `[Delegated]` line), or Claude for choices made while building.
 

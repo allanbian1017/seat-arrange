@@ -1,6 +1,6 @@
 # Student seat choice — implementation plan
 
-Plan for [Spec v12 · 5324ba16](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Nothing here is built yet.
+Plan for [Spec v13 · 08bee737](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Nothing here is built yet.
 
 **In short:** a Go server on one small, always-on Google machine keeps its data in Firestore, a NoSQL database. The React website is separate: only files, which Cloudflare serves for free. The machine and database fit Google's free tier, but the machine's internet address does not, so expect **about US$3.65 a month**. The work is seven pull requests. The first six can be built and tested on this computer without a Google Cloud account, but an early trial at the school after step 3 is worth doing.
 
@@ -256,7 +256,7 @@ teachers ──< charts ──< rounds          one teacher has many charts;
 | `frontAtTop` | yes/no | |
 | `students` | list of `{id, no, name}`, up to 500 | `id` is unique in the chart. `no` may repeat (C5) |
 | `seats` | list of student `id` or empty, length `cols × rows` | Row by row from the front, as in `core.ts` today |
-| `locked` | list of student `id` | Arranged before turns, or chosen by the student. Each one must have a seat |
+| `locked` | list of student `id` | Locked by the teacher, arranged before turns, or chosen by the student. Each one must have a seat |
 | `allLocked` | yes/no | "Lock all seats" |
 | `revision` | number | Goes up by 1 on every change. A change by the teacher must name the current one (R26) |
 | `roundId` | text? | → `rounds`, the latest round |
@@ -397,6 +397,7 @@ Nothing changes for teachers, except that this is where the folder version ends 
 
   Deleted students leave their seats, and a locked one brings the usual warning (R9). Undo brings them back, and nothing changes in the account until the teacher clicks "save". The list cannot be changed while turns run or while all seats are locked (R42, R54).
 - `src/core.ts`: "seat by number", "shuffle" and "clear seats" leave locked students where they are (R8). A new `lockedMoved(before, after)` lists locked students a change would move or unseat, so one check covers moving by hand, a smaller room and a new class list (R9). It compares row and column, because seat positions in the list change with the room's width even when nobody moves.
+- Lock and unlock one selected student, without a question, because undo takes it back (R69, [0042](adr/0042-teacher-locks-one-student.md)).
 - Lock and unlock all seats, with a warning before unlocking. While locked, every tool that could move someone is off, including undo and the class list (R54).
 
 **Done when** one test signs in on two "computers", saves on one, and sees the other refresh, or be refused if it has unsaved changes. Another adds, deletes, undoes and clears students, including one in a locked seat.
@@ -467,7 +468,7 @@ For phones, tablets and computers.
 |---|---|
 | 1 React | None new. Everything teachers can do today keeps working |
 | 2 Server and database | R17, R20, R26, R28, R49, R50 (deletion), R52 (sign-out, charts), R53, R67 |
-| 3 Accounts, saving, locks | R8, R9, R18, R19, R25, R31, R32 (locks), R33, R50, R51, R54, R56 to R59, R67 (unsaved changes) |
+| 3 Accounts, saving, locks | R8, R9, R18, R19, R25, R31, R32 (locks), R33, R50, R51, R54, R56 to R59, R67 (unsaved changes), R69 |
 | 4 Turns on the server | R1 to R7, R10 to R13, R21, R23, R24, R27, R32 (turns), R34, R35, R38, R40 to R48, R52 (turns), R62, R66, R68 |
 | 5 Teacher's side of turns | R14 to R16, R22 (slips), R29, R30, R36, R37, R39, R55, R64 (slips) |
 | 6 Student page | R3, R13, R22 (period), R24, R35, R40, R46 as the student sees them, R60, R61, R63 to R65, R68 |
@@ -481,6 +482,6 @@ For phones, tablets and computers.
 - **Cloudflare or internet trouble:** if students cannot reach a server that is still working, it cannot tell, and periods keep running. The teacher can end the turns and start a new round.
 - **Distance:** each request travels to Oregon and back, so expect a short delay of a fraction of a second. The trial will show how it feels.
 - **Commits:** the checks before each commit will also start the Go server and the local database, so they need Go and Java and take a little longer.
-- **The seating chart spec** still says charts stay in the browser and are saved automatically. Spec v12 replaces those points. I suggest a new version of it after launch.
+- **The seating chart spec** still says charts stay in the browser and are saved automatically. Spec v13 replaces those points. I suggest a new version of it after launch.
 
 Sources: [Google sign-in and email addresses](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) · [shortuuid](https://github.com/lithammer/shortuuid) · [Google free tier](https://docs.cloud.google.com/free/docs/free-cloud-features) · [internet addresses and traffic](https://cloud.google.com/vpc/network-pricing) · [Firestore prices](https://cloud.google.com/firestore/pricing) · [Cloud Run prices](https://cloud.google.com/run/pricing) · [Firestore data model](https://firebase.google.com/docs/firestore/data-model) · [Firestore document size](https://docs.cloud.google.com/firestore/native/docs/storage-size) · [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/)

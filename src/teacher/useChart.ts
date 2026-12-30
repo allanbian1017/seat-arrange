@@ -157,6 +157,8 @@ export function useChart(start: ChartAnswer) {
     change,
     pick,
     takeOff,
+    setLocked: (who: Student, on: boolean) =>
+      change(Core.setLocked(plan, who.id, on), (words) => (on ? words.nowLocked : words.nowUnlocked)(label(who))),
     seatStudent,
     tweak: (next: Partial<Pick<Plan, 'title' | 'frontAtTop'>>) => { if (why !== 'turns' && !behind) dispatch({ do: 'tweak', next }); },
     undo: () => { if (!frozen) dispatch({ do: 'undo' }); },

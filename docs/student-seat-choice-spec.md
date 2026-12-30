@@ -1,4 +1,4 @@
-# Student seat choice in priority order — Spec v12 · 5324ba16
+# Student seat choice in priority order — Spec v13 · 08bee737
 
 ## Spec
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | Behavior | Anyone who opens the site can use every tool, on the chart saved in that browser (file "src/app.ts") | Only signed-in teachers can use the tools, and their charts are saved in their account. Selected students choose first on their own devices, then the teacher seats the rest |
 | Interaction | One screen with every tool (file "src/app.ts") | The teacher signs in with Google, then uses that screen and chooses the students there; students open a class link, enter a private code and choose only their own seat |
-| Business logic | No order between students and no locked seats (file "src/core.ts") | One turn at a time in fixed periods of equal length, between an opening and a closing time the teacher sets; arranged and chosen seats are locked; turns can start only while the teacher has not locked all seats |
+| Business logic | No order between students and no locked seats (file "src/core.ts") | One turn at a time in fixed periods of equal length, between an opening and a closing time the teacher sets; arranged and chosen seats are locked, and the teacher can lock others by hand; turns can start only while the teacher has not locked all seats |
 
 **Requirements**
 1. When a selected student has not chosen a seat yet → the students after them cannot choose, unless that student's time runs out (source: request, Q2)
@@ -79,6 +79,7 @@
 66. When the server was stopped, for however long → no period, opening time or closing time changes by itself. A student who lost their time because of it can ask the teacher, who sets a later closing time, starts new turns or seats them by hand (source: Q28)
 67. [Proposed] When a teacher has been signed in for 12 hours → they have to sign in again. Unsaved changes stay on the open page meanwhile
 68. When a student changes the time on their own device → it makes no difference. Only the server's clock decides whose period it is, and a seat chosen outside the student's period is refused (source: answer "User, PR #5 review 2026-12-24")
+69. When the teacher selects a student who has a seat → they can lock that seat, or unlock it. The one-click tools leave a locked student alone, and changing the seat by hand asks first, as for seats that students chose. It is saved with the chart, and undo takes it back (source: Q30)
 
 **Constraints**
 1. The site has no server today. Each chart is saved only in the browser that made it (source: file "README.md", file "src/app.ts")
@@ -190,4 +191,5 @@ Flow:
 - Q27 [Decided] Deleting only marks a record as deleted. Nothing is erased from the database, for charts and for removed teachers alike (source: answer "User, chat 2026-12-28")
 - Q28 [Decided] Opening times, closing times and periods stay as they were set when the server stops. Nothing recovers by itself; the student asks the teacher (source: answer "User, chat 2026-12-29")
 - Q29 [Decided] Codes are shown without spaces, because those confuse students. The teacher can copy a student's code, or a link with the code in it, so that the student does not have to enter it (source: answer "User, chat 2026-12-30")
+- Q30 [Decided] The teacher can lock single students by hand, not only all seats at once (source: answer "User, chat 2026-12-30")
 - [Delegated] Other server technology, how codes are stored and checked, how student pages learn that a turn has opened, and the exact look of the student screen and slips, within the rules above

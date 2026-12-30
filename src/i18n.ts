@@ -45,6 +45,10 @@ const zh = {
   studentPicked: (who: string) => `已選取 ${who}，請選擇座位。`,
   seatPicked: (seat: string) => `已選取${seat}的空位，請選擇學生。`,
   takeOff: '移出座位',
+  lockSeat: '鎖定座位',
+  unlockSeat: '解除鎖定',
+  nowLocked: (who: string) => `已鎖定 ${who} 的座位。隨機排座、依學號排座和清空座位都不會移動這位學生。`,
+  nowUnlocked: (who: string) => `已解除 ${who} 的座位鎖定。`,
   cancel: '取消',
   filled: (n: number, total: number) => `共 ${total} 個座位，已入座 ${n} 人。拖曳學生即可移動或對調座位。`,
   seatCount: (n: number) => `共 ${n} 個座位`,
@@ -94,7 +98,7 @@ const zh = {
 
   lockAll: '鎖定所有座位',
   unlockAll: '解除鎖定',
-  unlockAsk: '解除鎖定後，學生的座位又可以移動。學生自選或預先安排的座位仍會保留鎖定。要解除嗎？',
+  unlockAsk: '解除鎖定後，學生的座位又可以移動。個別鎖定、學生自選或預先安排的座位仍會保留鎖定。要解除嗎？',
   allLockedNow: '所有座位已鎖定。解除鎖定後才能移動學生或變更名單。',
   andLocked: '，已鎖定',
   lockedMove: (names: string[], n: number) =>
@@ -328,6 +332,10 @@ const en: Words = {
   studentPicked: (who: string) => `${who} selected. Choose a seat.`,
   seatPicked: (seat: string) => `Empty seat at ${seat} selected. Choose a student.`,
   takeOff: 'Take off seat',
+  lockSeat: 'Lock seat',
+  unlockSeat: 'Unlock seat',
+  nowLocked: (who: string) => `The seat of ${who} is locked. Shuffling, seating by number and clearing seats leave this student there.`,
+  nowUnlocked: (who: string) => `The seat of ${who} is unlocked.`,
   cancel: 'Cancel',
   filled: (n: number, total: number) => `${n} of ${count(total, 'seat')} filled. Drag a student to move or swap.`,
   seatCount: (n: number) => count(n, 'seat'),
@@ -377,7 +385,7 @@ const en: Words = {
 
   lockAll: 'Lock all seats',
   unlockAll: 'Unlock seats',
-  unlockAsk: 'After unlocking, students can be moved again. Seats that students chose, or that were arranged before their turns, stay locked. Unlock?',
+  unlockAsk: 'After unlocking, students can be moved again. Seats that you locked one by one, that students chose, or that were arranged before their turns, stay locked. Unlock?',
   allLockedNow: 'All seats are locked. Unlock them to move students or change the class list.',
   andLocked: ', locked',
   lockedMove: (names: string[], n: number) =>

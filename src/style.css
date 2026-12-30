@@ -192,7 +192,7 @@ main.with-turns { grid-template-columns: 240px minmax(0, 1fr) 320px; }
 
 .foot { min-height: 60px; }
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex: 1; min-height: 36px; }
-#status-actions { display: flex; gap: 8px; }
+#status-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Dialogs */
 dialog {

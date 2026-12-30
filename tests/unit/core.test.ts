@@ -174,6 +174,17 @@ test('lockedMoved finds every locked student a change would move', () => { // R9
   assert.deepEqual(names(C.removeStudents(p, new Set([id(1), id(2)]))), ['1']);
 });
 
+test('one student can be locked and unlocked', () => { // R69
+  const p = lockedPlan(13, 1);
+  const [one, two] = p.students.map((s) => s.id) as [string, string];
+  const both = C.setLocked(p, two, true);
+  assert.deepEqual(both.locked, [one, two]);
+  assert.deepEqual(C.setLocked(both, two, true).locked, [one, two]); // not twice
+  assert.deepEqual(C.setLocked(both, one, false).locked, [two]);
+  assert.deepEqual(both.seats, p.seats);
+  assert.deepEqual(C.setLocked(p, p.students[12]!.id, true).locked, [one]); // 13 has no seat
+});
+
 test('losing a seat ends the lock', () => {
   const p = lockedPlan(4, 1, 2);
   const [one, two] = p.locked;
