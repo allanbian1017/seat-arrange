@@ -1,0 +1,39 @@
+# The whole site on this computer, for trying it out. It needs only Docker. Run: docker compose up --build
+# Then open http://localhost:5173 and sign in as admin@school.example. The database is empty at every start.
+# Never for the real site: here anyone can sign in as anyone. So every port is open to this computer alone, which
+# tests/unit/compose.test.ts checks. See docs/adr/0040-docker-compose-for-trying-the-site.md
+name: seats
+
+services:
+  database: # no port: only the server uses it
+    build: ./database
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 1s
+      timeout: 2s
+      retries: 60
+
+  server:
+    build: ./server
+    depends_on:
+      database:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ADDRESS: 0.0.0.0:8080
+      WEB_ORIGIN: http://localhost:5173
+      FIRESTORE_EMULATOR_HOST: database:8080
+      GOOGLE_CLOUD_PROJECT: dev
+      DEV_SIGN_IN: "1"
+      ADMIN_EMAIL: admin@school.example
+
+  website:
+    build: .
+    init: true # so that Node stops at once
+    depends_on:
+      - server
+    ports:
+      - "127.0.0.1:5173:5173"
+    environment:
+      VITE_API_ORIGIN: http://localhost:8080

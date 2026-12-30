@@ -14,6 +14,13 @@ test('addresses that share a page', () => {
   assert.equal(pageOf(redirects, '/sign-in'), '/sign-in');
 });
 
+test('a page finds its program at every address that shows it', () => {
+  for (const page of ['index', 'sign-in', 'student']) {
+    const [, src = ''] = /<script type="module" src="([^"]*)"/.exec(read(`${page}.html`)) ?? [];
+    assert.match(src, /^\/\w/, `${page}.html: begin the address with "/", or npm run dev looks for it in /c/ on a class link`);
+  }
+});
+
 test('only the sign-in page may contact Google', () => {
   assert.match(policy('/sign-in'), /script-src 'self' https:\/\/accounts\.google\.com/);
   assert.equal(headersOf(headers, '/sign-in').get('Cross-Origin-Opener-Policy'), 'same-origin-allow-popups');
