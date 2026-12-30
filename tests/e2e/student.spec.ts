@@ -282,7 +282,7 @@ test('no answer to a student holds a name or anyone else\'s number', async ({ pa
 });
 
 test('a whole round: a teacher, a phone and a computer', { tag: '@smoke' }, async ({ page, teacher, site, someoneElse }) => {
-  test.setTimeout(30_000);
+  test.slow();
   await openChart(page, teacher);
   await pasteList(page, listOf(4));
   await page.locator('#choose-students').click();

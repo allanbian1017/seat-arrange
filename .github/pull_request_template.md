@@ -28,3 +28,13 @@ Omit this section if no tickets qualify.
 
 <!-- Exact automated commands run, pass/fail results, and tested head SHA. -->
 <!-- For assigned feature ACs, map each ID to its proving check and observed status; list Deviations or None. -->
+
+## User-flow recording
+
+<!-- Needed when a teacher or student does something different, or gets a different result (ADR 0044).
+After each push, run: npm run record -- "name of the browser test that shows it"
+It puts the newest videos between the two lines below. If no browser test shows the change, write one first.
+Not for changes of only wording, color or spacing: then write "N/A" and why. -->
+
+<!-- recording:start -->
+<!-- recording:end -->
