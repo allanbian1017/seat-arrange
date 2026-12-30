@@ -4,7 +4,7 @@ import { devices, type Page } from '@playwright/test';
 import type { ChartAnswer } from '../../src/api.ts';
 import { languages } from '../../src/i18n.ts';
 import { periodText } from '../../src/time.ts';
-import { api, comeBack, confirmSeat, enterCode, expect, fromServer, listOf, openChart, pasteList, room, type Site, startTurns, test, type Turns } from '../site.ts';
+import { api, comeBack, confirmSeat, enterCode, expect, fromServer, listOf, openChart, pasteList, room, shows, type Site, startTurns, test, type Turns } from '../site.ts';
 
 /** The teacher does something to the running turns, with the newest chart on screen. */
 async function change(site: Site, { cookie, path }: Pick<Turns, 'cookie' | 'path'>, what: string, body: object = {}) {
@@ -282,7 +282,8 @@ test('no answer to a student holds a name or anyone else\'s number', async ({ pa
 });
 
 test('a whole round: a teacher, a phone and a computer', { tag: '@smoke' }, async ({ page, teacher, site, someoneElse }) => {
-  test.setTimeout(30_000);
+  test.slow();
+  shows(page, 'The teacher adds four students and starts their turns');
   await openChart(page, teacher);
   await pasteList(page, listOf(4));
   await page.locator('#choose-students').click();
@@ -302,12 +303,13 @@ test('a whole round: a teacher, a phone and a computer', { tag: '@smoke' }, asyn
     await on.locator('#confirm').click();
   };
 
-  // Student 1 opens the page before the round and leaves it open. The seats appear by themselves.
+  shows(phone, 'Student 1 opens the page before the turns start. The seats appear by themselves');
   await phone.goto(`/c/${round!.link}#${one}`);
   await state(phone, 'waiting');
   await to(0);
   await comeBack(phone);
-  // The connection drops after the server has the seat, before the phone hears about it (R46)
+  shows(phone, 'The connection drops while student 1 confirms a seat. The page says it is not sure, and trying again works'); // R46
+  // The server has the seat already, but the phone does not hear about it
   await phone.route('**/confirm', async (route) => { await route.fetch(); await route.abort(); }, { times: 1 });
   await phone.route('**/status', (route) => route.abort());
   await pick(phone, 0);
@@ -316,36 +318,40 @@ test('a whole round: a teacher, a phone and a computer', { tag: '@smoke' }, asyn
   await state(phone, 'seated');
   await expect(phone.locator('#my-seat')).toHaveText('第 1 橫排第 1 直排');
   await phone.unroute('**/status');
+  shows(page, 'The seat of student 1 appears in the list');
   await comeBack(page);
   await expect(page.locator('#order li').first()).toContainText('已選第 1 橫排第 1 直排');
 
-  // Student 2 misses the first period, student 3 chooses, and student 4 misses both
+  shows(computer, 'Student 2 misses the first period and is told when the second chance is'); // R3
   await to(10);
   await enterCode(computer, round!.link, two);
   await state(computer, 'choosing');
   await to(20);
   await comeBack(computer);
-  await expect(computer.locator('h2')).toHaveText('你錯過了第一次的時段'); // R3
+  await expect(computer.locator('h2')).toHaveText('你錯過了第一次的時段');
   await expect(computer.locator('#period')).toContainText('–');
+  shows(phone, 'Student 3 confirms a seat, on the same phone');
   await phone.locator('#another').click();
   await phone.locator('#code').fill(three);
   await phone.locator('#enter').click();
   await pick(phone, 1);
   await state(phone, 'seated');
+  shows(computer, 'Student 2 confirms a seat in the second chance');
   await to(40); // the second chances start after the last student
   await comeBack(computer);
   await pick(computer, 7);
   await expect(computer.locator('#my-seat')).toHaveText('第 2 橫排第 1 直排');
 
-  // Student 4 picks a seat, but leaves the page open past the closing time
+  shows(phone, 'Student 4 picks a seat, but confirms it only after the closing time and does not get it'); // R24, R35
   await to(50);
   await enterCode(phone, round!.link, four);
   await state(phone, 'choosing');
   await phone.locator('[data-seat="8"]').click();
   await to(80);
   await phone.locator('#confirm').click();
-  await state(phone, 'closed'); // R24, R35
+  await state(phone, 'closed');
 
+  shows(page, 'The turns are over. The teacher sees who has no seat, seats student 4 and makes the PDF');
   await page.bringToFront();
   await comeBack(page);
   await expect(page.locator('#status')).toContainText('學生選位已結束。1 位學生沒有選位');
