@@ -20,7 +20,7 @@ Why the site is built the way it is. Each record covers one decision, the choice
 | [0014](0014-student-page-built-on-its-own.md) | The student page is a build of its own | Accepted; a code in the address only going to the box superseded by 0041 | 2026-12-24 |
 | [0020](0020-gin-and-layered-packages.md) | Gin, and the server divided into layers | Accepted; `model` and place of the interfaces superseded by 0021 | 2026-12-24 |
 | [0021](0021-domain-package-first.md) | Interfaces and models are defined first, in `domain` | Accepted; place of the database and Google interfaces superseded by 0024 | 2026-12-24 |
-| [0022](0022-each-layer-tested-alone.md) | Each layer of the server is tested alone, with mocks | Accepted; mandatory separate layer tests superseded by 0043 | 2026-12-24 |
+| [0022](0022-each-layer-tested-alone.md) | Each layer of the server is tested alone, with mocks | Accepted; separate tests of every layer superseded by 0043 | 2026-12-24 |
 | [0023](0023-golangci-lint-with-ubers-guide.md) | The server is checked by golangci-lint, with Uber's Go style guide | Accepted; npm commands superseded by 0031 | 2026-12-24 |
 | [0024](0024-one-file-for-each-topic.md) | One file for each topic, and each interface next to what it is about | Accepted | 2026-12-24 |
 | [0025](0025-website-and-api-apart.md) | The website and the API each have an address of their own | Accepted | 2026-12-24 |
@@ -39,7 +39,7 @@ Why the site is built the way it is. Each record covers one decision, the choice
 | [0040](0040-docker-compose-for-trying-the-site.md) | Docker Compose runs the site for trying it out | Accepted | 2026-12-30 |
 | [0041](0041-own-link-enters-the-code.md) | A student's own link enters the code | Accepted | 2026-12-30 |
 | [0042](0042-teacher-locks-one-student.md) | The teacher locks one student with the lock that turns use | Accepted | 2026-12-30 |
-| [0043](0043-evidence-driven-verification.md) | Evidence-driven verification and recordings of changed user flows | Accepted | 2026-12-30 |
+| [0043](0043-evidence-driven-verification.md) | Tests are chosen by what they prove, not one for each layer | Accepted | 2026-12-30 |
 
 **Decided by** in each record says who made the choice: the user in chat, the plan where Spec v8 leaves the choice to it (its `[Delegated]` line), or Claude for choices made while building.
 

@@ -1,30 +1,30 @@
-# 0043: Evidence-driven verification and recordings of changed user flows
+# 0043: Tests are chosen by what they prove, not one for each layer
 
-- **Status:** Accepted, 2026-12-30. Partly supersedes [0022](0022-each-layer-tested-alone.md) (requiring separate tests for each layer); keeps [0010](0010-coverage-of-all-tests.md) and [0012](0012-coverage-of-the-server.md) for the combined report
-- **Decided by:** Allan, in chat, for the principle and recordings of changed user flows
+- **Status:** Accepted, 2026-12-30. Supersedes the part of [0022](0022-each-layer-tested-alone.md) that asks for separate tests of every layer. Keeps [0010](0010-coverage-of-all-tests.md) and [0012](0012-coverage-of-the-server.md) for the coverage report, and the check in [0035](0035-review-remarks-become-checks.md) that some test runs every file
+- **Decided by:** The user, in chat, for choosing the simplest reliable check, and for the fast test where a slower one could prove the same. The details, by Claude
 
 ## Context
 
-The server has fast tests of its layers, tests against local Firestore, tests of the whole server and browser tests. A test of every method or mocked delegation can repeat a contract already proved elsewhere. Coverage shows which code ran, but not whether its behavior was checked. A passing assertion also does not show a reviewer how a changed teacher or student journey feels.
+The server has fast tests of its layers, tests on a local Firestore, tests of the whole server, and browser tests. A test for every method, or for a handler that only passes a request on, can repeat what another test already proves. Coverage shows which code ran, but not whether anything checked what it did.
 
 ## Decision
 
-- Choose the simplest reliable verification that proves the intended behavior and catches important regressions. Before adding a test, identify the meaningful defect it would catch.
-- Use unit tests for business rules, decisions, calculations, important edge cases and regressions where dependencies can be isolated. Test handler contracts such as authorization, request validation, cookies, response shape, privacy and error handling when that is the cheapest reliable check. Do not add tests merely to assert trivial delegation, mock call order or internal wording when the same behavior is already proved.
-- Use integration tests for real APIs, persistence, mapping, queries, transactions and concurrency; keep repo tests on local Firestore rather than mocking the database. Use representative end-to-end tests for critical user journeys.
-- Keep coverage reporting across all source files. Review changes in coverage and relevant uncovered code in the context of risk; do not add redundant tests or exclude code merely to improve the percentage. Missing verification of critical behavior is a reason to block merge. Coverage alone is neither proof of correctness nor a target. The existing CI zero-coverage-file check remains enforced until changed in a separate PR; do not bypass it.
-- Every feature or bug-fix PR that changes a teacher or student user flow must include a short screen recording of the affected journey, using representative synthetic data on the PR revision. For a reproducible UI bug, show before and after under matching conditions where safe and practical; explain any unavailable baseline. Prefer recording the relevant Playwright scenario rather than running a duplicate test. Link a reviewer-accessible recording in the PR, identify the scenario and tested commit, and disclose any recording limitation. Never use real student records, access codes or credentials. Backend-only or documentation changes without a changed user flow do not require a recording.
-- Recordings supplement, not replace, executable assertions. If a required recording or meaningful check is missing, explicitly leave it pending rather than claiming the PR is ready for review.
+- Choose the simplest reliable check that proves the intended behavior and catches important mistakes. Before adding a test, name the mistake it would catch.
+- **Rules, refusals and answers get a fast test,** also where a slower test could prove the same: business rules, calculations, edge cases, and what a handler promises, such as who is let in, checks of the request, cookies, the shape of the answer, privacy and errors.
+- **Slower tests are for what a fast one cannot show.** Reading, writing, searching, transactions and changes at the same moment are tested on a local Firestore, never with a mock of the database. Browser tests cover the journeys that matter most to teachers and students.
+- A handler or use case that only passes a request on needs no test of its own. Neither do the order of calls to a mock or the wording inside the program.
+- An existing test is removed only if another one proves the same and would catch the same mistake.
+- The coverage report is read for changed code where a mistake would do harm. It is no target: no tests only to raise a number, and no files left out of it. A missing check of important behavior blocks the merge.
+- CI still fails if no test runs anything of a file. Changing that needs a new record that supersedes that part of 0035.
 
 ## Other options
 
-- **Require a unit test for every method or layer change.** Easy to count, but may duplicate integration checks or lock in incidental implementation details.
-- **Use only E2E tests.** Fewer layers to maintain, but slower or less direct evidence of isolated rules, error responses and database invariants.
-- **Require a recording for every PR.** Reviewers gain little from a recording of an invisible change; recordings are required only for changed user flows.
-- **Use coverage as the sole merge gate.** Executed statements alone do not establish meaningful assertions or user outcomes.
+- **A test for every method or layer, as in 0022.** Easy to count, but it repeats other tests, and holds on to details of how the code is written.
+- **Prefer tests through the whole server, and add fast ones only for the rest.** Fewer tests and mocks, but slower runs, and a failure does not say which layer is wrong.
+- **Only browser tests.** One kind of test to keep up, but slow, and rare errors are hard to set up.
+- **A minimum coverage.** Code that ran is not code that was checked.
 
 ## Consequences
 
-- Existing critical unit and integration tests stay. Consolidate existing tests only when another surviving check proves the same behavior and would detect the same regression.
-- Agents must explain what their checks prove, and provide recordings when user journeys change. No new runner, recording dependency, CI configuration, coverage threshold or test deletion is introduced by this decision's documentation PR.
-- Reviewers can assess visible behavior directly while deterministic checks establish correctness.
+- Fewer tests that only repeat others. Whether a test is needed is now a judgement, so a pull request says what its tests prove.
+- The kinds of tests and their tools stay as 0022 describes them. This record removes no test and changes nothing in CI.

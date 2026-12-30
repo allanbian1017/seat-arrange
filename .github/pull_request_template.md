@@ -28,12 +28,3 @@ Omit this section if no tickets qualify.
 
 <!-- Exact automated commands run, pass/fail results, and tested head SHA. -->
 <!-- For assigned feature ACs, map each ID to its proving check and observed status; list Deviations or None. -->
-
-
-## User-flow recording
-
-<!-- Required if this feature or bug fix changes a teacher/student user flow (ADR 0043).
-Link a short, reviewer-accessible screen recording of the affected journey on the tested PR revision.
-State scenario and tested commit; for reproducible UI bugs show before/after when safe and practical.
-Use synthetic data only, and prefer recording the relevant Playwright scenario. The recording supplements test assertions.
-If required but unavailable, state the blocker and leave the PR not ready. Otherwise write N/A (no changed user flow). -->
