@@ -6,28 +6,34 @@ name: seats
 
 services:
   database: # no port: only the server uses it
-    build: { dockerfile: docker/database.Dockerfile }
+    build: ./database
     healthcheck:
-      test: [CMD, bash, -c, 'exec 3<>/dev/tcp/127.0.0.1/8080']
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
       interval: 1s
+      timeout: 2s
       retries: 60
 
   server:
-    build: { dockerfile: docker/server.Dockerfile }
-    depends_on: { database: { condition: service_healthy } }
-    ports: ['127.0.0.1:8080:8080']
+    build: ./server
+    depends_on:
+      database:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
     environment:
       ADDRESS: 0.0.0.0:8080
       WEB_ORIGIN: http://localhost:5173
       FIRESTORE_EMULATOR_HOST: database:8080
       GOOGLE_CLOUD_PROJECT: dev
-      DEV_SIGN_IN: '1'
+      DEV_SIGN_IN: "1"
       ADMIN_EMAIL: admin@school.example
 
   website:
-    build: { dockerfile: docker/website.Dockerfile }
+    build: .
     init: true # so that Node stops at once
-    depends_on: [server]
-    ports: ['127.0.0.1:5173:5173']
+    depends_on:
+      - server
+    ports:
+      - "127.0.0.1:5173:5173"
     environment:
       VITE_API_ORIGIN: http://localhost:8080

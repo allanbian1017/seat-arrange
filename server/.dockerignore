@@ -1,0 +1,8 @@
+# Only the program: anything else, such as settings and keys, stays out, and changing a test rebuilds nothing.
+*
+!go.mod
+!go.sum
+!**/*.go
+**/*_test.go
+conventions
+mocks

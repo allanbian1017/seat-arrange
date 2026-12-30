@@ -1,4 +1,4 @@
-# Only what the files in docker/ copy. Anything else, such as settings and keys, stays out unless it is named here.
+# For the website. Only what its Dockerfile copies: anything else, such as settings and keys, stays out.
 *
 !package.json
 !package-lock.json
@@ -6,5 +6,3 @@
 !vite.config.ts
 !scripts/hosting.ts
 !src
-!server
-server/.bin
