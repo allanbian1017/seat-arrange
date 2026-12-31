@@ -1,6 +1,6 @@
 # Student seat choice — implementation plan
 
-Plan for [Spec v14 · d91c40d9](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Everything here is built and tested on this computer. The Google Cloud and Cloudflare parts have not been run yet; [infra-setup-guide.md](infra-setup-guide.md) is the guide for that.
+Plan for [Spec v14 · d91c40d9](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Everything here is built and tested on this computer. The setup and deploy also succeeded on real Google Cloud and Cloudflare accounts. See the [hosting guide](infra-setup-guide.md).
 
 **In short:** a Go server on one small, always-on Google machine keeps its data in Firestore, a NoSQL database. The React website is separate: only files, which Cloudflare serves for free. The machine and database fit Google's free tier, but the machine's internet address does not, so expect **about US$3.65 a month**. The work is seven pull requests. The first six can be built and tested on this computer without a Google Cloud account, but an early trial at the school after step 3 is worth doing.
 
