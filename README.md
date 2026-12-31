@@ -93,6 +93,6 @@ Each `git commit` runs lint, type check, unit and server tests, and smoke tests 
 
 GitHub Actions (`.github/workflows/ci.yml`) runs all checks on pull requests and pushes to `main`, including hadolint on Dockerfiles and testing the Docker Compose stack. Failed browser tests upload `playwright-traces`, and passing runs publish combined coverage in the summary (and a PR comment on same-repo PRs).
 
-To record changed teacher or student flows for a PR, run `npm run record -- "name of a browser test"` after pushing. [Why, and when](docs/adr/0044-videos-of-changed-steps.md)
+A PR that visibly changes a page shows it. For changed teacher or student flows, run `npm run record -- "name of a browser test"` after pushing ([videos](docs/adr/0044-videos-of-changed-steps.md)); for a changed look that no video shows, add [screenshots](docs/adr/0049-screenshots-of-changed-looks.md).
 
 Git holds only source files (`node_modules` and `dist` are ignored). The Excel reader (SheetJS) is installed from `cdn.sheetjs.com`.
