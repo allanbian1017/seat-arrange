@@ -1,6 +1,6 @@
 // The server for the seating chart site. It signs teachers in, keeps their charts in Firestore and
 // runs student turns. The website is only files, and is served elsewhere. The server's settings
-// come from the environment; see docs/google-cloud.md.
+// come from the environment; see docs/infra-setup-guide.md.
 package main
 
 //go:generate go run github.com/vektra/mockery/v3@v3.9.2

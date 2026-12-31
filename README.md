@@ -39,6 +39,10 @@ The first start takes a few minutes. Once running, open `http://localhost:5173`.
 5. **Choose as a student:** open a copied student link in a private window (or open `/c/{link}` and enter the code). During the student's period, pick an empty seat and confirm.
 6. **Finish and export:** after turns end, seat remaining students (chosen seats stay locked) and print or download the A4 landscape PDF.
 
+### 3. Put it online
+
+It is not online yet. [docs/infra-setup-guide.md](docs/infra-setup-guide.md) explains how to put it there. The website is only files, which Cloudflare serves. The server keeps the data in Firestore, Google's database, and runs on one small Google machine behind Cloudflare.
+
 ## Changing the code
 
 The website is TypeScript + React (Node 24+). The server is Go 1.27 (older Go versions fetch it automatically) with a local Firestore emulator (Java 21+). Run `npm install` and `npx playwright install chromium webkit` once, then:
@@ -46,6 +50,7 @@ The website is TypeScript + React (Node 24+). The server is Go 1.27 (older Go ve
 - `npm run dev` runs the website (`http://localhost:5173`), server (`http://localhost:8080`), and an empty local Firestore emulator. Sign in as `admin@school.example`. Override ports with `WEB_PORT` and `API_PORT`
 - `npm run build` checks types and builds `dist/` (the teacher/sign-in site and the standalone student page). `VITE_API_ORIGIN` sets the server address
 - `npm test` runs all unit, server, and browser tests
+- `npm run deploy` puts the server and the website online; see [docs/infra-setup-guide.md](docs/infra-setup-guide.md)
 - `npm run lint` runs Biome (`--error-on-warnings`), and `npm run check` runs TypeScript type checking
 - `make -C server lint` checks the server's style and custom rules (`make -C server format` fixes layout). The first run builds the linter, taking a minute or two. `make -C server` lists all server commands
 
@@ -63,16 +68,17 @@ Edit files in `src/`, never `dist/` or `.test-site/`, which each build replaces.
 - `server/`: Go server, [divided into layers](docs/server-packages.md), with no HTML pages ([at an address of its own](docs/adr/0025-website-and-api-apart.md)). `server/domain/turns/` holds turn rules, and `server/conventions/` holds custom lint rules
 - `scripts/`: local dev runner, Firestore emulator helper, static hosting, coverage report, Docker check (`try-site.ts`), and PR video recorder (`record.ts`)
 - `compose.yaml`, `Dockerfile`, `server/Dockerfile`, `database/`: Docker Compose setup for trying the site locally
+- `deploy/`: the scripts and Terraform files for Google Cloud and Cloudflare
 - `vite.config.ts`: Vite build configuration for `dist/` and `.test-site/`
 - `tests/`: unit, page, end-to-end, and student test suites
-- `docs/`: approved [seating chart spec](docs/seating-chart-spec.md), [student seat choice spec](docs/student-seat-choice-spec.md), [implementation plan](docs/student-seat-choice-plan.md), [server package guide](docs/server-packages.md), and [ADRs](docs/adr/README.md)
+- `docs/`: approved [seating chart spec](docs/seating-chart-spec.md), [student seat choice spec](docs/student-seat-choice-spec.md), [implementation plan](docs/student-seat-choice-plan.md), [server package guide](docs/server-packages.md), [hosting guide](docs/infra-setup-guide.md), and [ADRs](docs/adr/README.md)
 - `package.json`, `package-lock.json`: packages and exact versions
 
 ## Tests
 
 | Command | Where | What it covers |
 |---|---|---|
-| `npm run test:unit` | `tests/unit` | list parsing, seating rules, wording, PDF structure, and Compose checks, without a browser |
+| `npm run test:unit` | `tests/unit` | list parsing, seating rules, wording, PDF structure, Compose checks, and changing versions on the machine, without a browser |
 | `make -C server test-quick` | `server` | fast domain, usecase, and handler tests without a database |
 | `make -C server test` | `server` | conventions and every server layer, including sign-in, saving, deletion, and student turns on a local test database; needs Go and Java 21 or later |
 | `npm run test:page` | `tests/page` | the page itself: first visit, languages, screen sizes, accessibility, printing |
@@ -83,10 +89,10 @@ Edit files in `src/`, never `dist/` or `.test-site/`, which each build replaces.
 
 Browser tests run against a fresh build in `.test-site/` with the real server and a local test database, leaving `dist/` untouched.
 
-Each `git commit` runs lint, type check, unit and server tests, and smoke tests (`.husky/pre-commit`); commits touching only `docs/` or `*.md` skip this. Tag a browser test `{ tag: '@smoke' }` to include it. `git commit --no-verify` skips commit checks in an emergency.
+Each `git commit` runs lint, type check, unit and server tests, and smoke tests (`.husky/pre-commit`); commits touching only `docs/` or `*.md` skip these. Every commit is checked for private files, keys and tokens, and for commands in the guides that do not exist. Tag a browser test `{ tag: '@smoke' }` to include it in the smoke tests. `git commit --no-verify` skips commit checks in an emergency.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs all checks on pull requests and pushes to `main`, including hadolint on Dockerfiles and testing the Docker Compose stack. Failed browser tests upload `playwright-traces`, and passing runs publish combined coverage in the summary (and a PR comment on same-repo PRs).
 
-To record changed teacher or student flows for a PR, run `npm run record -- "name of a browser test"` after pushing. [Why, and when](docs/adr/0044-videos-of-changed-steps.md)
+A PR that visibly changes a page shows it. For changed teacher or student flows, run `npm run record -- "name of a browser test"` after pushing ([videos](docs/adr/0044-videos-of-changed-steps.md)); for a changed look that no video shows, add [screenshots](docs/adr/0049-screenshots-of-changed-looks.md).
 
 Git holds only source files (`node_modules` and `dist` are ignored). The Excel reader (SheetJS) is installed from `cdn.sheetjs.com`.

@@ -1,4 +1,5 @@
 /* Signing in, saving to the account, locks and the class list. R numbers are in docs/student-seat-choice-spec.md. */
+import type { Page } from '@playwright/test';
 import { ADMIN, api, comeBack, expect, listOf, openChart, openSeated, pasteList, room, save, seatAt, shows, signIn, test } from '../site.ts';
 
 test('signing in, and being refused', { tag: '@smoke' }, async ({ page, teacher }) => {
@@ -18,27 +19,49 @@ test('signing in, and being refused', { tag: '@smoke' }, async ({ page, teacher 
   }
 });
 
-// Google's real button needs a real account. This one stands in for it, up to the server's own check of the token.
-test('signing in with Google sends its token to the server once', async ({ site, someoneElse }) => {
-  const page = await someoneElse(); // `page` may not contact Google
+/** Opens the sign-in page with a stand-in for Google's button, which needs a real account. Like Google's script, it styles the
+ * button in three ways: a <style> element, a style attribute in its HTML, and a stylesheet from Google's address. */
+async function openWithGoogle(page: Page, website: string) {
   await page.route(`${api}/auth/config`, (route) => route.fulfill({
-    json: { clientId: 'client', dev: false }, headers: { 'Access-Control-Allow-Origin': site.url, 'Access-Control-Allow-Credentials': 'true' },
+    json: { clientId: 'client', dev: false }, headers: { 'Access-Control-Allow-Origin': website, 'Access-Control-Allow-Credentials': 'true' },
   }));
+  await page.route('https://accounts.google.com/gsi/style', (route) => route.fulfill({ contentType: 'text/css', body: '.g-button { letter-spacing: 3px }' }));
   await page.route('https://accounts.google.com/gsi/client', (route) => route.fulfill({
     contentType: 'text/javascript',
     body: `window.google = { accounts: { id: {
       initialize(options) { this.options = options; },
       renderButton(place) {
-        const button = Object.assign(document.createElement('button'), { textContent: 'Google' });
-        button.onclick = () => this.options.callback({ credential: 'forged' });
-        place.replaceChildren(button);
+        place.innerHTML = '<button class="g-button"><svg viewBox="0 0 48 48"><g style="clip-path: circle(20px)"><rect width="48" height="48"/></g></svg>Google</button>';
+        place.firstChild.onclick = () => this.options.callback({ credential: 'forged' });
       },
-    } } };`,
+    } } };
+    document.head.append(
+      Object.assign(document.createElement('style'), { textContent: '.g-button svg { width: 18px; height: 18px }' }),
+      Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'https://accounts.google.com/gsi/style' }),
+    );`,
   }));
   await page.goto('/sign-in');
-  const [sent] = await Promise.all([page.waitForRequest(`${api}/auth/google`), page.getByRole('button', { name: 'Google' }).click()]);
+  return page.getByRole('button', { name: 'Google' });
+}
+
+// This goes up to the server's own check of the token.
+test('signing in with Google sends its token to the server once', async ({ site, someoneElse }) => {
+  const page = await someoneElse(); // `page` may not contact Google
+  const button = await openWithGoogle(page, site.url);
+  const [sent] = await Promise.all([page.waitForRequest(`${api}/auth/google`), button.click()]);
   expect(sent.postDataJSON()).toEqual({ credential: 'forged' });
   await expect(page.getByRole('alert')).toContainText('登入沒有成功');
+});
+
+test("the page's security policy lets Google style its button", async ({ site, someoneElse }) => { // ADR 0048
+  const page = await someoneElse();
+  const errors: string[] = []; // the browser reports there what the policy blocks
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  const button = await openWithGoogle(page, site.url);
+  await expect(button.locator('svg'), 'the <style> element').toHaveCSS('width', '18px');
+  await expect(button.locator('g'), 'the style attribute').toHaveCSS('clip-path', 'circle(20px)');
+  await expect(button, 'the stylesheet from Google').toHaveCSS('letter-spacing', '3px');
+  expect(errors).toEqual([]);
 });
 
 test('several charts: make, name, delete and restore', async ({ page, teacher }) => {

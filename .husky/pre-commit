@@ -1,5 +1,8 @@
 # Quick checks before each commit. The full set is `npm test`.
-# Commits that only touch documents have nothing to check.
+# Every commit, also one that only touches documents: nothing private may get into Git, and commands in the guides must work.
+report=$(node --test tests/unit/private.test.ts tests/unit/docs.test.ts) || { echo "$report"; exit 1; }
+
+# Commits that only touch documents have nothing else to check.
 if ! git diff --cached --name-only | grep -qvE '^docs/|\.md$'; then exit 0; fi
 
 # All at the same time. The commit stops if any of them fails.

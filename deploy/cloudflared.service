@@ -1,0 +1,27 @@
+[Unit]
+Description=Cloudflare Tunnel
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/seats/tunnel.token
+StartLimitIntervalSec=0
+
+[Service]
+DynamicUser=yes
+LoadCredential=tunnel.token:/etc/seats/tunnel.token
+# Updates come with the system's own
+ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel run --token-file %d/tunnel.token
+# When the server is away, cloudflared logs the address each visitor asked for. Class links must not be in there.
+LogFilterPatterns=~/c/
+Restart=always
+RestartSec=5
+
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictNamespaces=yes
+
+[Install]
+WantedBy=multi-user.target
