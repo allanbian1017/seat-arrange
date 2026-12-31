@@ -8,6 +8,9 @@
 stop() { echo "Nothing was deleted. $1" >&2; exit 1; }
 [ $# = 0 ] || stop "This command takes no options."
 if [ ! -t 0 ] || [ ! -t 1 ]; then stop "Run this in a terminal, without |, < or >, so that it can ask you."; fi
+for var in TF_CLI_ARGS TF_CLI_ARGS_plan TF_CLI_ARGS_destroy TF_CLI_ARGS_show TF_CLI_ARGS_state TF_WORKSPACE; do
+  [ -z "${!var:-}" ] || stop "Unset $var before running this script."
+done
 [ -s deploy/terraform/terraform.tfstate ] ||
   stop "deploy/terraform/terraform.tfstate is not here, so this cannot know what belongs to the site. Run it in the folder that setup.sh ran in. If that file is lost, see \"When something is wrong\" in docs/infra-setup-guide.md."
 
@@ -54,6 +57,31 @@ database_exists() {
     *) echo "Could not check Firestore database (HTTP $status)." >&2; return 1 ;;
   esac
 }
+# Checks live tunnel ingress when the refreshed Terraform state did not include a tunnel configuration.
+check_live_tunnel_config() {
+  local tid=$1 out status body bad
+  out=$(printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN" |
+    curl -sS --config - -w '\n%{http_code}' \
+      "https://api.cloudflare.com/client/v4/accounts/$account/cfd_tunnel/$tid/configurations")
+  status=${out##*$'\n'}
+  body=${out%$'\n'*}
+  case $status in
+    404) node -e 'const a = JSON.parse(require("fs").readFileSync(0, "utf8")); if (a?.success !== false || !Array.isArray(a.errors)) process.exit(1);' <<<"$body" ||
+      stop "Could not check the Cloudflare tunnel configuration (HTTP 404)." ;;
+    200)
+      bad=$(node -e '
+        const [host] = process.argv.slice(1);
+        const a = JSON.parse(require("fs").readFileSync(0, "utf8"));
+        if (a?.success !== true) process.exit(2);
+        for (const r of a.result?.config?.ingress ?? []) {
+          if (r.hostname ? r.hostname !== host : r.service !== "http_status:404") console.log(r.hostname || r.service || "(unnamed rule)");
+        }
+      ' -- "${API_ORIGIN#https://}" <<<"$body") || stop "Could not read the Cloudflare tunnel configuration."
+      [ -z "$bad" ] || stop "The Cloudflare tunnel serves traffic other than ${API_ORIGIN#https://}, so another app may use it; check the tunnel in Cloudflare first:
+$bad" ;;
+    *) stop "Could not check the Cloudflare tunnel configuration (HTTP $status)." ;;
+  esac
+}
 left() {
   if google_has compute; then
     for kind in instances disks; do gc compute $kind list --filter="name=$MACHINE" --zones="$ZONE" --format='value(name)' | sed "s/^/  Google Cloud, Compute Engine, $kind: /"; done
@@ -63,7 +91,10 @@ left() {
   if google_has firestore; then database_exists | sed 's/^/  Google Cloud, Firestore database: /'; fi
   cloudflare GET "accounts/$account/cfd_tunnel?name=seats&is_deleted=false" | lines 'answer.result.map((one) => "  Cloudflare, tunnel: " + one.name)'
   for host in "$WEB_HOST" "${API_ORIGIN#https://}"; do
-    cloudflare GET "zones/$zone/dns_records?name=$host" | lines 'answer.result.filter((one) => ["A", "AAAA", "CNAME"].includes(one.type)).map((one) => "  Cloudflare, DNS record: " + one.name)'
+    for type in A AAAA CNAME; do
+      cloudflare GET "zones/$zone/dns_records?name=$host&type=$type&per_page=100" |
+        lines '(answer.result_info?.total_pages ?? 1) > 1 ? ["  Cloudflare, DNS record: " + args[0] + " (" + args[1] + ", more than one page)"] : answer.result.filter((one) => one.name === args[0] && one.type === args[1]).map((one) => "  Cloudflare, DNS record: " + one.name)' "$host" "$type"
+    done
   done
   worker_exists | sed 's/^/  Cloudflare, Worker: /'
   website_addresses | sed 's/^/  Cloudflare, address of a Worker: /'
@@ -103,9 +134,9 @@ fi
 plan=$(mktemp)
 trap 'rm -f "$plan"' EXIT
 tf plan -refresh-only -input=false -out="$plan" >/dev/null || stop "Could not compare Terraform's record with Google Cloud and Cloudflare."
-tf show -json "$plan" | node -e '
+check_tunnel_id=$(tf show -json "$plan" | node -e '
   const fs = require("fs");
-  const [project, account, zone, host, recordText] = process.argv.slice(1);
+  const [project, region, gcpZone, machine, account, zone, host, recordText] = process.argv.slice(1);
   const plan = JSON.parse(fs.readFileSync(0, "utf8") || "null");
   if (!plan) process.exit(1);
   const fail = (msg, list) => { console.error("Nothing was deleted. " + msg + (list?.length ? "\n" + list.join("\n") : "")); process.exit(1); };
@@ -118,27 +149,50 @@ tf show -json "$plan" | node -e '
   const unknown = [...new Set([...recorded, ...managed.map((r) => r.address)].filter((a) => !known.has(a.replace(/\[.*$/, ""))))];
   if (unknown.length) fail("Terraform\x27s record holds resources that deploy/terraform/main.tf does not describe:", unknown);
   const driftBefore = (plan.resource_drift ?? []).filter((r) => r.mode === "managed" && r.change?.before).map((r) => ({ type: r.type, address: r.address, values: r.change.before }));
-  const wrong = [...new Set([...managed, ...driftBefore].filter(({ type, values = {} }) =>
+  const allEntries = [...managed, ...driftBefore];
+  const saEmail = `seats-server@${project}.iam.gserviceaccount.com`;
+  const netPath = `projects/${project}/global/networks/seats`;
+  const subPath = `projects/${project}/regions/${region}/subnetworks/seats`;
+  const endsPath = (v, s) => typeof v === "string" && (v === s || v.endsWith("/" + s));
+  const tunnelId = allEntries.find((r) => r.address === "cloudflare_zero_trust_tunnel_cloudflared.seats")?.values?.id;
+  const wrong = [...new Set(allEntries.filter(({ type, values = {} }) =>
     (type.startsWith("google_") && (values.project ?? project) !== project) ||
     (type === "google_firestore_database" && values.name !== "(default)") ||
+    (type === "google_firestore_field" && values.database != null && values.database !== "(default)") ||
+    (type === "google_service_account" && (values.account_id !== "seats-server" || (values.email != null && values.email !== saEmail))) ||
+    (type === "google_project_iam_member" && (values.role !== "roles/datastore.user" || values.member !== `serviceAccount:${saEmail}`)) ||
+    (type === "google_compute_network" && values.name !== "seats") ||
+    (type === "google_compute_subnetwork" && (values.name !== "seats" || values.region !== region || !endsPath(values.network, netPath))) ||
+    (type === "google_compute_firewall" && (values.name !== "seats-maintenance" || !endsPath(values.network, netPath))) ||
+    (type === "google_compute_instance" && (values.name !== machine || values.zone !== gcpZone ||
+      (values.network_interface != null && !endsPath(values.network_interface[0]?.subnetwork, subPath)) ||
+      (values.service_account != null && values.service_account[0]?.email !== saEmail))) ||
     (type.startsWith("cloudflare_") && ((values.account_id ?? account) !== account || (values.zone_id ?? zone) !== zone)) ||
-    (type === "cloudflare_dns_record" && values.name !== host)).map((r) => r.address))];
-  if (wrong.length) fail("Terraform\x27s record does not fit deploy/settings. PROJECT, DOMAIN and API_ORIGIN have to be as they were when setup.sh last ran:", wrong);
+    (type === "cloudflare_zero_trust_tunnel_cloudflared" && (values.name !== "seats" || !values.id || (values.config_src != null && values.config_src !== "cloudflare"))) ||
+    (type === "cloudflare_zero_trust_tunnel_cloudflared_config" && (!values.tunnel_id || !tunnelId || values.tunnel_id !== tunnelId)) ||
+    (type === "cloudflare_dns_record" && (values.name !== host || values.type !== "CNAME" || !tunnelId || values.content !== `${tunnelId}.cfargotunnel.com`))
+  ).map((r) => r.address))];
+  if (wrong.length) fail("Terraform\x27s record does not fit deploy/settings and deploy/terraform/main.tf:", wrong);
   const ids = ["uid", "unique_id", "instance_id", "network_id", "subnetwork_id", "firewall_id"];
   const changed = (plan.resource_drift ?? []).filter(({ mode, type, change }) => {
     if (mode !== "managed" || !change?.before || !change?.after) return false;
-    const fields = type === "cloudflare_dns_record" ? [...ids, "name", "content"] : ids;
+    const fields = type === "cloudflare_dns_record" ? [...ids, "name", "type", "content"] : ids;
     return fields.some((f) => (change.before[f] ?? null) !== (change.after[f] ?? null));
   }).map((r) => r.address);
   if (changed.length) fail("These were replaced or changed outside this setup, so check them in Google Cloud or Cloudflare before removing them:", changed);
   const extraDisk = managed.filter((r) => r.type === "google_compute_instance" && (r.values?.attached_disk ?? []).length > 0).map((r) => r.address);
   if (extraDisk.length) fail("The machine has another disk attached, which Google may delete with it; detach it in Compute Engine first:", extraDisk);
-  const otherHosts = managed.filter((r) => r.type === "cloudflare_zero_trust_tunnel_cloudflared_config")
-    .flatMap((r) => (r.values?.config?.ingress ?? []).map((i) => i.hostname).filter((h) => h && h !== host).map((h) => `${r.address} (${h})`));
-  if (otherHosts.length) fail("The Cloudflare tunnel also serves another hostname, so another app may use it; check the tunnel in Cloudflare first:", otherHosts);
-' -- "$PROJECT" "$account" "$zone" "${API_ORIGIN#https://}" "$record"
+  const badIngress = managed.filter((r) => r.type === "cloudflare_zero_trust_tunnel_cloudflared_config")
+    .flatMap((r) => (r.values?.config?.ingress ?? []).filter((i) => i.hostname ? i.hostname !== host : i.service !== "http_status:404")
+      .map((i) => `${r.address} (${i.hostname || i.service || "unnamed rule"})`));
+  if (badIngress.length) fail("The Cloudflare tunnel serves traffic other than " + host + ", so another app may use it; check the tunnel in Cloudflare first:", badIngress);
+  const liveTunnel = managed.find((r) => r.address === "cloudflare_zero_trust_tunnel_cloudflared.seats");
+  const liveConfig = managed.find((r) => r.address === "cloudflare_zero_trust_tunnel_cloudflared_config.seats");
+  if (liveTunnel?.values?.id && !liveConfig?.values?.config) console.log(liveTunnel.values.id);
+' -- "$PROJECT" "$REGION" "$ZONE" "$MACHINE" "$account" "$zone" "${API_ORIGIN#https://}" "$record")
 rm -f "$plan"
 trap - EXIT
+[ -z "$check_tunnel_id" ] || check_live_tunnel_config "$check_tunnel_id"
 
 addresses=$(website_addresses)
 worker_there=$(worker_exists)
@@ -213,6 +267,13 @@ fi
 step="destroying the rest"
 echo "== Everything else"
 tf destroy -input=false -auto-approve
+remaining=$(tf state list | sed '/^data\./d')
+if [ -n "$remaining" ]; then
+  trap - EXIT
+  echo "Terraform's record still holds managed resources. Run bash deploy/remove.sh again to continue:
+$remaining" >&2
+  exit 1
+fi
 
 step="checking what is left"
 echo "== Checking that nothing is left"

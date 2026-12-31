@@ -15,6 +15,7 @@ const madeBySetup = [
   database,
   'google_firestore_field.not_indexed["charts/seats"]',
   'google_service_account.server',
+  'google_project_iam_member.server_uses_database',
   'google_compute_network.seats',
   'google_compute_subnetwork.seats',
   'google_compute_firewall.maintenance',
@@ -80,9 +81,43 @@ for (const [name, text] of Object.entries({
         fi
         exit 0 ;;
       *:listCollectionIds) cat "$HERE/collections"; exit 0 ;;
+      *"/cfd_tunnel/"*"/configurations")
+        if [ -e "$HERE/tunnel-cfg-http" ]; then cat "$HERE/tunnel-cfg-http"
+        else printf '{"success":true,"errors":[],"messages":[],"result":{"tunnel_id":"t1","config":null}}\\n200'
+        fi
+        exit 0 ;;
+      *"/zones/zone/dns_records?"*)
+        q=\${url#*?}
+        name=\${q#*name=}; name=\${name%%&*}
+        dtype=""; case "&$q&" in *"&type="*) dtype=\${q#*type=}; dtype=\${dtype%%&*} ;; esac
+        per=20; case "&$q&" in *"&per_page="*) per=\${q#*per_page=}; per=\${per%%&*} ;; esac
+        items=()
+        if [ -e "$HERE/many-txt" ]; then
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do
+            [ -n "$dtype" ] && [ "$dtype" != TXT ] || items+=("{\\"name\\":\\"$name\\",\\"type\\":\\"TXT\\"}")
+          done
+        elif [ -e "$HERE/other-dns" ]; then
+          for t in TXT MX CAA; do
+            [ -n "$dtype" ] && [ "$dtype" != "$t" ] || items+=("{\\"name\\":\\"$name\\",\\"type\\":\\"$t\\"}")
+          done
+        fi
+        if [ "$name" = seat.example.com ] && there dns-web && { [ -z "$dtype" ] || [ "$dtype" = AAAA ]; }; then
+          items+=('{"name":"seat.example.com","type":"AAAA"}')
+        fi
+        if [ "$name" = api-seat.example.com ] && there dns-api && { [ -z "$dtype" ] || [ "$dtype" = CNAME ]; }; then
+          items+=('{"name":"api-seat.example.com","type":"CNAME"}')
+        fi
+        total=\${#items[@]}; pages=1
+        [ "$total" -le "$per" ] || pages=$(( (total + per - 1) / per ))
+        [ ! -e "$HERE/dns-overflow" ] || [ "$dtype" != A ] || pages=2
+        out=""; count=0
+        for item in "\${items[@]}"; do
+          [ "$count" -lt "$per" ] || break
+          out="\${out:+$out,}$item"; count=$((count + 1))
+        done
+        printf '{"success":true,"result":[%s],"result_info":{"page":1,"per_page":%d,"count":%d,"total_count":%d,"total_pages":%d}}\\n' "$out" "$per" "$count" "$total" "$pages"
+        exit 0 ;;
     esac
-    extra_dns() { [ -e "$HERE/other-dns" ] && printf '{"name":"%s","type":"TXT"},{"name":"%s","type":"MX"},{"name":"%s","type":"CAA"}' "$1" "$1" "$1" || true; }
-    join_items() { local out=""; for x in "$@"; do [ -z "$x" ] || out="\${out:+$out,}$x"; done; printf '%s' "$out"; }
     case "$5 $path" in
       "GET zones?name=example.com") list '{"id":"zone","account":{"id":"account"}}' ;;
       "GET accounts/account/workers/scripts") list "$(there worker && echo '{"id":"other"},{"id":"seats-website"}')" ;;
@@ -90,10 +125,6 @@ for (const [name, text] of Object.entries({
       "DELETE accounts/account/workers/scripts/seats-website") does "delete worker"; gone worker ;;
       "DELETE accounts/account/workers/domains/1") does "delete address"; gone address ;;
       "GET accounts/account/cfd_tunnel?name=seats&is_deleted=false") list "$(there tunnel && echo '{"name":"seats"}')" ;;
-      "GET zones/zone/dns_records?name=seat.example.com")
-        list "$(join_items "$(there dns-web && echo '{"name":"seat.example.com","type":"AAAA"}')" "$(extra_dns seat.example.com)")" ;;
-      "GET zones/zone/dns_records?name=api-seat.example.com")
-        list "$(join_items "$(there dns-api && echo '{"name":"api-seat.example.com","type":"CNAME"}')" "$(extra_dns api-seat.example.com)")" ;;
       *) echo "unknown curl: $*" >&2; exit 1 ;;
     esac`,
   // Like the real one: state list reads the saved file; plan -refresh-only drops refreshed-gone items from prior_state.
@@ -137,7 +168,9 @@ for (const [name, text] of Object.entries({
         ! grep -q service_account "$record" || gone service-account
         ! grep -q tunnel "$record" || gone tunnel
         ! grep -q dns_record "$record" || gone dns-api
-        echo > "$record" ;;
+        if [ -e "$HERE/partial-destroy" ]; then cat "$HERE/partial-destroy" > "$record"
+        else echo > "$record"
+        fi ;;
       apply|plan) does "terraform $*" ;;
       *) echo "unknown terraform: $*" >&2; exit 1 ;;
     esac`,
@@ -149,37 +182,62 @@ for (const [name, text] of Object.entries({
 const address = (hostname: string, service: string) => JSON.stringify({ id: '1', hostname, service });
 const everything = ['stop machine', 'delete worker', 'delete address', 'unprotect', 'delete database', 'database is gone', 'forget database', 'terraform destroy'];
 
+let running = 0;
+const queue: Array<() => void> = [];
 function spawnAsync(program: string, args: string[], options: { env: NodeJS.ProcessEnv; input?: string }) {
   return new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve, reject) => {
-    const child = spawn(program, args, { env: options.env, stdio: ['pipe', 'pipe', 'pipe'] });
-    const out: Buffer[] = [];
-    const err: Buffer[] = [];
-    child.stdout.on('data', (chunk: Buffer) => out.push(chunk));
-    child.stderr.on('data', (chunk: Buffer) => err.push(chunk));
-    const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error(`timed out: ${program} ${args.join(' ')}`)); }, 20_000);
-    child.on('error', (error) => { clearTimeout(timer); reject(error); });
-    child.on('close', (status) => {
-      clearTimeout(timer);
-      resolve({ status, stdout: Buffer.concat(out).toString('utf8'), stderr: Buffer.concat(err).toString('utf8') });
-    });
-    if (options.input !== undefined) child.stdin.write(options.input);
-    child.stdin.end();
+    const start = () => {
+      running++;
+      const child = spawn(program, args, { env: options.env, stdio: ['pipe', 'pipe', 'pipe'] });
+      const out: Buffer[] = [];
+      const err: Buffer[] = [];
+      child.stdout.on('data', (chunk: Buffer) => out.push(chunk));
+      child.stderr.on('data', (chunk: Buffer) => err.push(chunk));
+      const done = () => { running--; queue.shift()?.(); };
+      const timer = setTimeout(() => { child.kill('SIGKILL'); done(); reject(new Error(`timed out: ${program} ${args.join(' ')}`)); }, 20_000);
+      child.on('error', (error) => { clearTimeout(timer); done(); reject(error); });
+      child.on('close', (status) => {
+        clearTimeout(timer);
+        done();
+        resolve({ status, stdout: Buffer.concat(out).toString('utf8'), stderr: Buffer.concat(err).toString('utf8') });
+      });
+      if (options.input !== undefined) child.stdin.write(options.input);
+      child.stdin.end();
+    };
+    if (running < 8) start(); else queue.push(start);
   });
 }
 
 const defaultResources = [
   { mode: 'managed', type: 'google_firestore_database', address: database, values: { project: 'test', name: '(default)', uid: '1001' } },
-  { mode: 'managed', type: 'google_firestore_field', address: 'google_firestore_field.not_indexed["charts/seats"]', values: { project: 'test' } },
-  { mode: 'managed', type: 'google_compute_instance', address: 'google_compute_instance.seats', values: { project: 'test', instance_id: '2001', attached_disk: [] } },
-  { mode: 'managed', type: 'google_compute_network', address: 'google_compute_network.seats', values: { project: 'test', network_id: '3001' } },
-  { mode: 'managed', type: 'google_compute_subnetwork', address: 'google_compute_subnetwork.seats', values: { project: 'test', subnetwork_id: '5001' } },
-  { mode: 'managed', type: 'google_compute_firewall', address: 'google_compute_firewall.maintenance', values: { project: 'test', firewall_id: '6001' } },
-  { mode: 'managed', type: 'google_service_account', address: 'google_service_account.server', values: { project: 'test', account_id: 'seats-server', unique_id: '4001' } },
-  { mode: 'managed', type: 'cloudflare_zero_trust_tunnel_cloudflared', address: tunnel, values: { account_id: 'account' } },
-  { mode: 'managed', type: 'cloudflare_zero_trust_tunnel_cloudflared_config', address: tunnelConfig, values: { account_id: 'account', config: { ingress: [{ hostname: 'api-seat.example.com', service: 'http://127.0.0.1:8080' }, { service: 'http_status:404' }] } } },
-  { mode: 'managed', type: 'cloudflare_dns_record', address: 'cloudflare_dns_record.seats', values: { name: 'api-seat.example.com', content: 't1.cfargotunnel.com', zone_id: 'zone' } },
+  { mode: 'managed', type: 'google_firestore_field', address: 'google_firestore_field.not_indexed["charts/seats"]', values: { project: 'test', database: '(default)' } },
+  {
+    mode: 'managed',
+    type: 'google_compute_instance',
+    address: 'google_compute_instance.seats',
+    values: {
+      project: 'test',
+      name: 'seats',
+      zone: 'us-west1-b',
+      instance_id: '2001',
+      attached_disk: [],
+      network_interface: [{ subnetwork: 'projects/test/regions/us-west1/subnetworks/seats' }],
+      service_account: [{ email: 'seats-server@test.iam.gserviceaccount.com' }],
+    },
+  },
+  { mode: 'managed', type: 'google_compute_network', address: 'google_compute_network.seats', values: { project: 'test', name: 'seats', network_id: '3001' } },
+  { mode: 'managed', type: 'google_compute_subnetwork', address: 'google_compute_subnetwork.seats', values: { project: 'test', name: 'seats', region: 'us-west1', network: 'projects/test/global/networks/seats', subnetwork_id: '5001' } },
+  { mode: 'managed', type: 'google_compute_firewall', address: 'google_compute_firewall.maintenance', values: { project: 'test', name: 'seats-maintenance', network: 'projects/test/global/networks/seats', firewall_id: '6001' } },
+  { mode: 'managed', type: 'google_service_account', address: 'google_service_account.server', values: { project: 'test', account_id: 'seats-server', email: 'seats-server@test.iam.gserviceaccount.com', unique_id: '4001' } },
+  { mode: 'managed', type: 'google_project_iam_member', address: 'google_project_iam_member.server_uses_database', values: { project: 'test', role: 'roles/datastore.user', member: 'serviceAccount:seats-server@test.iam.gserviceaccount.com' } },
+  { mode: 'managed', type: 'cloudflare_zero_trust_tunnel_cloudflared', address: tunnel, values: { account_id: 'account', id: 't1', name: 'seats', config_src: 'cloudflare' } },
+  { mode: 'managed', type: 'cloudflare_zero_trust_tunnel_cloudflared_config', address: tunnelConfig, values: { account_id: 'account', tunnel_id: 't1', config: { ingress: [{ hostname: 'api-seat.example.com', service: 'http://127.0.0.1:8080' }, { service: 'http_status:404' }] } } },
+  { mode: 'managed', type: 'cloudflare_dns_record', address: 'cloudflare_dns_record.seats', values: { name: 'api-seat.example.com', type: 'CNAME', content: 't1.cfargotunnel.com', zone_id: 'zone' } },
   { mode: 'data', type: 'cloudflare_zone', address: 'data.cloudflare_zone.domain', values: { account_id: null } },
 ];
+
+const replaceResource = (addr: string, values: object) =>
+  defaultResources.map((r) => (r.address === addr ? { ...r, values: { ...r.values, ...values } } : r));
 
 function site(t: TestContext, record: string[] | null = madeBySetup) {
   const dir = mkdtempSync(join(tmpdir(), 'seats-'));
@@ -199,7 +257,8 @@ function site(t: TestContext, record: string[] | null = madeBySetup) {
   for (const thing of ['machine', 'disk', 'network', 'service-account', 'worker', 'database', 'tunnel', 'dns-api']) put(`there/${thing}`);
   put('there/address', address('seat.example.com', 'seats-website'));
   const read = (name: string) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : '');
-  const env = { ...process.env, HERE: dir, PATH: `${bin}:${process.env.PATH}`, CLOUDFLARE_API_TOKEN: 'cloudflare-token' };
+  const baseEnv: NodeJS.ProcessEnv = { ...process.env, HERE: dir, PATH: `${bin}:${process.env.PATH}`, CLOUDFLARE_API_TOKEN: 'cloudflare-token' };
+  for (const key of ['TF_CLI_ARGS', 'TF_CLI_ARGS_plan', 'TF_CLI_ARGS_destroy', 'TF_CLI_ARGS_show', 'TF_CLI_ARGS_state', 'TF_WORKSPACE']) delete baseEnv[key];
   return {
     put,
     resources,
@@ -213,18 +272,18 @@ function site(t: TestContext, record: string[] | null = madeBySetup) {
     planPath: () => read('plan-path').trim(),
     commands: () => read('commands'),
     /** In a made-up terminal, which gets `answer` typed in. `log` is what this run did. */
-    async run(answer: string, command = 'remove.sh') {
+    async run(answer: string, command = 'remove.sh', extraEnv: Record<string, string> = {}) {
       rmSync(join(dir, 'log'), { force: true });
       put('log');
-      const { status, stdout } = await spawnAsync('python3', ['-c', 'import os, pty, sys; sys.exit(os.waitstatus_to_exitcode(pty.spawn(sys.argv[1:])))', 'bash', '-c', `cd "${dir}" && bash deploy/${command}`], { env, input: answer ? `${answer}\n` : '\n' });
+      const { status, stdout } = await spawnAsync('python3', ['-c', 'import os, pty, sys; sys.exit(os.waitstatus_to_exitcode(pty.spawn(sys.argv[1:])))', 'bash', '-c', `cd "${dir}" && bash deploy/${command}`], { env: { ...baseEnv, ...extraEnv }, input: answer ? `${answer}\n` : '\n' });
       return { status, shown: stdout.replaceAll('\r', ''), log: read('log').split('\n').filter(Boolean) };
     },
-    withoutTerminal: () => spawnAsync('bash', [join(dir, 'deploy/remove.sh')], { env, input: 'test\n' }),
+    withoutTerminal: () => spawnAsync('bash', [join(dir, 'deploy/remove.sh')], { env: baseEnv, input: 'test\n' }),
   };
 }
-const refuses = async (s: ReturnType<typeof site>, message: RegExp, answer = 'test', command = 'remove.sh') => {
+const refuses = async (s: ReturnType<typeof site>, message: RegExp, answer = 'test', command = 'remove.sh', extraEnv: Record<string, string> = {}) => {
   const before = s.there();
-  const { status, shown, log } = await s.run(answer, command);
+  const { status, shown, log } = await s.run(answer, command, extraEnv);
   assert.equal(status, 1, shown);
   assert.match(shown, message);
   assert.match(shown, /Nothing was deleted\./);
@@ -236,7 +295,7 @@ const refuses = async (s: ReturnType<typeof site>, message: RegExp, answer = 'te
 describe('deploy/remove.sh', { concurrency: true }, () => {
   test('it deletes everything in order, keeps an empty state file, leaks no token, and ends well when run again', async (t) => {
     const s = site(t);
-    const { status, shown, log } = await s.run('test');
+    const { status, shown, log } = await s.run('test', 'remove.sh', { TF_CLI_ARGS_init: '-plugin-dir=/tmp/safe' });
     assert.equal(status, 0, shown);
     assert.match(shown, /project test[\s\S]*type the project ID[\s\S]*Everything is gone[\s\S]*switched-on services[\s\S]*SSH key[\s\S]*certificate for seat\.example\.com[\s\S]*about five minutes/);
     assert.doesNotMatch(shown, /cost nothing/);
@@ -257,10 +316,12 @@ describe('deploy/remove.sh', { concurrency: true }, () => {
     assert.ok(s.stateExists());
   });
 
-  test('only the project ID in a terminal starts it', async (t) => {
+  test('only the project ID in a terminal starts it, and conflicting TF env overrides are refused', async (t) => {
     await Promise.all([
       ...['', 'yes', 'TEST', 'test2', 'te st'].map((answer) => refuses(site(t), /not the project ID/, answer)),
       refuses(site(t), /takes no options/, 'test', 'remove.sh --yes'),
+      ...['TF_CLI_ARGS', 'TF_CLI_ARGS_plan', 'TF_CLI_ARGS_destroy', 'TF_CLI_ARGS_show', 'TF_CLI_ARGS_state', 'TF_WORKSPACE'].map((v) =>
+        refuses(site(t), new RegExp(`Unset ${v}`), 'test', 'remove.sh', { [v]: '-target=x' })),
       (async () => {
         const s = site(t);
         const before = s.there();
@@ -272,18 +333,18 @@ describe('deploy/remove.sh', { concurrency: true }, () => {
     ]);
   });
 
-  test('it stops for replaced resources, repurposed DNS, extra disk, other tunnel host, unknown resources, modules, or a failed plan', async (t) => {
+  test('it stops for replaced resources, repurposed DNS, extra disk, shared/catch-all tunnel, unknown resources, modules, or a failed plan', async (t) => {
     const cases: Array<() => Promise<void>> = [
       // Replaced identity fields (including subnet and firewall)
       ...([
         ['google_firestore_database', database, { project: 'test', name: '(default)', uid: '1001' }, { project: 'test', name: '(default)', uid: '2002' }],
-        ['google_service_account', 'google_service_account.server', { unique_id: '4001' }, { unique_id: '9999' }],
-        ['google_compute_instance', 'google_compute_instance.seats', { instance_id: '2001' }, { instance_id: '8888' }],
-        ['google_compute_network', 'google_compute_network.seats', { network_id: '3001' }, { network_id: '7777' }],
-        ['google_compute_subnetwork', 'google_compute_subnetwork.seats', { subnetwork_id: '5001' }, { subnetwork_id: '5002' }],
-        ['google_compute_firewall', 'google_compute_firewall.maintenance', { firewall_id: '6001' }, { firewall_id: '6002' }],
-        ['cloudflare_dns_record', 'cloudflare_dns_record.seats', { name: 'api-seat.example.com', content: 't1.cfargotunnel.com' }, { name: 'api-seat.example.com', content: 'other.example.com' }],
-        ['cloudflare_dns_record', 'cloudflare_dns_record.seats', { name: 'api-seat.example.com', content: 't1.cfargotunnel.com' }, { name: 'renamed.example.com', content: 't1.cfargotunnel.com' }],
+        ['google_service_account', 'google_service_account.server', { project: 'test', account_id: 'seats-server', email: 'seats-server@test.iam.gserviceaccount.com', unique_id: '4001' }, { unique_id: '9999' }],
+        ['google_compute_instance', 'google_compute_instance.seats', { project: 'test', name: 'seats', zone: 'us-west1-b', instance_id: '2001' }, { instance_id: '8888' }],
+        ['google_compute_network', 'google_compute_network.seats', { project: 'test', name: 'seats', network_id: '3001' }, { network_id: '7777' }],
+        ['google_compute_subnetwork', 'google_compute_subnetwork.seats', { project: 'test', name: 'seats', region: 'us-west1', network: 'projects/test/global/networks/seats', subnetwork_id: '5001' }, { subnetwork_id: '5002' }],
+        ['google_compute_firewall', 'google_compute_firewall.maintenance', { project: 'test', name: 'seats-maintenance', network: 'projects/test/global/networks/seats', firewall_id: '6001' }, { firewall_id: '6002' }],
+        ['cloudflare_dns_record', 'cloudflare_dns_record.seats', { name: 'api-seat.example.com', type: 'CNAME', content: 't1.cfargotunnel.com', zone_id: 'zone' }, { name: 'api-seat.example.com', type: 'CNAME', content: 'other.example.com' }],
+        ['cloudflare_dns_record', 'cloudflare_dns_record.seats', { name: 'api-seat.example.com', type: 'CNAME', content: 't1.cfargotunnel.com', zone_id: 'zone' }, { name: 'renamed.example.com', type: 'CNAME', content: 't1.cfargotunnel.com' }],
       ] as const).map(([type, addr, before, after]) => () => {
         const s = site(t);
         s.drift([{ mode: 'managed', type, address: addr, change: { before, after } }]);
@@ -292,15 +353,32 @@ describe('deploy/remove.sh', { concurrency: true }, () => {
       // Extra disk attached to the machine
       () => {
         const s = site(t);
-        s.resources(defaultResources.map((r) => (r.address === 'google_compute_instance.seats' ? { ...r, values: { ...r.values, attached_disk: [{ source: 'extra-data' }] } } : r)));
+        s.resources(replaceResource('google_compute_instance.seats', { attached_disk: [{ source: 'extra-data' }] }));
         return refuses(s, /another disk attached[\s\S]*google_compute_instance\.seats/);
       },
       // Another hostname in tunnel ingress
       () => {
         const s = site(t);
-        s.resources(defaultResources.map((r) => (r.address === tunnelConfig ? { ...r, values: { account_id: 'account', config: { ingress: [{ hostname: 'api-seat.example.com', service: 'http://127.0.0.1:8080' }, { hostname: 'other.example.com', service: 'http://127.0.0.1:3000' }, { service: 'http_status:404' }] } } } : r)));
-        return refuses(s, /another hostname[\s\S]*cloudflare_zero_trust_tunnel_cloudflared_config\.seats \(other\.example\.com\)/);
+        s.resources(replaceResource(tunnelConfig, { config: { ingress: [{ hostname: 'api-seat.example.com', service: 'http://127.0.0.1:8080' }, { hostname: 'other.example.com', service: 'http://127.0.0.1:3000' }, { service: 'http_status:404' }] } }));
+        return refuses(s, /serves traffic other than[\s\S]*other\.example\.com/);
       },
+      // Hostname-free catch-all forwarding to another origin
+      () => {
+        const s = site(t);
+        s.resources(replaceResource(tunnelConfig, { config: { ingress: [{ hostname: 'api-seat.example.com', service: 'http://127.0.0.1:8080' }, { service: 'http://10.0.0.5:8000' }] } }));
+        return refuses(s, /serves traffic other than[\s\S]*http:\/\/10\.0\.0\.5:8000/);
+      },
+      // Live shared tunnel when tunnel config is missing from state (other host, catch-all forward, API 403, invalid 200)
+      ...([
+        ['{"success":true,"result":{"config":{"ingress":[{"hostname":"other.example.com","service":"http://127.0.0.1:3000"},{"service":"http_status:404"}]}}}\n200', /serves traffic other than[\s\S]*other\.example\.com/],
+        ['{"success":true,"result":{"config":{"ingress":[{"service":"http://10.0.0.5:8000"}]}}}\n200', /serves traffic other than[\s\S]*http:\/\/10\.0\.0\.5:8000/],
+        ['{"success":false,"errors":[{"code":9109,"message":"forbidden"}]}\n403', /Could not check the Cloudflare tunnel configuration \(HTTP 403\)/],
+        ['{"success":false}\n200', /Could not read the Cloudflare tunnel configuration/],
+      ] as const).map(([resp, expected]) => () => {
+        const s = site(t, madeBySetup.filter((r) => r !== tunnelConfig));
+        s.put('tunnel-cfg-http', resp);
+        return refuses(s, expected);
+      }),
       // Unknown managed resource not in main.tf
       () => {
         const s = site(t, [...madeBySetup, 'google_storage_bucket.extra']);
@@ -323,12 +401,12 @@ describe('deploy/remove.sh', { concurrency: true }, () => {
     await Promise.all(cases.map((run) => run()));
   });
 
-  test('it goes on when parts are already gone (even tunnel or everything), or with harmless drift or non-web DNS records', async (t) => {
+  test('it goes on when parts are already gone (even tunnel or everything), with partial unconfigured tunnel, harmless drift, or non-web DNS records', async (t) => {
     // Tunnel already gone from live refresh, Worker still there -> still removes everything
     const tunnelGone = site(t);
     tunnelGone.without('tunnel');
     tunnelGone.put('refreshed-gone', `${tunnel}\n${tunnelConfig}\n`);
-    tunnelGone.drift([{ mode: 'managed', type: 'cloudflare_zero_trust_tunnel_cloudflared', address: tunnel, change: { before: { account_id: 'account' }, after: null } }]);
+    tunnelGone.drift([{ mode: 'managed', type: 'cloudflare_zero_trust_tunnel_cloudflared', address: tunnel, change: { before: { account_id: 'account', id: 't1', name: 'seats', config_src: 'cloudflare' }, after: null } }]);
 
     // Everything deleted by hand except stale state file -> still clears state and ends well
     const allGoneStale = site(t);
@@ -336,21 +414,32 @@ describe('deploy/remove.sh', { concurrency: true }, () => {
     allGoneStale.put('refreshed-gone', `${madeBySetup.join('\n')}\n`);
     allGoneStale.drift([
       { mode: 'managed', type: 'google_firestore_database', address: database, change: { before: { project: 'test', name: '(default)', uid: '1001' }, after: null } },
-      { mode: 'managed', type: 'google_compute_network', address: 'google_compute_network.seats', change: { before: { project: 'test', network_id: '3001' }, after: null } },
+      { mode: 'managed', type: 'google_compute_network', address: 'google_compute_network.seats', change: { before: { project: 'test', name: 'seats', network_id: '3001' }, after: null } },
+      { mode: 'managed', type: 'cloudflare_zero_trust_tunnel_cloudflared', address: tunnel, change: { before: { account_id: 'account', id: 't1', name: 'seats', config_src: 'cloudflare' }, after: null } },
+      { mode: 'managed', type: 'cloudflare_dns_record', address: 'cloudflare_dns_record.seats', change: { before: { name: 'api-seat.example.com', type: 'CNAME', content: 't1.cfargotunnel.com', zone_id: 'zone' }, after: null } },
     ]);
 
-    // Harmless drift + changed tunnel service + null tunnel config + TXT/MX/CAA records at both hosts
+    // Partial apply: tunnel created, genuinely unconfigured (200 config:null, and 404 JSON)
+    const partialNull = site(t, [tunnel]);
+    partialNull.clearThere();
+    partialNull.put('there/tunnel');
+    const partial404 = site(t, [tunnel]);
+    partial404.clearThere();
+    partial404.put('there/tunnel');
+    partial404.put('tunnel-cfg-http', '{"success":false,"errors":[{"code":1003}]}\n404');
+
+    // Harmless drift + changed tunnel service + 25 TXT records at both hosts
     const harmless = site(t);
-    harmless.put('other-dns');
-    harmless.resources(defaultResources.map((r) => (r.address === tunnelConfig ? { ...r, values: { account_id: 'account', config: { ingress: [{ hostname: 'api-seat.example.com', service: 'http://127.0.0.1:9090' }, { service: 'http_status:404' }] } } } : r)));
+    harmless.put('many-txt');
+    harmless.resources(replaceResource(tunnelConfig, { config: { ingress: [{ hostname: 'api-seat.example.com', service: 'http://127.0.0.1:9090' }, { service: 'http_status:404' }] } }));
     harmless.drift([
       {
         mode: 'managed',
         type: 'google_compute_instance',
         address: 'google_compute_instance.seats',
         change: {
-          before: { instance_id: '2001', current_status: 'RUNNING', tags: null, network_interface: [{ access_config: [{ nat_ip: '192.0.2.1' }] }] },
-          after: { instance_id: '2001', current_status: 'TERMINATED', tags: [], network_interface: [{ access_config: [{ nat_ip: '198.51.100.9' }] }] },
+          before: { project: 'test', name: 'seats', zone: 'us-west1-b', instance_id: '2001', current_status: 'RUNNING', tags: null, network_interface: [{ subnetwork: 'projects/test/regions/us-west1/subnetworks/seats', access_config: [{ nat_ip: '192.0.2.1' }] }], service_account: [{ email: 'seats-server@test.iam.gserviceaccount.com' }] },
+          after: { project: 'test', name: 'seats', zone: 'us-west1-b', instance_id: '2001', current_status: 'TERMINATED', tags: [], network_interface: [{ subnetwork: 'projects/test/regions/us-west1/subnetworks/seats', access_config: [{ nat_ip: '198.51.100.9' }] }], service_account: [{ email: 'seats-server@test.iam.gserviceaccount.com' }] },
         },
       },
       {
@@ -363,22 +452,24 @@ describe('deploy/remove.sh', { concurrency: true }, () => {
         mode: 'managed',
         type: 'cloudflare_dns_record',
         address: 'cloudflare_dns_record.seats',
-        change: { before: { name: 'api-seat.example.com', content: 't1.cfargotunnel.com', comment: 'old' }, after: { name: 'api-seat.example.com', content: 't1.cfargotunnel.com', comment: 'edited by hand' } },
+        change: { before: { name: 'api-seat.example.com', type: 'CNAME', content: 't1.cfargotunnel.com', zone_id: 'zone', comment: 'old' }, after: { name: 'api-seat.example.com', type: 'CNAME', content: 't1.cfargotunnel.com', zone_id: 'zone', comment: 'edited by hand' } },
       },
       {
         mode: 'managed',
         type: 'cloudflare_zone_setting',
         address: 'cloudflare_zone_setting.domain["rocket_loader"]',
-        change: { before: { value: 'off' }, after: { value: 'on' } },
+        change: { before: { zone_id: 'zone', value: 'off' }, after: { zone_id: 'zone', value: 'on' } },
       },
     ]);
 
     const nullTunnelConfig = site(t);
-    nullTunnelConfig.resources(defaultResources.map((r) => (r.address === tunnelConfig ? { ...r, values: { account_id: 'account', config: null } } : r)));
+    nullTunnelConfig.resources(replaceResource(tunnelConfig, { config: null }));
 
-    const [tgRun, staleRun, harmlessRun, nullRun] = await Promise.all([
+    const [tgRun, staleRun, pNullRun, p404Run, harmlessRun, nullRun] = await Promise.all([
       tunnelGone.run('test'),
       allGoneStale.run('test'),
+      partialNull.run('test'),
+      partial404.run('test'),
       harmless.run('test'),
       nullTunnelConfig.run('test'),
     ]);
@@ -387,6 +478,8 @@ describe('deploy/remove.sh', { concurrency: true }, () => {
     assert.equal(staleRun.status, 0, staleRun.shown);
     assert.equal(allGoneStale.state(), '');
     assert.deepEqual(staleRun.log, ['forget database', 'terraform destroy']);
+    assert.equal(pNullRun.status, 0, pNullRun.shown);
+    assert.equal(p404Run.status, 0, p404Run.shown);
     assert.equal(harmlessRun.status, 0, harmlessRun.shown);
     assert.deepEqual(harmlessRun.log, everything);
     assert.deepEqual(harmless.there(), []);
@@ -394,7 +487,6 @@ describe('deploy/remove.sh', { concurrency: true }, () => {
   });
 
   test('an empty record (or only data sources) asks and deletes nothing, and a Worker requires the tunnel in the record', async (t) => {
-    // Old folder with empty state (or only data.*) while a newer setup exists
     const empty = site(t, ['data.cloudflare_zone.domain']);
     const before = empty.there();
     const emptyRun = await empty.run('');
@@ -405,8 +497,8 @@ describe('deploy/remove.sh', { concurrency: true }, () => {
     assert.deepEqual(emptyRun.log, []);
     assert.deepEqual(empty.there(), before);
 
-    // Non-empty record without tunnel, but Worker exists at WEB_HOST
-    const noTunnel = site(t, madeBySetup.filter((r) => r !== tunnel));
+    // Non-empty record without tunnel (nor config/DNS), but Worker exists at WEB_HOST
+    const noTunnel = site(t, madeBySetup.filter((r) => !r.startsWith('cloudflare_')));
     await refuses(noTunnel, /record has no tunnel/);
   });
 
@@ -451,32 +543,43 @@ describe('deploy/remove.sh', { concurrency: true }, () => {
     assert.match(errRun.shown, /HTTP 500/);
   });
 
-  test('after a stop at any step, a second run finishes it, and database stops warn about delete protection', async (t) => {
+  test('after a stop at any step, a second run finishes it, database stops warn about delete protection, and partial destroy refuses success', async (t) => {
     const dbSteps = new Set(['unprotect', 'delete database', 'forget database']);
     const steps = [...everything.filter((name) => name !== 'database is gone'), 'check'];
-    await Promise.all(steps.map(async (step, at) => {
-      const s = site(t);
-      s.put('fails', step);
-      const first = await s.run('test');
-      assert.equal(first.status, 1, step);
-      assert.match(first.shown, /Stopped while .*Run bash deploy\/remove\.sh again/, step);
-      assert.doesNotMatch(first.shown, /Everything is gone/, step);
-      if (dbSteps.has(step)) {
-        assert.match(first.shown, /delete protection may be off[\s\S]*setup\.sh/, step);
-      } else {
-        assert.doesNotMatch(first.shown, /delete protection may be off/, step);
-      }
-      if (at < 5) assert.ok(!first.log.includes('terraform destroy'), step);
-      const second = await s.run('test');
-      assert.equal(second.status, 0, `${step}: ${second.shown}`);
-      assert.deepEqual(s.there(), [], step);
-      const third = await s.run('');
-      assert.equal(third.status, 0, `${step}, and once more: ${third.shown}`);
-      assert.match(third.shown, /Everything is gone/, step);
-    }));
+    const partial = site(t);
+    partial.put('partial-destroy', 'google_compute_network.seats\n');
+
+    const [partialRun] = await Promise.all([
+      partial.run('test'),
+      ...steps.map(async (step, at) => {
+        const s = site(t);
+        s.put('fails', step);
+        const first = await s.run('test');
+        assert.equal(first.status, 1, step);
+        assert.match(first.shown, /Stopped while .*Run bash deploy\/remove\.sh again/, step);
+        assert.doesNotMatch(first.shown, /Everything is gone/, step);
+        if (dbSteps.has(step)) {
+          assert.match(first.shown, /delete protection may be off[\s\S]*setup\.sh/, step);
+        } else {
+          assert.doesNotMatch(first.shown, /delete protection may be off/, step);
+        }
+        if (at < 5) assert.ok(!first.log.includes('terraform destroy'), step);
+        const second = await s.run('test');
+        assert.equal(second.status, 0, `${step}: ${second.shown}`);
+        assert.deepEqual(s.there(), [], step);
+        const third = await s.run('');
+        assert.equal(third.status, 0, `${step}, and once more: ${third.shown}`);
+        assert.match(third.shown, /Everything is gone/, step);
+      }),
+    ]);
+    assert.equal(partialRun.status, 1, partialRun.shown);
+    assert.match(partialRun.shown, /still holds managed resources[\s\S]*Run bash deploy\/remove\.sh again[\s\S]*google_compute_network\.seats/);
+    assert.doesNotMatch(partialRun.shown, /Everything is gone/);
+    assert.ok(partial.stateExists());
+    assert.equal(partial.state(), 'google_compute_network.seats');
   });
 
-  test('final check reports every single kind of leftover resource and retries slow removals', async (t) => {
+  test('final check reports every single kind of leftover resource, retries slow removals, and is not hidden by paginated TXT records', async (t) => {
     const items: Array<[string, RegExp, () => string]> = [
       ['machine', /Compute Engine, instances: seats/, () => ''],
       ['disk', /Compute Engine, disks: seats/, () => ''],
@@ -492,8 +595,18 @@ describe('deploy/remove.sh', { concurrency: true }, () => {
     const slow = site(t);
     slow.put('there/dns-web');
     slow.put('there/slow');
-    const [slowRun] = await Promise.all([
+    const paginatedWeb = site(t, []);
+    paginatedWeb.clearThere();
+    paginatedWeb.put('many-txt');
+    paginatedWeb.put('there/dns-web');
+    const overflow = site(t, []);
+    overflow.clearThere();
+    overflow.put('dns-overflow');
+
+    const [slowRun, pagedRun, overflowRun] = await Promise.all([
       slow.run('test'),
+      paginatedWeb.run(''),
+      overflow.run(''),
       ...items.map(async ([thing, expected, content]) => {
         const s = site(t, []);
         s.clearThere();
@@ -508,6 +621,11 @@ describe('deploy/remove.sh', { concurrency: true }, () => {
     assert.equal(slowRun.status, 0, slowRun.shown);
     assert.ok(slowRun.log.includes('waited at end'));
     assert.match(slowRun.shown, /Everything is gone/);
+    assert.equal(pagedRun.status, 1, pagedRun.shown);
+    assert.match(pagedRun.shown, /Cloudflare, DNS record: seat\.example\.com/);
+    assert.doesNotMatch(pagedRun.shown, /Everything is gone/);
+    assert.equal(overflowRun.status, 1, overflowRun.shown);
+    assert.match(overflowRun.shown, /more than one page/);
   });
 
   test('a setup that stopped halfway, or was never put online, can be removed', async (t) => {
@@ -524,31 +642,56 @@ describe('deploy/remove.sh', { concurrency: true }, () => {
     assert.deepEqual(second.log, ['unprotect', 'delete database', 'database is gone', 'forget database', 'terraform destroy']);
   });
 
-  test('without the record of Terraform, or with one that does not fit the settings, it deletes nothing', async (t) => {
+  test('without the record of Terraform, or with saved/live identities that do not fit settings and main.tf, it deletes nothing', async (t) => {
     const mismatches = [
-      ['google_compute_network', 'google_compute_network.seats', { project: 'other' }],
+      ['google_compute_network', 'google_compute_network.seats', { project: 'other', name: 'seats' }],
+      ['google_compute_network', 'google_compute_network.seats', { project: 'test', name: 'default' }],
+      ['google_compute_subnetwork', 'google_compute_subnetwork.seats', { project: 'test', name: 'seats', region: 'us-east1', network: 'projects/test/global/networks/seats' }],
+      ['google_compute_subnetwork', 'google_compute_subnetwork.seats', { project: 'test', name: 'seats', region: 'us-west1', network: 'projects/test/global/networks/other' }],
+      ['google_compute_firewall', 'google_compute_firewall.maintenance', { project: 'test', name: 'other-fw', network: 'projects/test/global/networks/seats' }],
+      ['google_compute_firewall', 'google_compute_firewall.maintenance', { project: 'test', name: 'seats-maintenance', network: 'projects/test/global/networks/other' }],
+      ['google_compute_instance', 'google_compute_instance.seats', { project: 'test', name: 'other-vm', zone: 'us-west1-b' }],
+      ['google_compute_instance', 'google_compute_instance.seats', { project: 'test', name: 'seats', zone: 'us-east1-b' }],
+      ['google_compute_instance', 'google_compute_instance.seats', { project: 'test', name: 'seats', zone: 'us-west1-b', network_interface: [{ subnetwork: 'projects/test/regions/us-west1/subnetworks/other' }], service_account: [{ email: 'seats-server@test.iam.gserviceaccount.com' }] }],
+      ['google_compute_instance', 'google_compute_instance.seats', { project: 'test', name: 'seats', zone: 'us-west1-b', network_interface: [{ subnetwork: 'projects/test/regions/us-west1/subnetworks/seats' }], service_account: [{ email: 'other@test.iam.gserviceaccount.com' }] }],
+      ['google_service_account', 'google_service_account.server', { project: 'test', account_id: 'other-sa', email: 'other-sa@test.iam.gserviceaccount.com' }],
+      ['google_project_iam_member', 'google_project_iam_member.server_uses_database', { project: 'test', role: 'roles/owner', member: 'serviceAccount:seats-server@test.iam.gserviceaccount.com' }],
+      ['google_project_iam_member', 'google_project_iam_member.server_uses_database', { project: 'test', role: 'roles/datastore.user', member: 'serviceAccount:other@test.iam.gserviceaccount.com' }],
       ['google_firestore_database', database, { project: 'test', name: 'other' }],
-      ['cloudflare_dns_record', 'cloudflare_dns_record.seats', { name: 'api.example.com', zone_id: 'zone' }],
-      ['cloudflare_dns_record', 'cloudflare_dns_record.seats', { name: 'api-seat.example.com', zone_id: 'other-zone' }],
-      ['cloudflare_zero_trust_tunnel_cloudflared', tunnel, { account_id: 'other' }],
+      ['google_firestore_field', 'google_firestore_field.not_indexed["charts/seats"]', { project: 'test', database: 'other' }],
+      ['cloudflare_zero_trust_tunnel_cloudflared', tunnel, { account_id: 'other', id: 't1', name: 'seats', config_src: 'cloudflare' }],
+      ['cloudflare_zero_trust_tunnel_cloudflared', tunnel, { account_id: 'account', id: 't1', name: 'other-tunnel', config_src: 'cloudflare' }],
+      ['cloudflare_zero_trust_tunnel_cloudflared', tunnel, { account_id: 'account', id: 't1', name: 'seats', config_src: 'local' }],
+      ['cloudflare_zero_trust_tunnel_cloudflared_config', tunnelConfig, { account_id: 'account', tunnel_id: 'other-tunnel-id', config: null }],
+      ['cloudflare_dns_record', 'cloudflare_dns_record.seats', { name: 'api.example.com', type: 'CNAME', content: 't1.cfargotunnel.com', zone_id: 'zone' }],
+      ['cloudflare_dns_record', 'cloudflare_dns_record.seats', { name: 'api-seat.example.com', type: 'CNAME', content: 't1.cfargotunnel.com', zone_id: 'other-zone' }],
+      ['cloudflare_dns_record', 'cloudflare_dns_record.seats', { name: 'api-seat.example.com', type: 'TXT', content: 'v=spf1 -all', zone_id: 'zone' }],
+      ['cloudflare_dns_record', 'cloudflare_dns_record.seats', { name: 'api-seat.example.com', type: 'TXT', content: 't1.cfargotunnel.com', zone_id: 'zone' }],
+      ['cloudflare_dns_record', 'cloudflare_dns_record.seats', { name: 'api-seat.example.com', type: 'CNAME', content: 'other.example.com', zone_id: 'zone' }],
+    ] as const;
+    const savedGoneMismatches = [
+      ['google_firestore_database', database, { project: 'test', name: 'other' }],
+      ['google_compute_instance', 'google_compute_instance.seats', { project: 'test', name: 'other-vm', zone: 'us-west1-b' }],
+      ['google_compute_network', 'google_compute_network.seats', { project: 'other', name: 'seats' }],
+      ['cloudflare_zero_trust_tunnel_cloudflared', tunnel, { account_id: 'other', id: 't1', name: 'seats', config_src: 'cloudflare' }],
+      ['cloudflare_dns_record', 'cloudflare_dns_record.seats', { name: 'api-seat.example.com', type: 'TXT', content: 'v=spf1 -all', zone_id: 'zone' }],
+      ['cloudflare_dns_record', 'cloudflare_dns_record.seats', { name: 'api-seat.example.com', type: 'TXT', content: 't1.cfargotunnel.com', zone_id: 'zone' }],
     ] as const;
     await Promise.all([
       refuses(site(t, null), /terraform\.tfstate is not here/),
-      ...mismatches.map(([type, addr, values]) => {
+      ...mismatches.map(([_type, addr, values]) => {
         const s = site(t);
-        s.resources([{ mode: 'managed', type, address: addr, values }]);
-        return refuses(s, new RegExp(`does not fit deploy/settings[\\s\\S]*${addr.replaceAll('.', '\\.')}`));
+        s.resources(replaceResource(addr, values));
+        return refuses(s, new RegExp(`does not fit deploy/settings[\\s\\S]*${addr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
       }),
-      // Mismatched saved entry missing live (404 on refresh -> dropped from prior_state, only in resource_drift.change.before):
-      // must stop before prompting and must not delete live resources such as (default).
-      ...mismatches.map(async ([type, addr, values]) => {
+      ...savedGoneMismatches.map(async ([type, addr, values]) => {
         const s = site(t);
         s.put('refreshed-gone', `${addr}\n`);
         s.drift([{ mode: 'managed', type, address: addr, change: { before: values, after: null } }]);
         const before = s.there();
         const { status, shown, log } = await s.run('test');
         assert.equal(status, 1, `${addr}: ${shown}`);
-        assert.match(shown, new RegExp(`Nothing was deleted\\.[\\s\\S]*does not fit deploy/settings[\\s\\S]*${addr.replaceAll('.', '\\.')}`), addr);
+        assert.match(shown, new RegExp(`Nothing was deleted\\.[\\s\\S]*does not fit deploy/settings[\\s\\S]*${addr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), addr);
         assert.doesNotMatch(shown, /type the project ID/, addr);
         assert.deepEqual(log, [], addr);
         assert.deepEqual(s.there(), before, addr);
