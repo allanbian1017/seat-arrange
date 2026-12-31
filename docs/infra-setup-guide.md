@@ -159,7 +159,7 @@ Security updates install by themselves. If one needs a restart of the machine, t
 bash deploy/remove.sh
 ```
 
-This deletes all charts for good with no backup and takes the site offline. The Google project and its switched-on services, Google sign-in, budget, `gcloud`'s SSH key, Cloudflare API token, and your domain (with its settings from [section 3](#3-domain-and-cloudflare) and maybe a certificate for the website's address) stay and cost nothing.
+This deletes all charts for good with no backup and takes the site offline. The Google project and its switched-on services, Google sign-in, budget, `gcloud`'s SSH key, Cloudflare API token, and your domain (with its settings from [section 3](#3-domain-and-cloudflare) and maybe a certificate for the website's address) stay.
 
 ## What is secret
 

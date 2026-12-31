@@ -63,12 +63,12 @@ left() {
   if google_has firestore; then database_exists | sed 's/^/  Google Cloud, Firestore database: /'; fi
   cloudflare GET "accounts/$account/cfd_tunnel?name=seats&is_deleted=false" | lines 'answer.result.map((one) => "  Cloudflare, tunnel: " + one.name)'
   for host in "$WEB_HOST" "${API_ORIGIN#https://}"; do
-    cloudflare GET "zones/$zone/dns_records?name=$host" | lines 'answer.result.map((one) => "  Cloudflare, DNS record: " + one.name)'
+    cloudflare GET "zones/$zone/dns_records?name=$host" | lines 'answer.result.filter((one) => ["A", "AAAA", "CNAME"].includes(one.type)).map((one) => "  Cloudflare, DNS record: " + one.name)'
   done
   worker_exists | sed 's/^/  Cloudflare, Worker: /'
   website_addresses | sed 's/^/  Cloudflare, address of a Worker: /'
 }
-all_gone="Everything is gone; the Google project and its switched-on services, Google sign-in, budget, gcloud's SSH key, Cloudflare API token, and $DOMAIN (with its settings and maybe a certificate for $WEB_HOST) stay and cost nothing, and you can run setup.sh again in five minutes."
+all_gone="Everything is gone; the Google project and its switched-on services, Google sign-in, budget, gcloud's SSH key, Cloudflare API token, and $DOMAIN (with its settings and maybe a certificate for $WEB_HOST) stay, and you can run setup.sh again in about five minutes."
 
 echo "== Looking at what is there. Nothing is deleted yet"
 if ! gc auth print-access-token >/dev/null 2>&1; then
@@ -86,38 +86,7 @@ found=$(cloudflare GET "zones?name=$DOMAIN" | lines 'answer.result.map((one) => 
 read -r zone account <<<"$found"
 [ -n "$account" ] || stop "The Cloudflare API token cannot see $DOMAIN."
 
-plan=$(mktemp)
-trap 'rm -f "$plan"' EXIT
-tf plan -refresh-only -input=false -out="$plan" >/dev/null || stop "Could not compare Terraform's record with Google Cloud and Cloudflare."
-record=$(tf show -json "$plan" | node -e '
-  const fs = require("fs");
-  const [project, account, zone, host] = process.argv.slice(1);
-  const plan = JSON.parse(fs.readFileSync(0, "utf8") || "null");
-  if (!plan) process.exit(1);
-  const fail = (msg, list) => { console.error("Nothing was deleted. " + msg + (list?.length ? "\n" + list.join("\n") : "")); process.exit(1); };
-  const root = plan.prior_state?.values?.root_module ?? {};
-  if ((root.child_modules ?? []).length) fail("Terraform\x27s record holds modules that deploy/terraform/main.tf does not describe:", root.child_modules.map((m) => m.address));
-  const managed = (root.resources ?? []).filter((r) => r.mode === "managed");
-  const known = new Set([...fs.readFileSync("deploy/terraform/main.tf", "utf8").matchAll(/^\s*resource\s+"([^"]+)"\s+"([^"]+)"\s*\{/gm)].map((m) => `${m[1]}.${m[2]}`));
-  const unknown = managed.filter((r) => !known.has(r.address.replace(/\[.*$/, ""))).map((r) => r.address);
-  if (unknown.length) fail("Terraform\x27s record holds resources that deploy/terraform/main.tf does not describe:", unknown);
-  const wrong = managed.filter(({ type, values = {} }) =>
-    (type.startsWith("google_") && (values.project ?? project) !== project) ||
-    (type.startsWith("cloudflare_") && ((values.account_id ?? account) !== account || (values.zone_id ?? zone) !== zone)) ||
-    (type === "cloudflare_dns_record" && values.name !== host)).map((r) => r.address);
-  if (wrong.length) fail("Terraform\x27s record does not fit deploy/settings. PROJECT, DOMAIN and API_ORIGIN have to be as they were when setup.sh last ran:", wrong);
-  const ids = ["uid", "unique_id", "instance_id", "network_id", "subnetwork_id", "firewall_id"];
-  const changed = (plan.resource_drift ?? []).filter(({ mode, type, change }) => {
-    if (mode !== "managed" || !change?.before || !change?.after) return false;
-    const fields = type === "cloudflare_dns_record" ? [...ids, "name", "content"] : ids;
-    return fields.some((f) => (change.before[f] ?? null) !== (change.after[f] ?? null));
-  }).map((r) => r.address);
-  if (changed.length) fail("These were replaced or changed outside this setup, so check them in Google Cloud or Cloudflare before removing them:", changed);
-  for (const r of managed) console.log(r.address);
-' -- "$PROJECT" "$account" "$zone" "${API_ORIGIN#https://}")
-rm -f "$plan"
-trap - EXIT
-
+record=$(tf state list | sed '/^data\./d')
 services=$(gc services list --enabled --format='value(config.name)')
 if [ -z "$record" ]; then
   rest=$(set -euo pipefail; left)
@@ -130,6 +99,45 @@ $rest" >&2
   echo "$all_gone"
   exit 0
 fi
+
+plan=$(mktemp)
+trap 'rm -f "$plan"' EXIT
+tf plan -refresh-only -input=false -out="$plan" >/dev/null || stop "Could not compare Terraform's record with Google Cloud and Cloudflare."
+tf show -json "$plan" | node -e '
+  const fs = require("fs");
+  const [project, account, zone, host, recordText] = process.argv.slice(1);
+  const plan = JSON.parse(fs.readFileSync(0, "utf8") || "null");
+  if (!plan) process.exit(1);
+  const fail = (msg, list) => { console.error("Nothing was deleted. " + msg + (list?.length ? "\n" + list.join("\n") : "")); process.exit(1); };
+  const root = plan.prior_state?.values?.root_module ?? {};
+  const recorded = recordText.split("\n").filter(Boolean);
+  const mods = [...(root.child_modules ?? []).map((m) => m.address), ...recorded.filter((a) => a.startsWith("module."))];
+  if (mods.length) fail("Terraform\x27s record holds modules that deploy/terraform/main.tf does not describe:", [...new Set(mods)]);
+  const managed = (root.resources ?? []).filter((r) => r.mode === "managed");
+  const known = new Set([...fs.readFileSync("deploy/terraform/main.tf", "utf8").matchAll(/^\s*resource\s+"([^"]+)"\s+"([^"]+)"\s*\{/gm)].map((m) => `${m[1]}.${m[2]}`));
+  const unknown = [...new Set([...recorded, ...managed.map((r) => r.address)].filter((a) => !known.has(a.replace(/\[.*$/, ""))))];
+  if (unknown.length) fail("Terraform\x27s record holds resources that deploy/terraform/main.tf does not describe:", unknown);
+  const wrong = managed.filter(({ type, values = {} }) =>
+    (type.startsWith("google_") && (values.project ?? project) !== project) ||
+    (type === "google_firestore_database" && values.name !== "(default)") ||
+    (type.startsWith("cloudflare_") && ((values.account_id ?? account) !== account || (values.zone_id ?? zone) !== zone)) ||
+    (type === "cloudflare_dns_record" && values.name !== host)).map((r) => r.address);
+  if (wrong.length) fail("Terraform\x27s record does not fit deploy/settings. PROJECT, DOMAIN and API_ORIGIN have to be as they were when setup.sh last ran:", wrong);
+  const ids = ["uid", "unique_id", "instance_id", "network_id", "subnetwork_id", "firewall_id"];
+  const changed = (plan.resource_drift ?? []).filter(({ mode, type, change }) => {
+    if (mode !== "managed" || !change?.before || !change?.after) return false;
+    const fields = type === "cloudflare_dns_record" ? [...ids, "name", "content"] : ids;
+    return fields.some((f) => (change.before[f] ?? null) !== (change.after[f] ?? null));
+  }).map((r) => r.address);
+  if (changed.length) fail("These were replaced or changed outside this setup, so check them in Google Cloud or Cloudflare before removing them:", changed);
+  const extraDisk = managed.filter((r) => r.type === "google_compute_instance" && (r.values?.attached_disk ?? []).length > 0).map((r) => r.address);
+  if (extraDisk.length) fail("The machine has another disk attached, which Google may delete with it; detach it in Compute Engine first:", extraDisk);
+  const otherHosts = managed.filter((r) => r.type === "cloudflare_zero_trust_tunnel_cloudflared_config")
+    .flatMap((r) => (r.values?.config?.ingress ?? []).map((i) => i.hostname).filter((h) => h && h !== host).map((h) => `${r.address} (${h})`));
+  if (otherHosts.length) fail("The Cloudflare tunnel also serves another hostname, so another app may use it; check the tunnel in Cloudflare first:", otherHosts);
+' -- "$PROJECT" "$account" "$zone" "${API_ORIGIN#https://}" "$record"
+rm -f "$plan"
+trap - EXIT
 
 addresses=$(website_addresses)
 worker_there=$(worker_exists)
@@ -212,7 +220,7 @@ for try in 1 2 3 4 5 6; do
   [ -n "$rest" ] || break
   if [ "$try" = 6 ]; then
     trap - EXIT
-    echo "Still left (run bash deploy/remove.sh again to continue, or delete by hand if it was not in Terraform's record):
+    echo "Still left (run bash deploy/remove.sh again to continue; what is not from this site can stay):
 $rest" >&2
     exit 1
   fi
