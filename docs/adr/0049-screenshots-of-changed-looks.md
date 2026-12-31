@@ -18,6 +18,7 @@ A pull request that visibly changes a page, or what it prints, shows it in its d
 - **Where:** in the description, above the recording lines, so `npm run record` does not replace them. Uploaded with the GitHub CLI 2.99 or newer. Git holds no pictures. Put them in `recordings/`, which Git ignores, after any `npm run record`, which empties that folder. Take the description just before uploading, since the upload replaces all of it. In it, name the pictures as `![what it shows](recordings/before.png)`, the same path as `--attach`, and run the commands from the top folder, since some versions of the CLI look for them from there. Without the right to push, drag the pictures into the description in the browser instead. With no "before", leave out `before.png` and its `--attach`:
 
   ```sh
+  mkdir -p recordings   # then put the pictures there
   gh pr view --json body -q .body > recordings/description.md
   # add the lines and pictures to recordings/description.md, then:
   gh pr edit --body-file recordings/description.md --attach recordings/before.png --attach recordings/after.png
