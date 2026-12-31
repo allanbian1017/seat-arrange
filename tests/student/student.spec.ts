@@ -102,20 +102,53 @@ test('keyboard only', async ({ page, teacher, site }) => {
   await expect(page.locator('#my-seat')).toHaveText('第 2 橫排第 4 直排');
 });
 
-test('the QR link fills in the code, which leaves the address at once', async ({ page, teacher, site }) => { // R64
+test('a student\'s own link enters the code, which leaves the address at once', async ({ page, teacher, site }) => { // R64
   const { round } = await startTurns(site, teacher);
   const code = round!.students[0]!.code;
   await page.goto(`/c/${round!.link}#${code}`);
-  await expect(page.locator('#code')).toHaveValue(code);
-  expect(page.url()).toBe(`${site.url}/c/${round!.link}`);
-  await page.locator('#enter').click();
   await state(page, 'choosing');
+  expect(page.url()).toBe(`${site.url}/c/${round!.link}`);
   const kept = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie, history.state]));
   expect(kept).not.toContain(code); // R65
   await page.goto('about:blank');
   await page.goBack();
   await state(page, 'code');
   await expect(page.locator('#code')).toHaveValue('');
+});
+
+test('another link in the same tab, an old one, and one without a connection', async ({ page, teacher, site }) => { // R64
+  const { round } = await startTurns(site, teacher);
+  const [first, second] = round!.students;
+  const open = (code: string) => page.evaluate((to) => { location.hash = to; }, code);
+  await page.goto(`/c/${round!.link}#${first!.code}`);
+  await expect(page.locator('h1')).toHaveText('學號 101');
+
+  // The first student's page is still asking when the second student's link is opened
+  let letGo = () => {};
+  const held = new Promise<void>((done) => { letGo = done; });
+  await page.route('**/status', async (route) => {
+    if (route.request().postDataJSON().code === first!.code) await held;
+    await route.continue();
+  });
+  await open(first!.code);
+  await expect(page.locator('#enter')).toBeDisabled();
+  await open(second!.code);
+  await expect(page.locator('h1')).toHaveText('學號 102');
+  letGo();
+  await page.unrouteAll({ behavior: 'wait' });
+  await expect(page.locator('h1')).toHaveText('學號 102');
+
+  await open('old');
+  await state(page, 'code');
+  await expect(page.locator('#trouble')).toHaveText(languages['zh-Hant'].wrongCode);
+
+  await page.route('**/status', (route) => route.abort());
+  await open(first!.code);
+  await expect(page.locator('#trouble')).toHaveText(languages['zh-Hant'].noConnectionYet);
+  await expect(page.locator('#code')).toHaveValue(first!.code); // nothing to type once it is back
+  await page.unrouteAll();
+  await page.locator('#enter').click();
+  await state(page, 'choosing');
 });
 
 for (const hours of [-3, 3]) {

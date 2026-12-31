@@ -23,7 +23,7 @@ export type Trouble = 'wrong_code' | 'code_ended' | 'not_found' | 'wait' | 'unav
 /** Seconds that go by whatever the clock of this device says. */
 const ticking = () => performance.now() / 1000;
 
-/** The code from a slip's QR code. It is taken out of the address at once. */
+/** The code from a student's own link, copied or scanned. It is taken out of the address at once. */
 function codeFromAddress() {
   const code = readCode(location.hash);
   if (code) history.replaceState(null, '', location.pathname);
@@ -56,14 +56,21 @@ export function useTurn() {
     setTrouble(null);
     setBusy(false);
   }, []);
+  /** A student's own link enters the code by itself. If that does not work, the code is still in the box. */
+  const fromLink = useEffectEvent(() => {
+    const next = codeFromAddress();
+    if (!next) return;
+    clear(next); // also stops waiting for an answer about an earlier code
+    work(() => send('status', next, {}, true));
+  });
   useEffect(() => {
-    const fromSlip = () => { const next = codeFromAddress(); if (next) clear(next); };
-    fromSlip();
+    const opened = () => fromLink();
+    opened();
     // Browsers can bring back a page they kept in memory. It must not still hold someone's code.
     const shown = (e: PageTransitionEvent) => { if (e.persisted) clear(); };
-    window.addEventListener('hashchange', fromSlip);
+    window.addEventListener('hashchange', opened);
     window.addEventListener('pageshow', shown);
-    return () => { window.removeEventListener('hashchange', fromSlip); window.removeEventListener('pageshow', shown); };
+    return () => { window.removeEventListener('hashchange', opened); window.removeEventListener('pageshow', shown); };
   }, [clear]);
 
   function take(next: Status, askedAt: number) {
@@ -105,13 +112,13 @@ export function useTurn() {
       } else setTrouble(what === 'confirm' ? 'unsure' : 'unavailable');
     }
   }
-  async function act(work: () => Promise<void>) {
-    if (busy) return;
+  async function work(job: () => Promise<void>) {
     const mine = round.current;
     setBusy(true);
-    await work();
+    await job();
     if (mine === round.current) setBusy(false);
   }
+  const act = async (job: () => Promise<void>) => { if (!busy) await work(job); };
 
   const state = status?.state;
   const { startAt = 0, endAt = 0 } = status ?? {};

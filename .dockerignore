@@ -1,0 +1,8 @@
+# For the website. Only what its Dockerfile copies: anything else, such as settings and keys, stays out.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!scripts/hosting.ts
+!src

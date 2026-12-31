@@ -1,6 +1,6 @@
 # Student seat choice — implementation plan
 
-Plan for [Spec v11 · 10b602e8](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Everything here is built and tested on this computer. The Google Cloud and Cloudflare parts have not been run yet; [google-cloud.md](google-cloud.md) is the guide for that.
+Plan for [Spec v14 · d91c40d9](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Everything here is built and tested on this computer. The Google Cloud and Cloudflare parts have not been run yet; [google-cloud.md](google-cloud.md) is the guide for that.
 
 **In short:** a Go server on one small, always-on Google machine keeps its data in Firestore, a NoSQL database. The React website is separate: only files, which Cloudflare serves for free. The machine and database fit Google's free tier, but the machine's internet address does not, so expect **about US$3.65 a month**. The work is seven pull requests. The first six can be built and tested on this computer without a Google Cloud account, but an early trial at the school after step 3 is worth doing.
 
@@ -110,9 +110,9 @@ All three come from the `shortuuid` package:
 **Codes cannot be guessed.** Each holds 122 random bits. Trying codes is hopeless even without the 30-second wait after five wrong ones, which stays as a second barrier (R41).
 
 **Entering a long code.** 22 characters in mixed case are slow to type, so the page and slips help (R63, R64):
-- The QR code on a student's slip opens the page with the code filled in. The code sits after a `#` in that address. Browsers do not send that part to the server, so it does not end up in logs, and the page removes it from the address bar at once.
-- The teacher can copy a student's link and code as text, and the student can paste the code.
-- Printed codes are shown in groups, such as `D4vUS NSzE7 f7bez 238PSbs`. Spaces are ignored. `shortuuid` never uses 0, O, 1, I or l, but capital and small letters do matter.
+- Each student has a link of their own, which enters the code by itself ([0041](adr/0041-own-link-enters-the-code.md)). The QR code on their slip holds the same link. The code sits after a `#` in that address. Browsers do not send that part to the server, so it does not end up in logs, and the page removes it from the address bar at once.
+- The teacher can copy a student's own link, or only the code, and the student can paste the code.
+- Codes are printed without spaces, because students took those for part of the code. Spaces that slip in while typing are ignored. `shortuuid` never uses 0, O, 1, I or l, but capital and small letters do matter.
 
 The class link stays short because students at a computer may have to type it from a slip. It uses the last characters because the first ones of a `shortuuid` are not evenly random: in a test of a million, the first character used only 18 of 31 letters.
 
@@ -256,7 +256,7 @@ teachers ──< charts ──< rounds          one teacher has many charts;
 | `frontAtTop` | yes/no | |
 | `students` | list of `{id, no, name}`, up to 500 | `id` is unique in the chart. `no` may repeat (C5) |
 | `seats` | list of student `id` or empty, length `cols × rows` | Row by row from the front, as in `core.ts` today |
-| `locked` | list of student `id` | Arranged before turns, or chosen by the student. Each one must have a seat |
+| `locked` | list of student `id` | Locked by the teacher, arranged before turns, or chosen by the student. Each one must have a seat |
 | `allLocked` | yes/no | "Lock all seats" |
 | `revision` | number | Goes up by 1 on every change. A change by the teacher must name the current one (R26) |
 | `roundId` | text? | → `rounds`, the latest round |
@@ -388,7 +388,7 @@ Nothing changes for teachers, except that this is where the folder version ends 
 
 ### 3. Accounts, saving and locks on the website
 
-- New screens: sign-in, my charts with new, open, delete and restore (R19, R50), and the admin's allowed list (R51).
+- New screens: sign-in, my charts with new, open, delete and restore (R19), where deleted charts are in a section that starts closed (R50, [0046](adr/0046-deleted-charts-in-a-closed-section.md)), and the admin's allowed list (R51).
 - Teacher pages go to `/sign-in` if nobody is signed in. Every page gets a strict content security policy, and only the sign-in page may contact Google. `npm run dev` runs the website and the server next to each other.
 - Load from and save to the server. Add a save button, an "unsaved changes" note and a warning before closing (R25, R31).
 - Refresh by itself when a newer copy exists and nothing is unsaved. Otherwise say so and offer the newest chart (R33).
@@ -400,6 +400,8 @@ Nothing changes for teachers, except that this is where the folder version ends 
 
   Deleted students leave their seats, and a locked one brings the usual warning (R9). Undo brings them back, and nothing changes in the account until the teacher clicks "save". The list cannot be changed while turns run or while all seats are locked (R42, R54).
 - `src/core.ts`: "seat by number", "shuffle" and "clear seats" leave locked students where they are (R8). A new `lockedMoved(before, after)` lists locked students a change would move or unseat, so one check covers moving by hand, a smaller room and a new class list (R9). It compares row and column, because seat positions in the list change with the room's width even when nobody moves.
+- Lock and unlock one selected student, without a question, because undo takes it back (R69, [0042](adr/0042-teacher-locks-one-student.md)).
+- Ask before a student is moved onto a taken seat, in the same question as the one about locked seats (R70, [0045](adr/0045-taken-seat-asks-first.md)).
 - Lock and unlock all seats, with a warning before unlocking. While locked, every tool that could move someone is off, including undo and the class list (R54).
 
 **Done when** one test signs in on two "computers", saves on one, and sees the other refresh, or be refused if it has unsaved changes. Another adds, deletes, undoes and clears students, including one in a locked seat.
@@ -424,7 +426,7 @@ Nothing changes for teachers, except that this is where the folder version ends 
 - **Choose:** click students in the list or on the chart. Numbers show the order, and buttons move a student up, down or out. Ask before taking someone off a seat (R29, R37).
 - **Set times:** opening, closing and a limit from 1 minute to 7 days. Every student's period is shown with its date before starting, so one at midnight is easy to see (R30).
 - **Running:** who is choosing, who has chosen, missed or is waiting; cancel a pick, end early, set a later closing time. A notice appears when time is too short (R36).
-- **Slips:** one printed slip per student with name, number, class link, code, period and a personal QR code (R64). A copy button per student gives the same as text (R22, R39).
+- **Slips:** one printed slip per student with name, number, class link, code, period and a personal QR code (R64). Two buttons per student copy their own link and only the code (R39).
 - When turns start, and again when they end, undo history is cleared (R55). PDF, print and language stay available while turns run.
 
 **Done when** a browser test chooses students, sees their periods, starts, prints slips, cancels a pick and gets a new code, then ends the turns, and "shuffle" leaves the chosen seats alone.
@@ -437,7 +439,7 @@ For phones, tablets and computers.
 - Screens: enter code · not your turn yet, with the period · choose a seat, then confirm, with the time left · your seat · you missed it, with the second period · no more chances · code no longer works · choosing is closed · no connection.
 - After the code is accepted, the page shows the student's own number and never a name (R60). A student without a number sees none.
 - Seats are drawn the same way round as on the teacher's chart, with the same column and row numbers. They fit a phone screen, use the space on a large one, and work by touch, mouse and keyboard.
-- The code box accepts pasting, ignores spaces, and fills itself from the slip's QR code (R63, R64).
+- The code box accepts pasting and ignores spaces. A student's own link, copied or scanned, enters the code without it (R63, R64).
 - **Shared computers** (R65): the code is kept only while the page is open, never saved in the browser. A "use another code" button clears the screen for the next student. Reloading asks for the code again. A teacher signed in on the same computer makes no difference to this page (R27).
 - The class link is short enough to type from a slip, for students at a computer.
 - The time left and the opening of the seats follow the time the server sends, not the device's clock. A page changed to show the seats early still cannot choose, because the server refuses it (R68).
@@ -470,7 +472,7 @@ For phones, tablets and computers.
 |---|---|
 | 1 React | None new. Everything teachers can do today keeps working |
 | 2 Server and database | R17, R20, R26, R28, R49, R50 (deletion), R52 (sign-out, charts), R53, R67 |
-| 3 Accounts, saving, locks | R8, R9, R18, R19, R25, R31, R32 (locks), R33, R50, R51, R54, R56 to R59, R67 (unsaved changes) |
+| 3 Accounts, saving, locks | R8, R9, R18, R19, R25, R31, R32 (locks), R33, R50, R51, R54, R56 to R59, R67 (unsaved changes), R69, R70 |
 | 4 Turns on the server | R1 to R7, R10 to R13, R21, R23, R24, R27, R32 (turns), R34, R35, R38, R40 to R48, R52 (turns), R62, R66, R68 |
 | 5 Teacher's side of turns | R14 to R16, R22 (slips), R29, R30, R36, R37, R39, R55, R64 (slips) |
 | 6 Student page | R3, R13, R22 (period), R24, R35, R40, R46 as the student sees them, R60, R61, R63 to R65, R68 |
@@ -484,6 +486,6 @@ For phones, tablets and computers.
 - **Cloudflare or internet trouble:** if students cannot reach a server that is still working, it cannot tell, and periods keep running. The teacher can end the turns and start a new round.
 - **Distance:** each request travels to Oregon and back, so expect a short delay of a fraction of a second. The trial will show how it feels.
 - **Commits:** the checks before each commit will also start the Go server and the local database, so they need Go and Java and take a little longer.
-- **The seating chart spec** still says charts stay in the browser and are saved automatically. Spec v11 replaces those points. I suggest a new version of it after launch.
+- **The seating chart spec** still says charts stay in the browser and are saved automatically. Spec v14 replaces those points. I suggest a new version of it after launch.
 
 Sources: [Google sign-in and email addresses](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) · [shortuuid](https://github.com/lithammer/shortuuid) · [Google free tier](https://docs.cloud.google.com/free/docs/free-cloud-features) · [internet addresses and traffic](https://cloud.google.com/vpc/network-pricing) · [Firestore prices](https://cloud.google.com/firestore/pricing) · [Cloud Run prices](https://cloud.google.com/run/pricing) · [Firestore data model](https://firebase.google.com/docs/firestore/data-model) · [Firestore document size](https://docs.cloud.google.com/firestore/native/docs/storage-size) · [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/)

@@ -52,8 +52,8 @@ A test (`TestPackagesKeepToTheirLayer` in [`packages_test.go`](../server/package
 
 1. **Define it in `domain/`,** in the file for its topic: what goes in, what comes out, and a method on the interface. Nothing works yet, but the feature can already be discussed.
 2. **Make the mocks:** `make mocks` in `server/`.
-3. **Implement it** in `usecase/`, and in `repo/` if it needs a new query. Test each by itself.
-4. **Add the address** in `handler/`, and test it with a mock of the use case.
+3. **Implement it** in `usecase/`, and in `repo/` if it needs a new query. Test the rules with mocks, and the query on Firestore.
+4. **Add the address** in `handler/`. Test what it refuses and how it answers with a mock of the use case. If it only passes the request on, it needs no test of its own.
 
 ## One request, from start to end
 
@@ -124,6 +124,8 @@ These bend the usual textbook layers, on purpose:
 - The JWT that keeps a teacher signed in is made in `usecase/access.go`, not in `service/`. It is a calculation with our own key, and calls nobody.
 
 ## Tests
+
+Choose a test by what it proves, not one for each method or layer ([0043](adr/0043-evidence-driven-verification.md)). Where a fast and a slower test could prove the same, write the fast one. These are the kinds there are:
 
 | Tests in | Show | With |
 |---|---|---|

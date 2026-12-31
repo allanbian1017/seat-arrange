@@ -62,6 +62,7 @@ export function Foot({ chart }: { chart: Chart }) {
   const { T, t } = useWords();
   const { plan, picked, message } = chart;
   const s = chart.person(picked?.student);
+  const isLocked = s !== undefined && plan.locked.includes(s.id);
   let text: string;
   if (s) text = T.studentPicked(label(s));
   else if (picked?.seat !== undefined) text = T.seatPicked(chart.seatName(T, picked.seat));
@@ -80,7 +81,12 @@ export function Foot({ chart }: { chart: Chart }) {
       <div className="status">
         <span id="status" role="status">{text}</span>
         <span id="status-actions">
-          {s && plan.seats.includes(s.id) && <button type="button" onClick={() => chart.takeOff(s.id)}>{T.takeOff}</button>}
+          {s && plan.seats.includes(s.id) && (
+            <>
+              <button type="button" id="lock-seat" onClick={() => chart.setLocked(s, !isLocked)}>{isLocked ? T.unlockSeat : T.lockSeat}</button>
+              <button type="button" onClick={() => chart.takeOff(s.id)}>{T.takeOff}</button>
+            </>
+          )}
           {s && <button type="button" onClick={() => chart.remove(new Set([s.id]))}>{T.deleteStudent}</button>}
           {picked && <button type="button" onClick={() => chart.pick(null)}>{T.cancel}</button>}
         </span>

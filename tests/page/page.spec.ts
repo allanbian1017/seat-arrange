@@ -83,6 +83,11 @@ test.describe('accessibility', () => {
     await page.locator('#my-charts').click();
     await expect(page.locator('#charts li')).toHaveCount(1);
     await check(page);
+    await page.locator('#charts button').click();
+    await page.locator('#ask-yes').click();
+    await page.locator('summary').click();
+    await expect(page.locator('#deleted li')).toHaveCount(1);
+    await check(page);
     await signIn(page.context(), ADMIN);
     await page.goto('/admin');
     await expect(page.locator('#teachers li').first()).toBeVisible();
@@ -120,9 +125,19 @@ for (const [name, width, height] of [['desktop', 1280, 800], ['tablet', 768, 102
   test(`fits a ${name} screen without scrolling sideways`, async ({ page, teacher }) => {
     await page.setViewportSize({ width, height });
     await openSeated(page, teacher, 42);
-    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(extra).toBe(0);
+    const fits = async () => {
+      const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(extra).toBe(0);
+    };
+    await fits();
     for (const id of ['pdf', 'by-number', 'edit-list']) await expect(page.locator(`#${id}`)).toBeVisible();
+    await page.locator('#language').click(); // English needs more room
+    await page.locator('[data-seat="0"]').click();
+    for (const button of await page.locator('#status-actions button').all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    }
+    await fits();
   });
 }
 

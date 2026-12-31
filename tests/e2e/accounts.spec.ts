@@ -1,5 +1,5 @@
 /* Signing in, saving to the account, locks and the class list. R numbers are in docs/student-seat-choice-spec.md. */
-import { ADMIN, api, comeBack, expect, listOf, openChart, openSeated, pasteList, room, save, seatAt, signIn, test } from '../site.ts';
+import { ADMIN, api, comeBack, expect, listOf, openChart, openSeated, pasteList, room, save, seatAt, shows, signIn, test } from '../site.ts';
 
 test('signing in, and being refused', { tag: '@smoke' }, async ({ page, teacher }) => {
   await page.goto('/');
@@ -44,6 +44,7 @@ test('signing in with Google sends its token to the server once', async ({ site,
 test('several charts: make, name, delete and restore', async ({ page, teacher }) => {
   await signIn(page.context(), teacher);
   await page.goto('/');
+  shows(page, 'The teacher makes two charts');
   for (const name of ['三年甲班', '三年乙班']) { // R19
     await page.locator('#new-chart').click();
     await page.locator('#title').fill(name);
@@ -51,10 +52,15 @@ test('several charts: make, name, delete and restore', async ({ page, teacher })
     await page.locator('#my-charts').click();
   }
   await expect(page.locator('#charts a')).toHaveText(['三年乙班', '三年甲班']);
+  shows(page, 'The teacher deletes one of them. It is gone from the list, and only the closed line "Deleted charts" is left');
   await page.getByRole('button', { name: '刪除「三年甲班」' }).click();
   await page.locator('#ask-yes').click();
   await expect(page.locator('#charts a')).toHaveText(['三年乙班']);
-  await page.getByRole('button', { name: '還原「三年甲班」' }).click(); // R50
+  const restore = page.getByRole('button', { name: '還原「三年甲班」' });
+  await expect(restore).toBeHidden(); // R50: out of sight until the teacher opens the section
+  shows(page, 'The teacher opens that line on purpose, restores the chart, and opens it');
+  await page.getByText('已刪除的座位表', { exact: true }).click();
+  await restore.click();
   await expect(page.locator('#charts a')).toHaveCount(2);
   await page.getByRole('link', { name: '三年甲班' }).click();
   await expect(page.locator('#title')).toHaveValue('三年甲班');
@@ -150,14 +156,9 @@ test('adding, deleting and clearing students, one of them in a locked seat', asy
   await expect(page.locator('#add-dialog .issue')).toContainText('仍可新增');
   await page.locator('#add-save').click();
   await expect(page.locator('.waiting .person')).toHaveText(['4Another']); // R56
-  await save(page);
 
-  // Student turns are what locks single seats. Until they run, put the lock there directly.
-  const id = page.url().split('#')[1]!;
-  const { chart } = await (await page.request.get(`${api}/charts/${id}`)).json();
-  const { title, cols, rows, frontAtTop, students, seats, revision } = chart;
-  await page.request.put(`${api}/charts/${id}`, { data: { title, cols, rows, frontAtTop, students, seats, revision, locked: [seats[1]] } });
-  await comeBack(page);
+  await (await seatAt(page, 5, 1)).click();
+  await page.locator('#lock-seat').click();
   await expect(page.locator('.seat .lock')).toHaveCount(1);
 
   await page.locator('#clear').click(); // R8
@@ -193,12 +194,8 @@ test('adding, deleting and clearing students, one of them in a locked seat', asy
 
 test('moving a locked student, or shrinking the room under one, asks first', async ({ page, teacher }) => {
   await openSeated(page, teacher, 7);
-  await save(page);
-  const id = page.url().split('#')[1]!;
-  const { chart } = await (await page.request.get(`${api}/charts/${id}`)).json();
-  const { title, cols, rows, frontAtTop, students, seats, revision } = chart;
-  await page.request.put(`${api}/charts/${id}`, { data: { title, cols, rows, frontAtTop, students, seats, revision, locked: [seats[6]] } });
-  await comeBack(page);
+  await (await seatAt(page, 5, 6)).click();
+  await page.locator('#lock-seat').click();
   await expect(page.locator('.seat .lock')).toHaveCount(1);
   await page.locator('[data-step="cols"][data-by="-1"]').click();
   await page.locator('#ask-no').click();
@@ -207,6 +204,49 @@ test('moving a locked student, or shrinking the room under one, asks first', asy
   await page.locator('#ask-yes').click();
   await expect.poll(async () => (await room(page))[0]![0]).toBe('7');
   await expect(page.locator('.seat .lock')).toHaveCount(1); // the lock goes along
+
+  await (await seatAt(page, 5, 0)).dragTo(await seatAt(page, 0, 0)); // a swap with a locked student is one question
+  await expect(page.locator('#ask-text')).toHaveText(
+    '1 S1 和 7 S7 會對調座位。7 S7的座位已鎖定。這項變更會移動或取消這些座位，要繼續嗎？',
+  );
+  await page.locator('#ask-yes').click();
+  await expect(page.locator('#ask')).toHaveCount(0);
+  expect([(await room(page))[0]![0], (await room(page))[5]![0]]).toEqual(['1', '7']);
+});
+
+test('the teacher locks one student, and unlocks them again', async ({ page, teacher }) => { // R69
+  await openSeated(page, teacher, 6);
+  await pasteList(page, listOf(7));
+  const lock = page.locator('#lock-seat');
+  await page.locator('.waiting .person').click();
+  await expect(lock).toHaveCount(0); // 7 has no seat
+  await page.keyboard.press('Escape');
+
+  await page.locator('.seated .person', { hasText: 'S3' }).click(); // from the list, too
+  await lock.click();
+  await expect(page.locator('#status')).toContainText('已鎖定 3 S3 的座位');
+  await expect(page.getByRole('button', { name: /3 S3.*已鎖定/ })).toHaveCount(1);
+  await page.locator('#undo').click();
+  await expect(page.locator('.seat .lock')).toHaveCount(0);
+  await page.locator('#redo').click();
+  await expect(page.locator('.seat .lock')).toHaveCount(1);
+
+  await save(page);
+  await page.reload();
+  await expect(page.locator('.seat .lock')).toHaveCount(1);
+  for (let i = 0; i < 5; i++) {
+    await page.locator('#shuffle').click();
+    expect((await room(page))[5]![2]).toBe('3');
+  }
+  await page.locator('#clear').click();
+  await expect(page.locator('.seat.taken .no')).toHaveText(['3']);
+
+  await (await seatAt(page, 5, 2)).click();
+  await expect(lock).toHaveText('解除鎖定');
+  await lock.click();
+  await expect(page.locator('#status')).toHaveText('已解除 3 S3 的座位鎖定。');
+  await page.locator('#clear').click();
+  await expect(page.locator('.seat.taken')).toHaveCount(0);
 });
 
 test('with all seats locked, no tool can move anyone', async ({ page, teacher }) => {

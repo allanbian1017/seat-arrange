@@ -53,9 +53,10 @@ export function Charts({ me }: { me: Me }) {
             </li>
           ))}
         </ul>
+        {/* Closed until the teacher opens it, so that nothing is restored by mistake. */}
         {deleted.length > 0 && (
-          <>
-            <h2 {...t('deletedCharts')} />
+          <details className="put-away">
+            <summary {...t('deletedCharts')} />
             <ul className="cards" id="deleted">
               {deleted.map((c) => (
                 <li key={c.id}>
@@ -65,7 +66,7 @@ export function Charts({ me }: { me: Me }) {
                 </li>
               ))}
             </ul>
-          </>
+          </details>
         )}
       </main>
     </>
