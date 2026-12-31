@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Makes everything in Google Cloud and Cloudflare, then prepares the machine. Running it again is safe: it changes only what
-# differs, and brings the settings and the machine's software up to date. Start with docs/google-cloud.md.
+# differs, and brings the settings and the machine's software up to date. Start with docs/infra-setup-guide.md.
 #   bash deploy/setup.sh         shows what will change, asks, and does it
 #   bash deploy/setup.sh plan    only shows it
 . "$(dirname "$0")/common.sh"

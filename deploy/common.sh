@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 if [ ! -f deploy/settings ]; then
-  echo "Copy deploy/settings.example to deploy/settings and fill it in first. See docs/google-cloud.md." >&2
+  echo "Copy deploy/settings.example to deploy/settings and fill it in first. See docs/infra-setup-guide.md." >&2
   exit 1
 fi
 PROJECT='' DOMAIN='' DOMAIN_SETTINGS='' WEB_ORIGIN='' API_ORIGIN='' ADMIN_EMAIL='' GOOGLE_CLIENT_ID=''

@@ -1,5 +1,5 @@
 # Everything the server needs in Google Cloud and Cloudflare. The website is put on Cloudflare by deploy.sh. deploy/setup.sh runs this with the values from
-# deploy/settings. Google sign-in and the budget are set up by hand; see docs/google-cloud.md.
+# deploy/settings. Google sign-in and the budget are set up by hand; see docs/infra-setup-guide.md.
 # Never put a secret in here or in an output: Terraform keeps every value readable in its state file.
 
 terraform {

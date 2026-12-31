@@ -8,7 +8,7 @@ DOMAIN=example.com
 
 # yes: for the whole domain, turn off Rocket Loader, Always Online and Bot Fight Mode, which break this site, and
 #      always use https.
-# no: leave all four alone, if another site on the domain needs them. Then see docs/google-cloud.md.
+# no: leave all four alone, if another site on the domain needs them. Then see docs/infra-setup-guide.md.
 DOMAIN_SETTINGS=yes
 
 # The address people open, exactly as in the Google sign-in client. Cloudflare serves the website there.

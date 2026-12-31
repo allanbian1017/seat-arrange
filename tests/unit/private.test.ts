@@ -56,7 +56,7 @@ test('a commit that only touches documents is checked too', (t) => {
   t.after(() => rmSync(dir, { recursive: true }));
   // `node` is made up here: it stands for this file, and finds something or not.
   const commit = (found: boolean) => {
-    writeFileSync(join(dir, 'git'), '#!/bin/sh\necho docs/google-cloud.md\n');
+    writeFileSync(join(dir, 'git'), '#!/bin/sh\necho docs/infra-setup-guide.md\n');
     writeFileSync(join(dir, 'node'), `#!/bin/sh\necho "$*"\nexit ${found ? 1 : 0}\n`);
     for (const name of ['git', 'node']) chmodSync(join(dir, name), 0o755);
     const hook = fileURLToPath(new URL('../../.husky/pre-commit', import.meta.url));

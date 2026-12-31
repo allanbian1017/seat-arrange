@@ -41,7 +41,7 @@ The first start takes a few minutes. Once running, open `http://localhost:5173`.
 
 ### 3. Put it online
 
-It is not online yet. [docs/google-cloud.md](docs/google-cloud.md) explains how to put it there. The website is only files, which Cloudflare serves. The server keeps the data in Firestore, Google's database, and runs on one small Google machine behind Cloudflare.
+It is not online yet. [docs/infra-setup-guide.md](docs/infra-setup-guide.md) explains how to put it there. The website is only files, which Cloudflare serves. The server keeps the data in Firestore, Google's database, and runs on one small Google machine behind Cloudflare.
 
 ## Changing the code
 
@@ -50,7 +50,7 @@ The website is TypeScript + React (Node 24+). The server is Go 1.27 (older Go ve
 - `npm run dev` runs the website (`http://localhost:5173`), server (`http://localhost:8080`), and an empty local Firestore emulator. Sign in as `admin@school.example`. Override ports with `WEB_PORT` and `API_PORT`
 - `npm run build` checks types and builds `dist/` (the teacher/sign-in site and the standalone student page). `VITE_API_ORIGIN` sets the server address
 - `npm test` runs all unit, server, and browser tests
-- `npm run deploy` puts the server and the website online; see [docs/google-cloud.md](docs/google-cloud.md)
+- `npm run deploy` puts the server and the website online; see [docs/infra-setup-guide.md](docs/infra-setup-guide.md)
 - `npm run lint` runs Biome (`--error-on-warnings`), and `npm run check` runs TypeScript type checking
 - `make -C server lint` checks the server's style and custom rules (`make -C server format` fixes layout). The first run builds the linter, taking a minute or two. `make -C server` lists all server commands
 
@@ -71,7 +71,7 @@ Edit files in `src/`, never `dist/` or `.test-site/`, which each build replaces.
 - `deploy/`: the scripts and Terraform files for Google Cloud and Cloudflare
 - `vite.config.ts`: Vite build configuration for `dist/` and `.test-site/`
 - `tests/`: unit, page, end-to-end, and student test suites
-- `docs/`: approved [seating chart spec](docs/seating-chart-spec.md), [student seat choice spec](docs/student-seat-choice-spec.md), [implementation plan](docs/student-seat-choice-plan.md), [server package guide](docs/server-packages.md), [hosting guide](docs/google-cloud.md), and [ADRs](docs/adr/README.md)
+- `docs/`: approved [seating chart spec](docs/seating-chart-spec.md), [student seat choice spec](docs/student-seat-choice-spec.md), [implementation plan](docs/student-seat-choice-plan.md), [server package guide](docs/server-packages.md), [hosting guide](docs/infra-setup-guide.md), and [ADRs](docs/adr/README.md)
 - `package.json`, `package-lock.json`: packages and exact versions
 
 ## Tests

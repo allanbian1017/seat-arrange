@@ -51,9 +51,17 @@ Your domain has to be **Active** in the Cloudflare dashboard. A domain bought fr
    | Zone | Bot Management | Edit |
 
    Under **Zone Resources**, include only your domain. Keep the token in a password manager: `setup.sh` asks for it on every run and does not save it.
-2. Decide on `DOMAIN_SETTINGS` in the next step. **Rocket Loader, Always Online and Bot Fight Mode** can break the page or stop students with a puzzle. **Always Use HTTPS** should be on, or the site does not work for someone who types its address without `https`. All four count for a whole domain at once.
-   - `yes` sets all four for the whole domain. Choose this if the domain has no other site, or none that needs them otherwise.
-   - `no` leaves them alone, and the token does not need the last two permissions. Take care of the four yourself, for both addresses.
+2. Choose `yes` or `no` for `DOMAIN_SETTINGS`. This is not something in Cloudflare. It is a line in `deploy/settings`, a file on your own computer that you make in section 4, and `setup.sh` reads it there. It says who takes care of four settings in Cloudflare, which count for the whole domain at once:
+
+   | Setting | Has to be | Where it is, after you choose your domain in Cloudflare | Otherwise |
+   |---|---|---|---|
+   | [Rocket Loader](https://developers.cloudflare.com/speed/optimization/content/rocket-loader/enable/) | Off | **Speed → Settings → Content Optimization** | The pages can break |
+   | [Always Online](https://developers.cloudflare.com/cache/how-to/always-online/) | Off | **Caching → Configuration** | People can get an old copy of a page |
+   | [Bot Fight Mode](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/) | Off | **Security → Settings**, filtered by **Bot traffic** | Students can be stopped with a puzzle |
+   | [Always Use HTTPS](https://developers.cloudflare.com/ssl/edge-certificates/additional-options/always-use-https/) | On | **SSL/TLS → Edge Certificates** | The site does not work for someone who types its address without `https` |
+
+   - `yes`: `setup.sh` sets all four for you. Choose this if the domain has no other site, or none that needs them otherwise. Look under **DNS → Records** first: other names there can be other sites or tunnels of yours.
+   - `no`: `setup.sh` leaves them alone, and the token does not need the last two permissions. Take care of the four yourself, for both addresses.
    - If you change from `yes` to `no` later, run `setup.sh` once with a token that still has all permissions. Terraform reads the settings one last time and leaves them as they are.
 3. If you ever made a cache rule that says "cache everything", exclude both addresses from it.
 
@@ -64,7 +72,7 @@ The website becomes a Worker at Cloudflare, with the `name` in `deploy/wrangler.
 
 ```sh
 gcloud auth login
-cp deploy/settings.example deploy/settings   # then fill in the values
+cp deploy/settings.example deploy/settings   # then fill in the values; section 3 explains DOMAIN_SETTINGS
 npm ci
 bash deploy/setup.sh
 npx wrangler@4.177.0 login                   # for the website on Cloudflare; once is enough

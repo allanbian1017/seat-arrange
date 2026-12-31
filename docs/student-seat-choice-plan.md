@@ -1,6 +1,6 @@
 # Student seat choice — implementation plan
 
-Plan for [Spec v14 · d91c40d9](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Everything here is built and tested on this computer. The Google Cloud and Cloudflare parts have not been run yet; [google-cloud.md](google-cloud.md) is the guide for that.
+Plan for [Spec v14 · d91c40d9](student-seat-choice-spec.md). R, C and Q numbers point to that spec. Everything here is built and tested on this computer. The Google Cloud and Cloudflare parts have not been run yet; [infra-setup-guide.md](infra-setup-guide.md) is the guide for that.
 
 **In short:** a Go server on one small, always-on Google machine keeps its data in Firestore, a NoSQL database. The React website is separate: only files, which Cloudflare serves for free. The machine and database fit Google's free tier, but the machine's internet address does not, so expect **about US$3.65 a month**. The work is seven pull requests. The first six can be built and tested on this computer without a Google Cloud account, but an early trial at the school after step 3 is worth doing.
 
@@ -452,7 +452,7 @@ For phones, tablets and computers.
 - `deploy/setup.sh`, which you run once. With Terraform ([0016](adr/0016-google-cloud-in-terraform.md)) it creates the database, the `e2-micro` machine with a standard disk and Standard network tier, and a service account that may only use the database. No web port is open, and maintenance goes through Google's sign-in.
 - The Go server and Cloudflare's `cloudflared` run as system services. Security updates install by themselves and restart the machine at 04:00 Taiwan time when needed.
 - `npm run deploy` builds on this computer, copies the new server over, restarts it and checks that it answers. If it does not, the previous version comes back. Otherwise the website goes to Cloudflare ([0026](adr/0026-website-on-cloudflare.md)). The last three versions are kept. An update stops the server for a few seconds.
-- `docs/google-cloud.md`: the parts done by hand, which are billing, the Google sign-in client, the admin email address, the budget alert, how to go back a version, and how to switch the site off.
+- `docs/infra-setup-guide.md`: the parts done by hand, which are billing, the Google sign-in client, the admin email address, the budget alert, how to go back a version, and how to switch the site off.
 - Terraform also makes the Cloudflare tunnel and points the server's address at it ([0018](adr/0018-cloudflare-in-terraform.md)). The guide says which Cloudflare features must be off. The tunnel's token and the JWT signing key are the only secrets. Both stay on the machine and never go into Git.
 - `README.md`: rewritten for the hosted site, Go and React.
 
