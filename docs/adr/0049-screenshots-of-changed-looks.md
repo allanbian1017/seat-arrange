@@ -15,7 +15,7 @@ A pull request that visibly changes a page, or what it prints, shows it in its d
 - **"N/A"** and why, only when nothing visible changes, such as documents, scripts or the inside of the server.
 - **How they are made:** from the made-up data of the tests, or from a local page. Before and after with the same browser and window size, showing the changed part.
 - **What is written:** one line above each, saying what it shows and the commit it was made from.
-- **Where:** in the description, above the recording lines, so `npm run record` does not replace them. Uploaded with the GitHub CLI 2.99 or newer. Git holds no pictures. Put them in `recordings/`, which Git ignores, after any `npm run record`, which empties that folder. Take the description just before uploading, since the upload replaces all of it. In it, name the pictures as `![what it shows](before.png)`. With no "before", leave out `before.png` and its `--attach`:
+- **Where:** in the description, above the recording lines, so `npm run record` does not replace them. Uploaded with the GitHub CLI 2.99 or newer. Git holds no pictures. Put them in `recordings/`, which Git ignores, after any `npm run record`, which empties that folder. Take the description just before uploading, since the upload replaces all of it. In it, name the pictures as `![what it shows](recordings/before.png)`, the same path as `--attach`, and run the commands from the top folder, since some versions of the CLI look for them from there. Without the right to push, drag the pictures into the description in the browser instead. With no "before", leave out `before.png` and its `--attach`:
 
   ```sh
   gh pr view --json body -q .body > recordings/description.md
