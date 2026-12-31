@@ -155,20 +155,11 @@ Security updates install by themselves. If one needs a restart of the machine, t
 
 **For good:**
 
-1. ⚠️ Save what you still need, because **every chart and class list is deleted, and there is no backup**. Each teacher opens their charts and presses **Download PDF**. For a whole class list, they press **Import or edit** and copy the text.
-2. In the folder where you ran `setup.sh`:
+```sh
+bash deploy/remove.sh
+```
 
-   ```sh
-   bash deploy/remove.sh
-   ```
-
-   It shows what it will delete, and starts only when you type the project ID. It deletes the website, the server and the database, and checks that nothing is left. If it stops halfway, run it again.
-
-**What stays:** the Google project, the Google sign-in and the budget from sections 1 and 2, the API token, and your domain. They cost nothing. With `DOMAIN_SETTINGS=yes`, the four settings of your domain also stay as `setup.sh` set them; [section 3](#3-domain-and-cloudflare) says where to change them.
-
-**To set the site up again** in the same project, wait five minutes, then do [section 4](#4-putting-it-online) with the same `deploy/settings`. The teachers have to be added again.
-
-**To delete the project too,** run `remove.sh` first. Then press **Shut down** under **IAM & Admin → Settings** in the Google Cloud console, and delete the budget. ⚠️ Everything else in the project goes with it, and its ID can never be used again.
+This deletes all charts for good with no backup and takes the site offline. The Google project, Google sign-in, budget, API token, and your domain (with its settings from [section 3](#3-domain-and-cloudflare)) stay and cost nothing.
 
 ## What is secret
 

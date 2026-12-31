@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deletes everything that setup.sh and deploy.sh made, with the database and every chart in it. The Google project and the
 # domain stay, and setup.sh can start again from nothing. If it stops halfway, run it again.
-#   bash deploy/remove.sh        shows what goes, and asks for the project ID before it deletes anything
+#   bash deploy/remove.sh        checks ownership, asks for the project ID, and deletes everything
 # It deletes only what Terraform's record holds, and the website at WEB_ORIGIN. Why it works like this: docs/adr/0050.
 . "$(dirname "$0")/common.sh"
 
@@ -19,23 +19,36 @@ ask() { # token, method, address, more for curl
 }
 cloudflare() { ask "$CLOUDFLARE_API_TOKEN" "$1" "https://api.cloudflare.com/client/v4/$2"; }
 workers() { ask "$workers_token" "$1" "https://api.cloudflare.com/client/v4/accounts/$account/workers/$2"; } # with Wrangler's sign-in, as deploy.sh
-# Prints a list out of an answer, one line for each. $1 says where in the answer.
-lines() { node -e "const answer = JSON.parse(require('fs').readFileSync(0, 'utf8') || 'null'); if (!answer) process.exit(1); for (const line of $1) console.log(line);"; }
+# Unset CLOUDFLARE_API_TOKEN so Wrangler uses its own OAuth sign-in, not Terraform's token (which may not touch Workers).
+wrangler_oauth() { (unset CLOUDFLARE_API_TOKEN; CI=false npx --yes "$WRANGLER" "$@"); }
+# Prints a list out of an answer, one line for each. $1 is a JS expression on `answer` and `args`.
+lines() {
+  local expr=$1
+  shift
+  node -e "const args = process.argv.slice(1); const answer = JSON.parse(require('fs').readFileSync(0, 'utf8') || 'null'); if (!answer) process.exit(1); for (const line of ($expr)) console.log(line);" -- "$@"
+}
 
-worker=$(sed -n 's/^  "name": "\(.*\)",$/\1/p' deploy/wrangler.jsonc)
+worker=$(sed -n 's/^[[:space:]]*"name":[[:space:]]*"\([^"]*\)".*/\1/p' deploy/wrangler.jsonc)
 [ -n "$worker" ] || stop "There is no name in deploy/wrangler.jsonc."
 website_addresses() { # which address leads to our Worker, and which Worker is at our address
-  workers GET domains | lines "answer.result.filter((one) => one.service === '$worker' || one.hostname === '$WEB_HOST').map((one) => one.hostname + ' ' + one.service)"
+  workers GET domains | lines 'answer.result.filter((one) => one.service === args[0] || one.hostname === args[1]).map((one) => one.hostname + " " + one.service)' "$worker" "$WEB_HOST"
 }
-worker_exists() { workers GET scripts | lines "answer.result.filter((one) => one.id === '$worker').map((one) => one.id)"; }
+worker_exists() { workers GET scripts | lines 'answer.result.filter((one) => one.id === args[0]).map((one) => one.id)' "$worker"; }
 google_has() { grep -qxF "$1.googleapis.com" <<<"$services"; }
 database_exists() { gc firestore databases list --format='value(name)' | sed -n 's|.*/databases/(default)$|(default)|p'; }
-in_record() { grep -qF "$1" <<<"$record"; }
+in_record() { grep -qxF "$1" <<<"$record"; }
 
 echo "== Looking at what is there. Nothing is deleted yet"
-signed_in
-workers_token=$(wrangler auth token --json | lines '[answer.token].filter(Boolean)')
-[ -n "$workers_token" ] || stop "Sign in to Cloudflare with: npx wrangler@4.177.0 login"
+if ! gc auth print-access-token >/dev/null 2>&1; then
+  echo "== Signing in to Google Cloud"
+  gcloud auth login || stop "Google Cloud sign-in did not finish."
+fi
+if ! wrangler_oauth whoami --json >/dev/null 2>&1; then
+  echo "== Signing in to Cloudflare"
+  wrangler_oauth login || stop "Cloudflare sign-in did not finish."
+fi
+workers_token=$(wrangler_oauth auth token --json | lines '[answer.token].filter(Boolean)')
+[ -n "$workers_token" ] || stop "Could not get a Cloudflare sign-in from Wrangler."
 prepare_terraform
 found=$(cloudflare GET "zones?name=$DOMAIN" | lines 'answer.result.map((one) => one.id + " " + one.account.id)')
 read -r zone account <<<"$found"
@@ -43,9 +56,9 @@ read -r zone account <<<"$found"
 
 record=$(tf state list)
 others=$(tf show -json | lines "(answer.values?.root_module?.resources ?? []).filter(({ mode, type, values }) => mode === 'managed' && (
-  (type.startsWith('google_') && (values.project ?? '$PROJECT') !== '$PROJECT') ||
-  (type.startsWith('cloudflare_') && (values.account_id ?? '$account') !== '$account') ||
-  (type === 'cloudflare_dns_record' && values.name !== '${API_ORIGIN#https://}'))).map((one) => one.address)")
+  (type.startsWith('google_') && (values.project ?? args[0]) !== args[0]) ||
+  (type.startsWith('cloudflare_') && ((values.account_id ?? args[1]) !== args[1] || (values.zone_id ?? args[2]) !== args[2])) ||
+  (type === 'cloudflare_dns_record' && values.name !== args[3]))).map((one) => one.address)" "$PROJECT" "$account" "$zone" "${API_ORIGIN#https://}")
 [ -z "$others" ] || stop "Terraform's record does not fit deploy/settings. PROJECT, DOMAIN and API_ORIGIN have to be as they were when setup.sh last ran. These do not fit:
 $others"
 
@@ -79,21 +92,25 @@ The Google project and the domain $DOMAIN stay.
 END
 read -r -p "To delete all this, type the project ID: " answer || true
 [ "$answer" = "$PROJECT" ] || stop "That is not the project ID."
-trap '[ $? = 0 ] || echo "This did not finish. Run it again, and it goes on with what is left. If it stops at the same place again, delete that part by hand first." >&2' EXIT
+step="removing the site"
+trap '[ $? = 0 ] || echo "Stopped while $step. Run bash deploy/remove.sh again to continue with what is left." >&2' EXIT
 
 if in_record google_compute_instance.seats; then
+  step="stopping the machine"
   echo "== Stopping the machine" # Cloudflare deletes a tunnel only when nothing uses it
   running=$(gc compute instances list --filter="name=$MACHINE" --zones="$ZONE" --format='value(name)')
   [ -z "$running" ] || gc compute instances stop "$MACHINE" --zone="$ZONE"
 fi
 
+step="removing the website"
 echo "== Website"
 # The Worker goes before its address, because the address is what shows that the Worker is ours.
 if [ -n "$worker_there" ]; then workers DELETE "scripts/$worker" >/dev/null; fi
-address=$(workers GET domains | lines "answer.result.filter((one) => one.service === '$worker' && one.hostname === '$WEB_HOST').map((one) => one.id)")
+address=$(workers GET domains | lines 'answer.result.filter((one) => one.service === args[0] && one.hostname === args[1]).map((one) => one.id)' "$worker" "$WEB_HOST")
 [ -z "$address" ] || workers DELETE "domains/$address" >/dev/null
 
 if in_record google_firestore_database.charts; then
+  step="deleting the database"
   echo "== Database"
   if [ -n "$database" ]; then
     gc firestore databases update --database='(default)' --no-delete-protection >/dev/null
@@ -107,12 +124,16 @@ if in_record google_firestore_database.charts; then
     done
   fi
   # main.tf lets Terraform never delete the database, so it has to forget it.
-  tf state rm google_firestore_database.charts google_firestore_field.not_indexed >/dev/null
+  forget=(google_firestore_database.charts)
+  ! grep -qF 'google_firestore_field.not_indexed' <<<"$record" || forget+=(google_firestore_field.not_indexed)
+  tf state rm "${forget[@]}" >/dev/null
 fi
 
+step="destroying the rest"
 echo "== Everything else"
 tf destroy -input=false -auto-approve
 
+step="checking what is left"
 echo "== Checking that nothing is left"
 left() {
   if google_has compute; then
@@ -128,21 +149,15 @@ left() {
   website_addresses | sed 's/^/  Cloudflare, address of a Worker: /'
 }
 for try in 1 2 3 4 5 6; do
-  rest=$(set -e; left)
+  rest=$(set -euo pipefail; left)
   [ -n "$rest" ] || break
   if [ "$try" = 6 ]; then
-    echo "This is still there. It was not in Terraform's record, or is slow to go. If it is this site's, delete it by hand:
+    trap - EXIT
+    echo "Still left (run bash deploy/remove.sh again to continue, or delete by hand if it was not in Terraform's record):
 $rest" >&2
     exit 1
   fi
   sleep 10
 done
-cat <<END
-
-Everything is gone. Wait five minutes before you run setup.sh in this project again: Google keeps the database's name that long.
-These stay. They cost nothing, and a new setup uses them again:
-  - the Google project itself, its billing and budget, and the Google services that were switched on
-  - the Google sign-in: the client ID, the branding and the test users
-  - in your Google account, the key that gcloud uses to sign in to machines
-  - at Cloudflare, the domain with its settings, the API token, and maybe a certificate for $WEB_HOST
-END
+echo
+echo "Everything is gone; the Google project, Google sign-in, budget, API token, and domain $DOMAIN (with its settings) stay and cost nothing, and you can run setup.sh again in five minutes."

@@ -40,11 +40,12 @@ on_machine() { gc compute ssh "$MACHINE" --zone="$ZONE" --tunnel-through-iap --c
 # The last line a command there answers with. On a new computer, gcloud first makes a key and says so in lines before it.
 answer_of_machine() { on_machine "$1" | tail -n 1; }
 
+WRANGLER=wrangler@4.177.0
 # Wrangler answers its own questions with yes if it thinks nobody can. CI=false says that this is no automatic build.
-wrangler() { CI=false npx --yes wrangler@4.177.0 "$@" --config deploy/wrangler.jsonc; }
+wrangler() { CI=false npx --yes "$WRANGLER" "$@" --config deploy/wrangler.jsonc; }
 signed_in() {
   wrangler whoami --json >/dev/null && return
-  echo "Sign in to Cloudflare first: npx wrangler@4.177.0 login" >&2
+  echo "Sign in to Cloudflare first: npx $WRANGLER login" >&2
   exit 1
 }
 
@@ -56,6 +57,7 @@ prepare_terraform() {
     read -r -s -p "Token: " CLOUDFLARE_API_TOKEN
     echo
   fi
+  [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "No Cloudflare API token was entered." >&2; exit 1; }
   export CLOUDFLARE_API_TOKEN
   # Terraform borrows the sign-in of gcloud for an hour, so there is no key to keep.
   GOOGLE_OAUTH_ACCESS_TOKEN=$(gc auth print-access-token)
