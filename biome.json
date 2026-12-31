@@ -12,7 +12,9 @@
         "noImportantStyles": "off",
         "noForEach": "error",
         "noImplicitCoercions": { "level": "error", "options": { "allowDoubleNegation": true } },
-        "noUselessConstructor": "error"
+        "noExtraBooleanCast": "error",
+        "noUselessConstructor": "error",
+        "noUselessThisAlias": "error"
       },
       "style": {
         "noDescendingSpecificity": "off",
@@ -21,12 +23,14 @@
         "noInferrableTypes": "error",
         "noMultilineString": "error",
         "noNamespace": "error",
+        "noSubstr": "error",
         "useArrayLiterals": "error",
         "useConsistentBuiltinInstantiation": "error",
         "useConsistentMemberAccessibility": { "level": "error", "options": { "accessibility": "noPublic" } },
         "useConsistentTypeDefinitions": "error",
         "useDefaultSwitchClause": "error",
         "useForOf": "error",
+        "useImportsFirst": "error",
         "useReadonlyClassProperties": "error",
         "useSingleVarDeclarator": "error",
         "useSpreadOverApply": "error",
@@ -41,6 +45,8 @@
         "noInvalidThis": "error",
         "noNewArray": "error",
         "noObjectConstructor": "error",
+        "noOctal": "error",
+        "noTripleSlashReference": "error",
         "usePromiseRejectErrors": "error",
         "useConsistentFunctionStyle": { "level": "error", "options": { "style": "declaration", "allowArrowFunctions": true } }
       }

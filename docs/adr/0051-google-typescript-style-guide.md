@@ -21,6 +21,9 @@ TypeScript follows Google's guide. `biome.json` turns on, as errors, the rules o
 | No function expression kept in a variable | `useConsistentFunctionStyle`, allowing arrow functions |
 | No `this` where there is nothing for it to mean | `noInvalidThis` |
 | Spread, not `.apply()`; no line continuations; no empty constructors | `useSpreadOverApply`, `noMultilineString`, `noUselessConstructor` |
+| Imports before the code; no `/// <reference>` to other files | `useImportsFirst`, `noTripleSlashReference` |
+| No leading zeros in numbers; no deprecated features | `noOctal`, `noSubstr` |
+| No `const self = this`; no `!!` where a condition converts by itself | `noUselessThisAlias`, `noExtraBooleanCast` |
 | Do not change built-in types; no code from strings | `noExtendNative`, `noImpliedEval` |
 | No `namespace`, `require` or `var`; one variable per declaration | `noNamespace`, `noCommonJs`, `noVar`, `useSingleVarDeclarator` |
 | No `Array` or `Object` constructor; `new` for errors and not for `String`, `Number`, `Boolean` | `useArrayLiterals`, `noNewArray`, `noObjectConstructor`, `useConsistentBuiltinInstantiation`, `useThrowNewError` |
@@ -29,12 +32,14 @@ TypeScript follows Google's guide. `biome.json` turns on, as errors, the rules o
 | Interfaces for object types; leave out types that are plain from the value | `useConsistentTypeDefinitions`, `noInferrableTypes` |
 | Explicit conversion to numbers and strings; `!!` is allowed | `noImplicitCoercions` |
 
+`recommended`, which was on already, fails lint for other rules of the guide, such as `const` and `===`, the `default` case last, no fall-through, no `eval`, no `debugger`, no `any` or `{}`, no `@ts-ignore` and `import type`. Some of its rules only report "info", which does not fail lint; those the guide needs are set to "error" in the table.
+
 Three config files must have a default export, because Vite and Playwright read it: `vite.config.ts`, `playwright.config.ts` and `tests/setup.ts`. `noDefaultExport` is off for these only.
 
 Some rules are stricter than the guide, and are kept for one simple rule over a judgement each time:
 
-- The guide prefers `for…of` but also allows `forEach`. `noForEach` refuses it, except where the callback uses the index.
-- The guide asks for template literals over *complex* concatenation. `useTemplate` refuses any concatenation of a text with a value.
+- The guide prefers `for…of` but also allows `forEach`. `noForEach` refuses `forEach` with a function written there that takes one parameter. A named function passed to it, and a function with a second parameter, pass.
+- The guide asks for template literals over *complex* concatenation. `useTemplate` refuses `+` between a text and a value, however short. It lets texts written out be joined.
 - The guide's rule about empty blocks is for `catch`. `noEmptyBlockStatements` refuses any empty block without a comment.
 
 `useConsistentFunctionStyle` checks less than its row in the guide: the guide prefers a declaration for a named function, but an arrow function kept in a variable passes, and so does any callback. That preference stays with the reviewer.
@@ -48,8 +53,11 @@ Some rules are stricter than the guide, and are kept for one simple rule over a 
 - **Names** (`useNamingConvention`). Its rules are not the guide's, and whether a name is clear stays with the reviewer.
 - **Formatting.** Biome's formatter stays off; it would change nearly every file, for no mistake found.
 - **`T[]` or `Array<T>`** (`useConsistentArrayType`). The guide asks for `Array<T>` when `T` is more than a plain name, and Biome would refuse `Array<Map<string, number>>`.
+- **Types written out for what a module exports** (`useExplicitType`). The guide asks for them; the rule finds hundreds of places.
+- **Parameter properties**, which the guide prefers. `erasableSyntaxOnly` in `tsconfig.json` does not allow them.
 - **No `export let`** (`noMutableExports`). The browser tests give each worker the address of its server this way (`tests/site.ts`). Changing that is a rewrite of the tests.
-- What Biome has no rule for, such as most of the guide's rules about comments and classes. The reviewer keeps these.
+- What Biome has no rule for, such as `@ts-expect-error`, `#private` fields and most of the guide's rules about comments and classes. The reviewer keeps these.
+- `noNonNullAssertion` stays off in `tests/`, as before this decision.
 
 ## Other options
 
@@ -59,5 +67,5 @@ Some rules are stricter than the guide, and are kept for one simple rule over a 
 ## Consequences
 
 - `npm run lint` refuses these mistakes, in the editor too.
-- `useConsistentFunctionStyle`, `noExtendNative`, `noImpliedEval`, `noInvalidThis`, `noNewArray`, `noObjectConstructor` and `usePromiseRejectErrors` are in Biome's `nursery` group: a new version may change or move them. The lock file holds the version.
+- `useConsistentFunctionStyle`, `noExtendNative`, `noImpliedEval`, `noInvalidThis`, `noNewArray`, `noObjectConstructor`, `noOctal`, `noTripleSlashReference` and `usePromiseRejectErrors` are in Biome's `nursery` group: a new version may change or move them. The lock file holds the version.
 - Passing lint does not mean the code follows the whole guide.
