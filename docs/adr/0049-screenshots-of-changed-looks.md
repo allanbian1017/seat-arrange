@@ -11,11 +11,11 @@ A pull request that corrected how a button looks followed every rule and showed 
 
 A pull request that visibly changes a page, or what it prints, shows it in its description.
 
-- **Which:** if a teacher or student does something different, or gets a different result, a video, as in 0044. If only the look changes, such as wording, color, size or spacing, screenshots before and after. A new page or part has no "before". What a video already shows needs no screenshot.
+- **Which:** if a teacher or student does something different, or gets a different result, a video, as in 0044. A change of only look, such as wording, color, size or spacing, is shown in screenshots before and after, also when the same pull request has videos of something else. A new page or part has no "before". What a video already shows needs no screenshot.
 - **"N/A"** and why, only when nothing visible changes, such as documents, scripts or the inside of the server.
 - **How they are made:** from the made-up data of the tests, or from a local page. Before and after with the same browser and window size, showing the changed part.
 - **What is written:** one line above each, saying what it shows and the commit it was made from.
-- **Where:** in the description, above the recording lines, so `npm run record` does not replace them. Uploaded with the GitHub CLI 2.99 or newer. Git holds no pictures. In `recordings/`, which Git ignores, with `description.md` naming them as `![what it shows](before.png)`:
+- **Where:** in the description, above the recording lines, so `npm run record` does not replace them. Uploaded with the GitHub CLI 2.99 or newer. Git holds no pictures. Put them in `recordings/`, which Git ignores, after any `npm run record`, which empties that folder. Take the description just before uploading, since the upload replaces all of it. In it, name the pictures as `![what it shows](before.png)`. With no "before", leave out `before.png` and its `--attach`:
 
   ```sh
   gh pr view --json body -q .body > recordings/description.md

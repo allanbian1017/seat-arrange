@@ -40,13 +40,16 @@ After each push, run: npm run record -- "name of the browser test that shows it"
 It puts the newest videos between the two lines below. If no browser test shows the change, write one first.
 What each video shows is listed above it, from the shows(page, '…') lines in the test.
 
-Only the look changes, such as wording, color, size or spacing: screenshots, before and after (a new page or part
-has no "before"), same browser and window size. What a video already shows needs none.
+A change of only look, such as wording, color, size or spacing: screenshots, before and after (a new page or part
+has no "before"), same browser and window size, also when there are videos of something else.
+What a video already shows needs none.
 Above each, one line: what it shows and the commit it was made from. Made-up people only, and no real domain,
-address, project or client ID. Put them here, above the two lines, not in Git. With the pictures in recordings/:
+address, project or client ID. Put them here, above the two lines, not in Git. Put the pictures in recordings/, after any npm run record,
+which empties it. Take the description just before uploading, as the upload replaces all of it:
   gh pr view --json body -q .body > recordings/description.md
   (add ![what it shows](before.png) and so on to that file)
   gh pr edit --body-file recordings/description.md --attach recordings/before.png --attach recordings/after.png
+With no "before", leave out before.png and its --attach.
 After a push, make them again if the look changed; if not, add that it is the same at the new commit. -->
 
 <!-- recording:start -->
