@@ -170,8 +170,8 @@ Stop the machine with the first command under [Before the first real class list]
 **Removing cannot be undone.** Steps that delete something for good are marked with ⚠️.
 
 1. **Does anything else use the Google project?** Look through it in the console. Shutting it down deletes everything in it, not only this site. If something else is in there, follow [If the project has to stay](#if-the-project-has-to-stay) in place of step 6 below.
-2. **Save what you need, while the site still runs.** Each teacher opens each of their charts and presses **Download PDF**. The PDF shows only students who have a seat. For the whole class list, press **Import or edit**, copy the text into a file, and press **Cancel**. Deleted charts have to be restored first. The admin cannot do this for the teachers, and nothing saves all charts at once.
-3. **Only if the site may come back in another project:** Google can [export the database](https://docs.cloud.google.com/firestore/native/docs/manage-data/export-import). People cannot read that copy; it can only be loaded into a Firestore database. It holds everything in the database, also what other apps keep there. It needs billing, a storage bucket, and permission for both, which the project's owner has. It costs one database read for each chart, round and teacher, and a little for storing and downloading the copy. Stop the machine first (step 1 below), so that nothing changes meanwhile. Choose your own name for the bucket:
+2. **Save what you need, while the site still runs.** Each teacher opens each of their charts and presses **Download PDF**. The PDF shows only students who have a seat. For the whole class list, press **Import or edit**, copy the text into a file, and press **Cancel**. If that button is grey, wait until the student turns are over, or press **Unlock seats** first. Deleted charts have to be restored first. The admin cannot do this for the teachers, and nothing saves all charts at once. Go on only when every teacher has said that they have what they need.
+3. **Only if the site may come back in another project:** Google can [export the database](https://docs.cloud.google.com/firestore/native/docs/manage-data/export-import). People cannot read that copy; it can only be loaded into a Firestore database. It holds everything in the database, also what other apps keep there. It needs billing, a storage bucket, and permission for both, which the project's owner has. It costs one database read for each document, which here is a chart, a round of student turns or a teacher, and a little for storing and downloading the copy. Stop the machine first (step 1 below), so that this site changes nothing meanwhile. Choose your own name for the bucket, and run the commands one at a time:
 
    ```sh
    gcloud storage buckets create gs://my-seats-copy --location=us-west1 --uniform-bucket-level-access --public-access-prevention --project=my-seats-project
@@ -180,7 +180,7 @@ Stop the machine with the first command under [Before the first real class list]
    gcloud storage cp --recursive gs://my-seats-copy/charts ~/seats-copy --project=my-seats-project
    ```
 
-   Go on only when both the export and the download have ended without an error, and keep the downloaded folder as it is. The bucket is deleted with the project, and sooner than the rest. If the project stays, delete the bucket yourself under **Cloud Storage → Buckets**: it holds a second copy of all names. Google usually [keeps deleted files](https://docs.cloud.google.com/storage/docs/soft-delete) for seven more days, and charges for them.
+   Stop if one of them shows an error. If the first one does, do not use that bucket, because it may be another one with other files: choose another name. Keep the downloaded folder as it is. The bucket is deleted with the project, and sooner than the rest. If the project stays, delete the bucket that you made here yourself, under **Cloud Storage → Buckets**: it holds a second copy of all names. Google usually [keeps deleted files](https://docs.cloud.google.com/storage/docs/soft-delete) for seven more days, and charges for them.
 
 The PDFs and the export hold students' names and numbers. Keep them as safe as the class lists, outside this folder, and delete them when nobody needs them.
 
@@ -188,7 +188,7 @@ The PDFs and the export hold students' names and numbers. Keep them as safe as t
 
 Skip what you never made. Do not use `terraform destroy`:
 
-- If the database is in Terraform's record, it refuses with "Instance cannot be destroyed" and removes nothing. That protects the charts. Do not follow its advice to switch the protection off or to use `-target`.
+- If the database is in Terraform's record, it refuses with "Instance cannot be destroyed" and removes nothing. That protects the charts, and Google's own delete protection does so a second time. Do not follow its advice to switch the protection off or to use `-target`.
 - If the database is not in the record, because a setup stopped before, it does not refuse, and removes the other things in it.
 - The record never holds the project, the website, the sign-in and the budget, and Terraform does not put the domain's settings back.
 
@@ -209,8 +209,8 @@ You do not need `terraform.tfstate` for these steps, but keep it until step 8.
    2. ⚠️ Under **Networking → Tunnels**, delete the tunnel `seats`. A deleted tunnel [cannot be restored](https://developers.cloudflare.com/cloudflare-one/faq/cloudflare-tunnels-faq/#is-it-possible-to-restore-a-deleted-tunnel), only made again. If Cloudflare says that it still has connections, make sure that the machine is stopped, and try again a few minutes later.
 4. **The domain's settings and proof.**
    - If you chose `DOMAIN_SETTINGS=yes`, the [four settings](#3-domain-and-cloudflare) stay as `setup.sh` set them. If another site on the domain needs them otherwise, change them by hand; the table there says where. If you did not note the earlier values, look under **Manage Account → Audit Logs** on the day of your first `setup.sh`. Cloudflare [keeps the log](https://developers.cloudflare.com/fundamentals/account/account-security/audit-logs/) for 18 months, but the newer view shows only the last 90 days; the older one can be chosen there. It may show the earlier value. [Cloudflare's description](https://github.com/cloudflare/api-schemas) of these settings gives as defaults: Rocket Loader off, Always Online on, Always Use HTTPS off. It gives none for Bot Fight Mode.
-   - If you proved the domain in Search Console (section 6) and use it for nothing else: first note the value of your TXT record, `google-site-verification=…`. Search Console shows it under **Settings → Ownership verification**, and no longer once the property is gone. Then press **Remove property** in the settings, and delete [the record with exactly that value](https://support.google.com/webmasters/answer/9357768) under **DNS → Records**. Others of that kind can belong to other people or services.
-5. **The key for the machine.** `setup.sh` let `gcloud` add a key to your Google account, outside the project. If you use `gcloud` for no other machines, remove it now, because the command needs the project:
+   - If you proved the domain in Search Console (section 6) and use it for nothing else: first note the value of your TXT record, `google-site-verification=…`. Search Console [shows it](https://support.google.com/webmasters/answer/7687615) under **Settings → Users and permissions**, in the menu next to your own name, as **Ownership verification details**, and no longer once the property is gone. Then press **Remove property** in the settings, and delete [the record with exactly that value](https://support.google.com/webmasters/answer/9357768) under **DNS → Records**. Others of that kind can belong to other people or services. If you cannot tell which is yours, leave them all: they do no harm.
+5. **The key for the machine.** `setup.sh` let `gcloud` add a key to your Google account, outside the project. If you use `gcloud` for no other machines, remove it now, because the command needs the project. If it finds no key, the setup never got that far:
 
    ```sh
    gcloud compute os-login ssh-keys remove --key-file="$HOME/.ssh/google_compute_engine.pub" --project=my-seats-project
@@ -258,7 +258,7 @@ This replaces step 6. In the Google Cloud console, delete only these, in this or
 2. **VPC network → Firewall**: `seats-maintenance`. Then **VPC networks**: the subnet `seats`, and the network `seats`.
 3. **IAM & Admin → Service Accounts**: `seats-server`. Its name can stay in the list of permissions for [up to 60 days](https://docs.cloud.google.com/iam/docs/service-accounts-delete-undelete), marked as deleted.
 4. **Google Auth Platform → Clients**: this site's client. You can restore it for 30 days. The app's name and branding belong to the whole project, so leave them if another app uses them.
-5. **Cloud Storage → Buckets**: the bucket of the export, if you made one.
+5. **Cloud Storage → Buckets**: the bucket that you made for the export, if you did.
 
 Leave the services that `setup.sh` switched on; something else may need them. **The database stays, with every name in it.** It is protected against deletion on purpose, and within Google's free amount it costs nothing. If the names have to go, someone who is sure that nobody needs them can follow [Google's guide](https://docs.cloud.google.com/firestore/native/docs/manage-databases#delete-database). ⚠️ That is for good, without the 30 days, and takes what other apps keep in the same database too.
 
@@ -266,9 +266,11 @@ In the check, look for these names in place of `DELETE_REQUESTED`. For step 8, t
 
 ### If you change your mind within 30 days
 
+If you have [started again](#starting-again-afterwards) with a new project meanwhile, do only steps 1 to 3. They bring back the old charts in the console, not the old site. The other steps would change Terraform's record of the new site, and two sites cannot have the same addresses.
+
 1. [Restore the project](https://docs.cloud.google.com/resource-manager/docs/delete-restore-projects#restoring_a_project), under **Manage resources → Resources pending deletion**.
 2. Connect it to the billing account again. That can take some hours to work. Google's services can take 36 hours to come back, and the sign-in client one to three days.
-3. Look in the console under **Firestore** whether the charts are there. If not, stop here and ask Google.
+3. Look in the console under **Firestore** whether the charts are there. If not, stop here and ask Google. If you made an export, look under **Cloud Storage → Buckets** too: its bucket can come back with the project. Delete it if you have the download.
 4. Put back what you removed: sign in with `gcloud auth login` and `npx wrangler@4.177.0 login`, make a new API token (section 3), and prove the domain again (section 6, step 2). If the machine is there but stopped, start it, because `setup.sh` has to reach it.
 5. If you deleted the tunnel, tell Terraform to forget it and the server's address. This changes only its record:
 
@@ -280,15 +282,15 @@ In the check, look for these names in place of `DELETE_REQUESTED`. For step 8, t
 
 ### If the setup stopped halfway
 
-- **To go on:** run `bash deploy/setup.sh` again, from the same folder. It keeps what exists and makes what is missing. Once it says "Done", go on in section 4 with Wrangler's sign-in and `npm run deploy`.
-- **To see what exists:** this shows Terraform's record of what it made, without signing in and without changing anything.
+- **First see what exists.** This shows Terraform's record of what it made, without signing in and without changing anything.
 
   ```sh
   terraform -chdir=deploy/terraform state list
   ```
 
-  Look in the Google Cloud console and in Cloudflare too, even if the list is empty or it says "No state file was found". Something that was being made at the moment it stopped can be missing, and the file may be lost or in another folder. If you want to go on and something exists that is not in the list, do what [the point about a lost `terraform.tfstate`](#when-something-is-wrong) says first. The project, the budget, the sign-in client and the API token are never in it, because you made them by hand. Nor is the website, which exists only after `npm run deploy`.
-- **To remove it:** follow the steps above, each one, and skip only what is not there. If the machine exists, always begin by stopping it. Without a website, skip step 2. If the list has `cloudflare_zone_setting` or `cloudflare_bot_management`, the domain's settings were changed. If the list is lost, compare them with the table in section 3. Shut the project down even if it looks empty.
+  Look in the Google Cloud console and in Cloudflare too, even if the list is empty or it says "No state file was found". Something that was being made at the moment it stopped can be missing, and the file may be lost or in another folder. If you want to go on and something exists that is not in the list, do what [the point about a lost `terraform.tfstate`](#when-something-is-wrong) says first. For the tunnel and the address, the commands are on the [pages of Cloudflare's provider](https://registry.terraform.io/providers/cloudflare/cloudflare/latest/docs). The project, the budget, the sign-in client and the API token are never in it, because you made them by hand. Nor is the website, which exists only after `npm run deploy`.
+- **To go on:** run `bash deploy/setup.sh` again, from the same folder. It keeps what exists and makes what is missing. Once it says "Done", go on in section 4 with Wrangler's sign-in and `npm run deploy`.
+- **To remove it:** follow the steps above, each one, and skip only what is not there. If the machine exists, always begin by stopping it. Without a website, skip step 2. If you chose `DOMAIN_SETTINGS=yes`, look at all four settings in step 4, whatever the list says. Shut the project down even if it looks empty.
 
 ### Starting again afterwards
 
