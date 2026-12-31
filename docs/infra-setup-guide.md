@@ -57,8 +57,8 @@ Your domain has to be **Active** in the Cloudflare dashboard. A domain bought fr
    |---|---|---|---|
    | [Rocket Loader](https://developers.cloudflare.com/speed/optimization/content/rocket-loader/enable/) | Off | **Speed → Settings → Content Optimization** | The pages can break |
    | [Always Online](https://developers.cloudflare.com/cache/how-to/always-online/) | Off | **Caching → Configuration** | People can get an old copy of a page |
-   | [Bot Fight Mode](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/) | Off | **Security → Settings**, filtered by **Bot traffic** | Students can be stopped with a puzzle |
-   | [Always Use HTTPS](https://developers.cloudflare.com/ssl/edge-certificates/additional-options/always-use-https/) | On | **SSL/TLS → Edge Certificates** | The site does not work for someone who types its address without `https` |
+   | [Bot Fight Mode](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/) | Off | **Security → Settings**, filtered by **Bot traffic** | The site's requests can be held up or refused |
+   | [Always Use HTTPS](https://developers.cloudflare.com/ssl/edge-certificates/additional-options/always-use-https/) | On | **SSL/TLS → Edge Certificates** | Someone who types the address without `https` can get a page that does not reach the server |
 
    - `yes`: `setup.sh` sets all four for you. Choose this if the domain has no other site, or none that needs them otherwise. Look under **DNS → Records** first: other names there can be other sites or tunnels of yours.
    - `no`: `setup.sh` leaves them alone, and the token does not need the last two permissions. Take care of the four yourself, for both addresses.
