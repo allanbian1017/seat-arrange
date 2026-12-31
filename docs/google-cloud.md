@@ -92,7 +92,7 @@ Testing is meant for trying things out; for regular use, Google wants the app pu
 4. Under **Audience**, press **Publish app**.
 5. Under **Branding**, press **Verify Branding**. This usually takes a few minutes, but some days if someone at Google has to look at it. Then press **Publish branding** within seven days.
 
-Signing in keeps working all the time. Between steps 4 and 5, people see your domain in place of the app's name and logo. If you change the name, the logo or a link later, do step 5 again.
+Until step 5 is done, people see your domain in place of the app's name and logo. Google's [overview](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview) says that everyone can still sign in meanwhile, but its [help for getting started](https://support.google.com/cloud/answer/15544987) says that a published app has to be verified first. So do steps 4 and 5 when no class needs the site, and check with an account from outside the project. If you change the name, the logo, a link or an authorized domain later, do step 5 again.
 
 ## Before the first real class list
 
@@ -119,7 +119,7 @@ gcloud compute instances start seats --zone=us-west1-b --project=my-seats-projec
 | Go back a version | `npm run deploy:back`. It takes the website back, then the server. Saved charts stay. The version you left is removed with the next `npm run deploy` |
 | See the versions | `npm run deploy:list`. The last three that were completely online are kept |
 | Change the admin or the client ID | Change `deploy/settings`, then `bash deploy/setup.sh`. The current admin loses that right |
-| Change an address | Change it in `deploy/settings`, then `bash deploy/setup.sh` and `npm run deploy`. Change the website's address also in the Google sign-in client. If it is on another domain, first add that one under **Branding → Authorized domains** and prove that it is yours (section 6, step 2). If this changes a link under **Branding**, do steps 3 and 5 of section 6. Only then delete the website's old address in Cloudflare. After a change of the server's address, `npm run deploy:back` refuses to go back to a version from before it, and says what to do instead |
+| Change an address | Change it in `deploy/settings`, then `bash deploy/setup.sh` and `npm run deploy`. Change the website's address also in the Google sign-in client. If it is on another domain, first add that one under **Branding → Authorized domains** and prove that it is yours (section 6, step 2). If the app is published and its authorized domains or a link under **Branding** change, do steps 3 and 5 of section 6. Only then delete the website's old address in Cloudflare. After a change of the server's address, `npm run deploy:back` refuses to go back to a version from before it, and says what to do instead |
 | See what differs from the description | `bash deploy/setup.sh plan`. It changes nothing |
 | Change something in Google Cloud or Cloudflare | Change `deploy/terraform/main.tf`, then `bash deploy/setup.sh`. Read the list before typing `yes`, above all anything marked "destroyed" or "replaced" |
 | Replace the tunnel's token | Refresh it in Cloudflare, then `bash deploy/setup.sh`. It fetches the new one |
