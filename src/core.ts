@@ -167,7 +167,7 @@ export function rowsToStudents(rawRows: unknown[][]): ClassList {
         name = [last, ...block.name.filter((c) => c !== last)].map((c) => row[c] || '').join('');
       }
       if (!name) { if (no) nameless++; continue; }
-      const key = no + '\t' + name;
+      const key = `${no}\t${name}`;
       if (no && seen.has(key)) { repeated++; continue; }
       seen.add(key);
       students.push({ no, name });
@@ -213,7 +213,7 @@ export const studentsToText = (students: Entry[]) => students.map((s) => `${s.no
 
 /* ---------- Seating ---------- */
 
-const emptySeats = (cols: number, rows: number): Plan['seats'] => new Array(cols * rows).fill(null);
+const emptySeats = (cols: number, rows: number): Plan['seats'] => Array.from({ length: cols * rows }, () => null);
 
 /** The same plan with other seats. Whoever has no seat any more is no longer locked. */
 function withSeats(plan: Plan, seats: Plan['seats']): Plan {

@@ -53,6 +53,7 @@ Why the site is built the way it is. Each record covers one decision, the choice
 | [0047](0047-one-change-of-version-at-a-time.md) | Only one change of the server's version at a time | Accepted | 2026-12-31 |
 | [0048](0048-inline-styles-for-googles-button.md) | The sign-in page allows inline styles, for Google's button | Accepted | 2026-12-31 |
 | [0049](0049-screenshots-of-changed-looks.md) | A pull request that changes only a look shows it in screenshots | Accepted | 2026-12-31 |
+| [0051](0051-google-typescript-style-guide.md) | TypeScript follows Google's style guide, checked by Biome | Accepted | 2026-12-31 |
 
 **Decided by** in each record says who made the choice: the user in chat, the plan where Spec v8 leaves the choice to it (its `[Delegated]` line), or Claude for choices made while building.
 

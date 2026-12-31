@@ -5,7 +5,7 @@ const zh = {
   otherLanguage: 'English',
   seatingChart: '座位表',
   pageTitle: (name: string) => (name ? `${name} 座位表` : '座位表'),
-  fileName: (name: string, day: string) => `${name ? name + ' ' : ''}座位表 ${day}.pdf`,
+  fileName: (name: string, day: string) => `${name ? `${name} ` : ''}座位表 ${day}.pdf`,
 
   className: '班級名稱',
   undo: '復原',
@@ -291,7 +291,7 @@ export type Words = typeof zh;
 /** Wording that is fixed text, with nothing to fill in. */
 export type Label = { [K in keyof Words]: Words[K] extends string ? K : never }[keyof Words];
 
-const count = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 const en: Words = {
   otherLanguage: '中文',

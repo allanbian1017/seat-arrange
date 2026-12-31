@@ -3,7 +3,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { languages } from '../../src/i18n.ts';
 import { periodText } from '../../src/time.ts';
-import { confirmSeat, enterCode, expect, startTurns, test } from '../site.ts';
+import { confirmSeat, enterCode, expect, gate, startTurns, test } from '../site.ts';
 
 const state = (page: Page, name: string) => expect(page.locator('main')).toHaveAttribute('data-state', name);
 const seat = (page: Page, i: number) => page.locator(`[data-seat="${i}"]`);
@@ -124,8 +124,7 @@ test('another link in the same tab, an old one, and one without a connection', a
   await expect(page.locator('h1')).toHaveText('學號 101');
 
   // The first student's page is still asking when the second student's link is opened
-  let letGo = () => {};
-  const held = new Promise<void>((done) => { letGo = done; });
+  const { passed: held, open: letGo } = gate();
   await page.route('**/status', async (route) => {
     if (route.request().postDataJSON().code === first!.code) await held;
     await route.continue();
