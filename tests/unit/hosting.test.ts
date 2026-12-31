@@ -27,6 +27,16 @@ test('only the sign-in page may contact Google', () => {
   for (const path of ['/', '/admin', '/c/q7bc26kwc7rd']) assert.doesNotMatch(policy(path), /google/, path);
 });
 
+test("only styles on the sign-in page may be written into the page itself, for Google's button", () => { // ADR 0048
+  const styles = " style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style;";
+  assert.ok(policy('/sign-in').includes(` script-src 'self' https://accounts.google.com/gsi/client;${styles}`));
+  assert.doesNotMatch(policy('/sign-in').replace(styles, ''), /unsafe/);
+  for (const path of ['/', '/admin', '/c/q7bc26kwc7rd', '/assets/index-12345678.js']) {
+    assert.match(policy(path), / script-src 'self'; style-src 'self';/, path);
+    assert.doesNotMatch(policy(path), /unsafe/, path);
+  }
+});
+
 test('every page gets exactly one policy, and may talk only to our server', () => {
   for (const path of ['/', '/admin', '/sign-in', '/c/q7bc26kwc7rd', '/assets/index-12345678.js']) {
     assert.match(policy(path), /^default-src 'none'; [^,]*connect-src %VITE_API_ORIGIN%[^,]*frame-ancestors 'none'$/, path);
