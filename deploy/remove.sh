@@ -35,8 +35,40 @@ website_addresses() { # which address leads to our Worker, and which Worker is a
 }
 worker_exists() { workers GET scripts | lines 'answer.result.filter((one) => one.id === args[0]).map((one) => one.id)' "$worker"; }
 google_has() { grep -qxF "$1.googleapis.com" <<<"$services"; }
-database_exists() { gc firestore databases list --format='value(name)' | sed -n 's|.*/databases/(default)$|(default)|p'; }
 in_record() { grep -qxF "$1" <<<"$record"; }
+# Only HTTP 404 or a Database with deleteTime means gone; any other HTTP status or incomplete JSON stops the script.
+database_exists() {
+  local out status body
+  out=$(printf 'header = "Authorization: Bearer %s"\n' "$GOOGLE_OAUTH_ACCESS_TOKEN" |
+    curl -sS --config - -H "x-goog-user-project: $PROJECT" -w '\n%{http_code}' \
+      "https://firestore.googleapis.com/v1/projects/$PROJECT/databases/(default)")
+  status=${out##*$'\n'}
+  body=${out%$'\n'*}
+  case $status in
+    404) return 0 ;;
+    200) node -e '
+      const db = JSON.parse(require("fs").readFileSync(0, "utf8"));
+      if (!db || typeof db.name !== "string" || !db.name.endsWith("/databases/(default)")) process.exit(1);
+      if (!db.deleteTime) console.log("(default)");
+    ' <<<"$body" ;;
+    *) echo "Could not check Firestore database (HTTP $status)." >&2; return 1 ;;
+  esac
+}
+left() {
+  if google_has compute; then
+    for kind in instances disks; do gc compute $kind list --filter="name=$MACHINE" --zones="$ZONE" --format='value(name)' | sed "s/^/  Google Cloud, Compute Engine, $kind: /"; done
+    gc compute networks list --filter="name=$MACHINE" --format='value(name)' | sed 's/^/  Google Cloud, Compute Engine, networks: /'
+  fi
+  if google_has iam; then gc iam service-accounts list --filter="email=seats-server@$PROJECT.iam.gserviceaccount.com" --format='value(email)' | sed 's/^/  Google Cloud, service account: /'; fi
+  if google_has firestore; then database_exists | sed 's/^/  Google Cloud, Firestore database: /'; fi
+  cloudflare GET "accounts/$account/cfd_tunnel?name=seats&is_deleted=false" | lines 'answer.result.map((one) => "  Cloudflare, tunnel: " + one.name)'
+  for host in "$WEB_HOST" "${API_ORIGIN#https://}"; do
+    cloudflare GET "zones/$zone/dns_records?name=$host" | lines 'answer.result.map((one) => "  Cloudflare, DNS record: " + one.name)'
+  done
+  worker_exists | sed 's/^/  Cloudflare, Worker: /'
+  website_addresses | sed 's/^/  Cloudflare, address of a Worker: /'
+}
+all_gone="Everything is gone; the Google project and its switched-on services, Google sign-in, budget, gcloud's SSH key, Cloudflare API token, and $DOMAIN (with its settings and maybe a certificate for $WEB_HOST) stay and cost nothing, and you can run setup.sh again in five minutes."
 
 echo "== Looking at what is there. Nothing is deleted yet"
 if ! gc auth print-access-token >/dev/null 2>&1; then
@@ -54,31 +86,67 @@ found=$(cloudflare GET "zones?name=$DOMAIN" | lines 'answer.result.map((one) => 
 read -r zone account <<<"$found"
 [ -n "$account" ] || stop "The Cloudflare API token cannot see $DOMAIN."
 
-record=$(tf state list)
-others=$(tf show -json | lines "(answer.values?.root_module?.resources ?? []).filter(({ mode, type, values }) => mode === 'managed' && (
-  (type.startsWith('google_') && (values.project ?? args[0]) !== args[0]) ||
-  (type.startsWith('cloudflare_') && ((values.account_id ?? args[1]) !== args[1] || (values.zone_id ?? args[2]) !== args[2])) ||
-  (type === 'cloudflare_dns_record' && values.name !== args[3]))).map((one) => one.address)" "$PROJECT" "$account" "$zone" "${API_ORIGIN#https://}")
-[ -z "$others" ] || stop "Terraform's record does not fit deploy/settings. PROJECT, DOMAIN and API_ORIGIN have to be as they were when setup.sh last ran. These do not fit:
-$others"
+plan=$(mktemp)
+trap 'rm -f "$plan"' EXIT
+tf plan -refresh-only -input=false -out="$plan" >/dev/null || stop "Could not compare Terraform's record with Google Cloud and Cloudflare."
+record=$(tf show -json "$plan" | node -e '
+  const fs = require("fs");
+  const [project, account, zone, host] = process.argv.slice(1);
+  const plan = JSON.parse(fs.readFileSync(0, "utf8") || "null");
+  if (!plan) process.exit(1);
+  const fail = (msg, list) => { console.error("Nothing was deleted. " + msg + (list?.length ? "\n" + list.join("\n") : "")); process.exit(1); };
+  const root = plan.prior_state?.values?.root_module ?? {};
+  if ((root.child_modules ?? []).length) fail("Terraform\x27s record holds modules that deploy/terraform/main.tf does not describe:", root.child_modules.map((m) => m.address));
+  const managed = (root.resources ?? []).filter((r) => r.mode === "managed");
+  const known = new Set([...fs.readFileSync("deploy/terraform/main.tf", "utf8").matchAll(/^\s*resource\s+"([^"]+)"\s+"([^"]+)"\s*\{/gm)].map((m) => `${m[1]}.${m[2]}`));
+  const unknown = managed.filter((r) => !known.has(r.address.replace(/\[.*$/, ""))).map((r) => r.address);
+  if (unknown.length) fail("Terraform\x27s record holds resources that deploy/terraform/main.tf does not describe:", unknown);
+  const wrong = managed.filter(({ type, values = {} }) =>
+    (type.startsWith("google_") && (values.project ?? project) !== project) ||
+    (type.startsWith("cloudflare_") && ((values.account_id ?? account) !== account || (values.zone_id ?? zone) !== zone)) ||
+    (type === "cloudflare_dns_record" && values.name !== host)).map((r) => r.address);
+  if (wrong.length) fail("Terraform\x27s record does not fit deploy/settings. PROJECT, DOMAIN and API_ORIGIN have to be as they were when setup.sh last ran:", wrong);
+  const ids = ["uid", "unique_id", "instance_id", "network_id", "subnetwork_id", "firewall_id"];
+  const changed = (plan.resource_drift ?? []).filter(({ mode, type, change }) => {
+    if (mode !== "managed" || !change?.before || !change?.after) return false;
+    const fields = type === "cloudflare_dns_record" ? [...ids, "name", "content"] : ids;
+    return fields.some((f) => (change.before[f] ?? null) !== (change.after[f] ?? null));
+  }).map((r) => r.address);
+  if (changed.length) fail("These were replaced or changed outside this setup, so check them in Google Cloud or Cloudflare before removing them:", changed);
+  for (const r of managed) console.log(r.address);
+' -- "$PROJECT" "$account" "$zone" "${API_ORIGIN#https://}")
+rm -f "$plan"
+trap - EXIT
+
+services=$(gc services list --enabled --format='value(config.name)')
+if [ -z "$record" ]; then
+  rest=$(set -euo pipefail; left)
+  if [ -n "$rest" ]; then
+    echo "This folder's Terraform record is empty, so nothing was deleted. What follows may belong to a newer setup:
+$rest" >&2
+    exit 1
+  fi
+  echo
+  echo "$all_gone"
+  exit 0
+fi
 
 addresses=$(website_addresses)
 worker_there=$(worker_exists)
 case $addresses in
-  "$WEB_HOST $worker") ;;
-  '') [ -z "$worker_there" ] || stop "The Worker $worker at Cloudflare has no address, so this cannot know whether it is this site's. If it is, delete it under Workers & Pages. If not, change the name in deploy/wrangler.jsonc. Then run this again." ;;
-  *) stop "This site has only the address $WEB_HOST and the Worker $worker, but Cloudflare says that these belong together:
-$addresses
-One of them may be another website's. Look at them under Workers & Pages. If an address of this site is out of date, remove it there. If WEB_ORIGIN or the name in deploy/wrangler.jsonc is wrong, correct it." ;;
+  "$WEB_HOST $worker") in_record cloudflare_zero_trust_tunnel_cloudflared.seats ||
+    stop "The Worker $worker at $WEB_HOST is in Cloudflare, but Terraform's record has no tunnel for this site; check Workers & Pages before removing it." ;;
+  '') [ -z "$worker_there" ] || stop "The Worker $worker at Cloudflare has no address; delete it under Workers & Pages if it is ours, or rename it in deploy/wrangler.jsonc." ;;
+  *) stop "Cloudflare pairs $WEB_HOST or $worker differently than deploy/settings and deploy/wrangler.jsonc; check Workers & Pages or fix those files:
+$addresses" ;;
 esac
 
-services=$(gc services list --enabled --format='value(config.name)')
 database=''
 if in_record google_firestore_database.charts; then database=$(database_exists); fi
 if [ -n "$database" ]; then
   others=$(ask "$GOOGLE_OAUTH_ACCESS_TOKEN" POST "https://firestore.googleapis.com/v1/projects/$PROJECT/databases/(default)/documents:listCollectionIds" \
     -H "x-goog-user-project: $PROJECT" -H 'content-type: application/json' -d '{"pageSize":300}' |
-    lines "(answer.collectionIds ?? []).filter((name) => !['charts', 'rounds', 'teachers'].includes(name))")
+    lines "[...(answer.collectionIds ?? []).filter((name) => !['charts', 'rounds', 'teachers'].includes(name)), ...(answer.nextPageToken ? ['(more collections not listed)'] : [])]")
   [ -z "$others" ] || stop "The database also holds something that is not this site's, and it can only be deleted as a whole:
 $others"
 fi
@@ -93,7 +161,11 @@ END
 read -r -p "To delete all this, type the project ID: " answer || true
 [ "$answer" = "$PROJECT" ] || stop "That is not the project ID."
 step="removing the site"
-trap '[ $? = 0 ] || echo "Stopped while $step. Run bash deploy/remove.sh again to continue with what is left." >&2' EXIT
+stopped() {
+  echo "Stopped while $step. Run bash deploy/remove.sh again to continue with what is left." >&2
+  [ "$step" != "deleting the database" ] || echo "The database's delete protection may be off; running bash deploy/setup.sh turns it on again." >&2
+}
+trap '[ $? = 0 ] || stopped' EXIT
 
 if in_record google_compute_instance.seats; then
   step="stopping the machine"
@@ -135,19 +207,6 @@ tf destroy -input=false -auto-approve
 
 step="checking what is left"
 echo "== Checking that nothing is left"
-left() {
-  if google_has compute; then
-    for kind in instances disks networks; do gc compute $kind list --filter="name=$MACHINE" --format='value(name)' | sed "s/^/  Google Cloud, Compute Engine, $kind: /"; done
-  fi
-  if google_has iam; then gc iam service-accounts list --filter="email=seats-server@$PROJECT.iam.gserviceaccount.com" --format='value(email)' | sed 's/^/  Google Cloud, service account: /'; fi
-  if google_has firestore; then database_exists | sed 's/^/  Google Cloud, Firestore database: /'; fi
-  cloudflare GET "accounts/$account/cfd_tunnel?name=seats&is_deleted=false" | lines 'answer.result.map((one) => "  Cloudflare, tunnel: " + one.name)'
-  for host in "$WEB_HOST" "${API_ORIGIN#https://}"; do
-    cloudflare GET "zones/$zone/dns_records?name=$host" | lines 'answer.result.map((one) => "  Cloudflare, DNS record: " + one.name)'
-  done
-  worker_exists | sed 's/^/  Cloudflare, Worker: /'
-  website_addresses | sed 's/^/  Cloudflare, address of a Worker: /'
-}
 for try in 1 2 3 4 5 6; do
   rest=$(set -euo pipefail; left)
   [ -n "$rest" ] || break
@@ -160,4 +219,4 @@ $rest" >&2
   sleep 10
 done
 echo
-echo "Everything is gone; the Google project, Google sign-in, budget, API token, and domain $DOMAIN (with its settings) stay and cost nothing, and you can run setup.sh again in five minutes."
+echo "$all_gone"
