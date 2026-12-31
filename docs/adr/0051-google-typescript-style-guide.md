@@ -16,12 +16,15 @@ TypeScript follows Google's guide. `biome.json` turns on, as errors, the rules o
 | No default exports | `noDefaultExport` |
 | Template literals over concatenation | `useTemplate` |
 | Every `switch` has a `default` | `useDefaultSwitchClause` |
-| Do not do nothing with a caught error without saying why; pass on a cause that is an `Error` | `noEmptyBlockStatements`, `useErrorCause` |
+| Do nothing with a caught error only with a comment that says why | `noEmptyBlockStatements` |
 | Prefer `for…of` | `noForEach`, `useForOf`, `useGuardForIn` |
-| Named functions are declarations; arrow functions are allowed | `useConsistentFunctionStyle` |
+| No function expression kept in a variable | `useConsistentFunctionStyle`, allowing arrow functions |
+| No `this` where there is nothing for it to mean | `noInvalidThis` |
+| Spread, not `.apply()`; no line continuations; no empty constructors | `useSpreadOverApply`, `noMultilineString`, `noUselessConstructor` |
+| Do not change built-in types; no code from strings | `noExtendNative`, `noImpliedEval` |
 | No `namespace`, `require` or `var`; one variable per declaration | `noNamespace`, `noCommonJs`, `noVar`, `useSingleVarDeclarator` |
 | No `Array` or `Object` constructor; `new` for errors and not for `String`, `Number`, `Boolean` | `useArrayLiterals`, `noNewArray`, `noObjectConstructor`, `useConsistentBuiltinInstantiation`, `useThrowNewError` |
-| Only throw errors | `useThrowOnlyError` |
+| Only throw errors, and reject promises only with them | `useThrowOnlyError`, `usePromiseRejectErrors` |
 | No `public`; `readonly` for what never changes | `useConsistentMemberAccessibility`, `useReadonlyClassProperties` |
 | Interfaces for object types; leave out types that are plain from the value | `useConsistentTypeDefinitions`, `noInferrableTypes` |
 | Explicit conversion to numbers and strings; `!!` is allowed | `noImplicitCoercions` |
@@ -33,10 +36,14 @@ Some rules are stricter than the guide, and are kept for one simple rule over a 
 - The guide prefers `for…of` but also allows `forEach`. `noForEach` refuses it, except where the callback uses the index.
 - The guide asks for template literals over *complex* concatenation. `useTemplate` refuses any concatenation of a text with a value.
 - The guide's rule about empty blocks is for `catch`. `noEmptyBlockStatements` refuses any empty block without a comment.
-- The guide does not require a cause. `useErrorCause` does, for an error thrown in a `catch`. It reads the second argument of the constructor, so `Refused` takes its cause and the server's answer there.
+
+`useConsistentFunctionStyle` checks less than its row in the guide: the guide prefers a declaration for a named function, but an arrow function kept in a variable passes, and so does any callback. That preference stays with the reviewer.
 
 ## Left out
 
+- **A cause for an error thrown in a `catch`** (`useErrorCause`). The guide does not ask for one; it only says that a cause that is given is an `Error`. The rule would have changed what `Refused` in `src/api.ts` holds.
+- **No `parseInt` or `parseFloat`** (with `noRestrictedGlobals`). The guide refuses them for reading numbers, except `parseInt` with another base than ten. Changing the one use would change what a typed text is read as.
+- **Spreading a text** (`noMisusedSpread`). The guide warns about spreading objects of other kinds; this rule also refuses `[...text]`, which `src/sheet.ts` uses to go through characters.
 - **Braces around every block** (`useBlockStatements`). The guide lets an `if` on one line have none, and Biome cannot make that exception.
 - **Names** (`useNamingConvention`). Its rules are not the guide's, and whether a name is clear stays with the reviewer.
 - **Formatting.** Biome's formatter stays off; it would change nearly every file, for no mistake found.
@@ -52,5 +59,5 @@ Some rules are stricter than the guide, and are kept for one simple rule over a 
 ## Consequences
 
 - `npm run lint` refuses these mistakes, in the editor too.
-- `useConsistentFunctionStyle`, `noNewArray` and `noObjectConstructor` are in Biome's `nursery` group: a new version may change or move them. The lock file holds the version.
+- `useConsistentFunctionStyle`, `noExtendNative`, `noImpliedEval`, `noInvalidThis`, `noNewArray`, `noObjectConstructor` and `usePromiseRejectErrors` are in Biome's `nursery` group: a new version may change or move them. The lock file holds the version.
 - Passing lint does not mean the code follows the whole guide.

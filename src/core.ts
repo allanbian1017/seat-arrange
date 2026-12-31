@@ -213,7 +213,11 @@ export const studentsToText = (students: Entry[]) => students.map((s) => `${s.no
 
 /* ---------- Seating ---------- */
 
-const emptySeats = (cols: number, rows: number): Plan['seats'] => Array.from({ length: cols * rows }, () => null);
+function emptySeats(cols: number, rows: number): Plan['seats'] {
+  const seats: Plan['seats'] = [];
+  seats.length = cols * rows; // a RangeError for a size that is not a whole number
+  return seats.fill(null);
+}
 
 /** The same plan with other seats. Whoever has no seat any more is no longer locked. */
 function withSeats(plan: Plan, seats: Plan['seats']): Plan {

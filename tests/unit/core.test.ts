@@ -122,6 +122,10 @@ test('seat by number starts at the bottom left with the front at the bottom', ()
   assert.deepEqual(nos({ ...p, frontAtTop: true }).slice(0, 7), ['7', '6', '5', '4', '3', '2', '1']);
 });
 
+test('a room size that is not a number is refused, not kept', () => {
+  assert.throws(() => C.resize(C.newPlan(), Number.NaN, 3), RangeError);
+});
+
 test('PDF cross-reference offsets point at objects', () => {
   const s = Buffer.from(pdfFromJpeg(new Uint8Array([255, 216, 255, 217]), 1, 1, '三班')).toString('latin1');
   const offsets = [...s.matchAll(/^(\d{10}) 00000 n/gm)].map((m) => Number(m[1]!));

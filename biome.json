@@ -11,31 +11,37 @@
       "complexity": {
         "noImportantStyles": "off",
         "noForEach": "error",
-        "noImplicitCoercions": { "level": "error", "options": { "allowDoubleNegation": true } }
+        "noImplicitCoercions": { "level": "error", "options": { "allowDoubleNegation": true } },
+        "noUselessConstructor": "error"
       },
       "style": {
         "noDescendingSpecificity": "off",
         "noCommonJs": "error",
         "noDefaultExport": "error",
         "noInferrableTypes": "error",
+        "noMultilineString": "error",
         "noNamespace": "error",
         "useArrayLiterals": "error",
         "useConsistentBuiltinInstantiation": "error",
         "useConsistentMemberAccessibility": { "level": "error", "options": { "accessibility": "noPublic" } },
         "useConsistentTypeDefinitions": "error",
         "useDefaultSwitchClause": "error",
-        "useErrorCause": "error",
         "useForOf": "error",
         "useReadonlyClassProperties": "error",
         "useSingleVarDeclarator": "error",
+        "useSpreadOverApply": "error",
         "useTemplate": "error",
         "useThrowNewError": "error",
         "useThrowOnlyError": "error"
       },
       "suspicious": { "noEmptyBlockStatements": "error", "noVar": "error", "useGuardForIn": "error" },
       "nursery": {
+        "noExtendNative": "error",
+        "noImpliedEval": "error",
+        "noInvalidThis": "error",
         "noNewArray": "error",
         "noObjectConstructor": "error",
+        "usePromiseRejectErrors": "error",
         "useConsistentFunctionStyle": { "level": "error", "options": { "style": "declaration", "allowArrowFunctions": true } }
       }
     }

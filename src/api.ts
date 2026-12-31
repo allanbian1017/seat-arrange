@@ -52,10 +52,10 @@ export interface Me { email: string; admin: boolean }
 export class Refused extends Error {
   readonly code: string;
   readonly answer: Record<string, unknown>;
-  constructor(code: string, options: ErrorOptions & { answer?: Record<string, unknown> } = {}) {
-    super(code, options);
+  constructor(code: string, answer: Record<string, unknown> = {}) {
+    super(code);
     this.code = code;
-    this.answer = options.answer ?? {};
+    this.answer = answer;
   }
 }
 export const codeOf = (err: unknown) => (err instanceof Refused ? err.code : 'unavailable');
@@ -73,12 +73,12 @@ export async function ask<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: st
       signal: AbortSignal.timeout(20_000),
     });
     content = await answer.json();
-  } catch (cause) {
-    throw new Refused('unavailable', { cause }); // no connection, no server, or something in between answered instead
+  } catch {
+    throw new Refused('unavailable'); // no connection, no server, or something in between answered instead
   }
   if (answer.ok) return content as T;
   const refusal = content as Record<string, unknown> | null;
-  throw new Refused(typeof refusal?.error === 'string' ? refusal.error : 'unavailable', { answer: refusal ?? {} });
+  throw new Refused(typeof refusal?.error === 'string' ? refusal.error : 'unavailable', refusal ?? {});
 }
 
 /** The part of a chart that a teacher edits, as the server expects it. Always in the same order, so that
