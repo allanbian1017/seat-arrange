@@ -31,11 +31,23 @@ Omit this section if no tickets qualify.
 
 ## User-flow recording
 
-<!-- Needed when a teacher or student does something different, or gets a different result (ADR 0044).
+<!-- Needed when a page, or what it prints, visibly changes (ADR 0044, 0049).
+Write "N/A" and why only when nothing visible changes, such as documents, scripts or the inside of the server.
+If they cannot be made, say why and leave the pull request a draft.
+
+A teacher or student does something different, or gets a different result: a video.
 After each push, run: npm run record -- "name of the browser test that shows it"
 It puts the newest videos between the two lines below. If no browser test shows the change, write one first.
 What each video shows is listed above it, from the shows(page, '…') lines in the test.
-Not for changes of only wording, color or spacing: then write "N/A" and why. -->
+
+Only the look changes, such as wording, color, size or spacing: screenshots, before and after (a new page or part
+has no "before"), same browser and window size. What a video already shows needs none.
+Above each, one line: what it shows and the commit it was made from. Made-up people only, and no real domain,
+address, project or client ID. Put them here, above the two lines, not in Git. With the pictures in recordings/:
+  gh pr view --json body -q .body > recordings/description.md
+  (add ![what it shows](before.png) and so on to that file)
+  gh pr edit --body-file recordings/description.md --attach recordings/before.png --attach recordings/after.png
+After a push, make them again if the look changed; if not, add that it is the same at the new commit. -->
 
 <!-- recording:start -->
 <!-- recording:end -->
