@@ -18,10 +18,14 @@ Do your best to turn every comment on a pull request into a deterministic check,
 - Fix what the comment is about, everywhere it occurs. Then add the check in the same pull request.
 - Use the first of these that can find the mistake:
   1. A setting of a linter we already have: `server/.golangci.yml`, `biome.json`, or the compiler options in `tsconfig.json`.
-  2. A rule of our own: for the server in `server/conventions/rules.go`, with samples of the mistake and of the right way in `rules_test.go`.
+  2. A rule of our own: for the server in `server/conventions/rules.go`, with samples of the mistake and of the right way in `rules_test.go`. For TypeScript, a `biome-….grit` file named in `plugins` of `biome.json`, such as `biome-file-paths.grit`.
   3. A test, for what the program does and not how it is written.
 - Show that the check fails on the code that got the comment, and passes once it is fixed. Its message says what to write instead.
 - If no program can decide it, such as whether a name is clear, do not force a rule. Say so in the reply to the comment, and write the convention down here or in `docs/`.
+
+Conventions no program can check:
+
+- When a rule in a spec or an ADR changes, search all of `docs/` and `README.md` for sentences about the old behavior, and correct them in the same pull request. Accepted ADRs stay as they are.
 
 ## Repository Layout
 
@@ -42,6 +46,7 @@ Do your best to turn every comment on a pull request into a deterministic check,
 - `compose.yaml` — The whole site on this computer with only Docker, for trying it out and never for the real site (ADR 0040). `scripts/try-site.ts` checks that it works. Each part has its `Dockerfile` in its own folder: `database/`, `server/`, and the top folder for the website. What the website's copies has to be named in `.dockerignore`. Follow [Docker's guide](https://docs.docker.com/build/building/best-practices/); GitHub checks them with hadolint.
 - `scripts/record.ts` — Films browser tests and puts the videos in the pull request (`npm run record`, ADR 0044).
 - `scripts/coverage.ts` — How much of `src/` and `server/` all tests together run. It fails if they run nothing of a file. In a browser test, open extra browsers with `someoneElse()`, or what they run is not counted.
+- `deploy/` — Scripts for Google Cloud and Cloudflare: `terraform/` describes everything for the server, `setup.sh` applies it and prepares the machine, `deploy.sh` puts each version online (the server first, then the website), `release.sh` runs on the machine itself, `wrangler.jsonc` describes the website on Cloudflare. The server must keep working with the website before it. Never run them without being asked; they change the real site. The guide is `docs/infra-setup-guide.md`.
 - `docs/` — Approved product specifications (`docs/*-spec.md`), implementation plans (`docs/*-plan.md`), and ADRs (`docs/adr/`).
 - `tests/` — Unit (`tests/unit`), page (`tests/page`), end-to-end (`tests/e2e`) and student page (`tests/student`, in Chromium and WebKit at three sizes) suites. `tests/site.ts` gives each browser-test worker its own website, server and database.
 
@@ -62,12 +67,13 @@ Run relevant checks before finishing a change:
 - `npm run build` — Type check + build `dist/`
 - `npm run test:unit` — Fast Node unit tests (`tests/unit/*.test.ts`)
 - `make -C server lint` — golangci-lint with our own rules, set up in `server/.golangci.yml`. `make -C server format` fixes the layout
+- `npm run lint:deploy` — Checks `deploy/`: shellcheck, and Terraform's format, validation and tests. Needs both programs, but no Google account
 - `make -C server test` — Go tests on a local Firestore. Needs Java 21+; the first run downloads the emulator
 - `npm run test:smoke` — Playwright `@smoke` browser tests
 - `npm run test:coverage` — Runs all tests while recording what they use, then writes `coverage/summary.md`
 - `npm test` — Full unit + server + Playwright test suite
 
-Note: `.husky/pre-commit` runs `lint`, `check`, `test:unit`, `test:smoke`, and the server's `lint` and `test` automatically for any commit touching non-doc files (commits touching only `docs/` or `*.md` skip it).
+Note: `.husky/pre-commit` runs `lint`, `check`, `test:unit`, `test:smoke`, and the server's `lint` and `test` automatically for any commit touching non-doc files (commits touching only `docs/` or `*.md` skip these). Every commit is checked for private files, keys and tokens, and for commands in the guides that do not exist.
 
 ### Choosing tests (ADR 0043)
 

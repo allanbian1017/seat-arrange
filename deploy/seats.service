@@ -1,0 +1,37 @@
+[Unit]
+Description=Seating chart server
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/opt/seats/current
+# Keep trying for as long as it takes
+StartLimitIntervalSec=0
+
+[Service]
+User=seats
+ExecStart=/opt/seats/current/seats
+EnvironmentFile=/etc/seats/server.env
+# systemd hands the key to the server alone; the file itself stays readable only by root
+LoadCredential=jwt.key:/etc/seats/jwt.key
+Environment=JWT_KEY_FILE=%d/jwt.key
+Restart=always
+RestartSec=2
+TimeoutStopSec=20
+
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
