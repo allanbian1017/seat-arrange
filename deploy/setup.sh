@@ -8,22 +8,9 @@
 echo "Project: $PROJECT. Website: $WEB_ORIGIN. Server: $API_ORIGIN. Admin: $ADMIN_EMAIL."
 echo "Google charges about 3.65 US dollars a month for the machine's internet address."
 
-if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
-  echo "Paste your Cloudflare API token. Nothing appears while you paste, and it is not saved."
-  read -r -s -p "Token: " CLOUDFLARE_API_TOKEN
-  echo
-fi
-export CLOUDFLARE_API_TOKEN
+prepare_terraform
 
 echo "== Google Cloud and Cloudflare"
-# Terraform borrows the sign-in of gcloud for an hour, so there is no key to keep.
-GOOGLE_OAUTH_ACCESS_TOKEN=$(gc auth print-access-token)
-export GOOGLE_OAUTH_ACCESS_TOKEN
-export TF_VAR_project=$PROJECT TF_VAR_region=$REGION TF_VAR_zone=$ZONE TF_VAR_machine=$MACHINE TF_VAR_domain=$DOMAIN TF_VAR_host=${API_ORIGIN#https://}
-TF_VAR_domain_settings=$([ "$DOMAIN_SETTINGS" = yes ] && echo true || echo false)
-export TF_VAR_domain_settings
-tf() { terraform -chdir=deploy/terraform "$@"; }
-tf init -input=false >/dev/null
 case ${1:-} in
   '') tf apply ;; # shows the changes and waits for "yes"
   plan) tf plan; exit ;;
