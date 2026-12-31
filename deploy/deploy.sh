@@ -30,9 +30,9 @@ back() {
   # Without input, so that it cannot ask: after a "no" it would end as if it had worked.
   wrangler rollback "$website" --message "Back to $old" </dev/null
   echo "== Server"
-  # Someone else may be taking the server back to the same version. Going back again would then be one version too far.
+  # Someone else may be going back to the same version, or have put a new one online. Going back again would then be wrong.
   release "back $old" || {
-    echo "The website is back at $old, but the server may not be. Wait a minute, then look at npm run deploy:list. Only if a version newer than $old is running, run npm run deploy:back again." >&2
+    echo "The website is back at $old, but the server may not be. Wait a minute, then look at npm run deploy:list. If $old is not running, run npm run deploy:back again, but if someone else is changing the site too, agree with them first." >&2
     exit 1
   }
 }
@@ -75,7 +75,7 @@ echo "Checking $API_ORIGIN"
 for try in 1 2 3 4 5 6; do
   curl -fsS -m 10 "$API_ORIGIN/healthz" 2>/dev/null | grep -qF "\"$version\"" && break
   if [ "$try" = 6 ]; then
-    echo "$version runs on the machine, but $API_ORIGIN does not show it. Check the tunnel in Cloudflare. The website was not changed." >&2
+    echo "$API_ORIGIN does not show $version. The website was not changed. Look at npm run deploy:list: if $version is running, check the tunnel in Cloudflare. If not, someone else has changed it." >&2
     exit 1
   fi
   sleep 5
@@ -94,7 +94,7 @@ WRANGLER_OUTPUT_FILE_PATH="$new/wrangler" wrangler deploy --domain "$WEB_HOST" -
   exit 1
 }
 release "online $version $website $API_ORIGIN" || {
-  echo "$version is online at $WEB_ORIGIN, but the machine could not note that. Run npm run deploy again, or you cannot go back to it later." >&2
+  echo "The website of $version was put online, but the machine could not note that, so you cannot go back to it later. Run npm run deploy again, but if someone else is changing the site too, agree with them first." >&2
   exit 1
 }
 echo "$version is online at $WEB_ORIGIN."
