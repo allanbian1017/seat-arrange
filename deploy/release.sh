@@ -15,11 +15,12 @@ tries=${SEATS_TRIES:-30}
 current() { if [ -L "$root/current" ]; then basename "$(readlink "$root/current")"; fi; }
 versions() { for dir in "$root"/versions/*/; do [ ! -d "$dir" ] || basename "$dir"; done; }
 
-# Until this script ends, nobody else can change anything. The system holds the lock, not the file, so it is gone as soon as
-# the script is, also after a crash or a restart.
+# Until this script and what it started have ended, nobody else can change anything. The system holds the lock, not the file,
+# so it never stays behind, also after a crash or a restart. A rollback runs the script of the version that is running, so
+# every later version has to keep this lock.
 lock() {
   exec 9>"$root/lock"
-  flock -n 9 || { echo "Someone else is changing the version on this machine right now. So nothing was changed. Try again in a minute." >&2; exit 1; }
+  flock -n 9 || { echo "Someone else is changing the version on this machine right now, so this changed nothing here. Wait a minute, and look at npm run deploy:list before you try again." >&2; exit 1; }
 }
 
 # The version before the current one. Its website was online.

@@ -11,11 +11,12 @@ Installing a version can take a minute or more, because the machine waits until 
 
 ## Decision
 
-- `release.sh` on the machine takes a lock before it installs a version or goes back, and keeps it until it ends. That includes bringing the old version back. Whoever comes meanwhile is told to try again in a minute, and nothing changes.
-- The lock is `flock` on `/opt/seats/lock`. Debian always has this program. The system holds the lock and not the file, so it is gone when the script ends for any reason, also if it was killed or the machine restarted.
+- `release.sh` on the machine takes a lock before it installs a version or goes back, and keeps it until it ends. That includes bringing the old version back. Whoever comes meanwhile is refused, and changes nothing on the machine. They are told to wait a minute and look at which version runs before they try again.
+- The lock is `flock` on `/opt/seats/lock`. Debian always has this program. The system holds the lock and not the file, so it is gone when the script and the programs it started have ended, for any reason, also if it was killed or the machine restarted. If only the script is killed, a program it started, such as the restart of the server, still finishes under the lock.
 - **Noting that the website is online** takes the same lock, because it also removes all but the last three versions. A version that is being installed would count as one of them, and if it then failed, a good one would be gone.
 - **Asking for the version before the current one** takes it too. `deploy.sh` asks this before it takes the website back, so whoever goes back is refused before anything has changed.
 - Listing the versions needs no lock.
+- Going back runs the script of the version that is running, so every version has to use the same lock. No version without it was ever put online.
 
 ## Other options
 
@@ -27,6 +28,7 @@ Installing a version can take a minute or more, because the machine waits until 
 ## Consequences
 
 - If noting is refused, the website is online and the machine does not know it. `deploy.sh` says so and ends with an error, as for a broken connection ([0037](0037-going-back-to-complete-versions.md)). Deploying again solves it.
+- Two people can still go back at the same moment and both take the website back, to the same version. The second is then refused at the server. Going back again would be one version too far, so `deploy.sh` says to do that only if a newer version is still running.
 - The website is not covered. Someone can still install a version while the website of another is on its way to Cloudflare. The first one is then told that their version could not be noted.
 - If the script is killed halfway, the lock is gone, but the machine stays as it was at that moment. The next deployment that works puts it right.
 - macOS has no `flock`, so the tests there use a small program that asks the system for the same lock. On GitHub they use the real one.

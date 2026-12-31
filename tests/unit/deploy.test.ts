@@ -37,11 +37,16 @@ const onMachine = programs({
 
 function machine(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'seats-'));
-  t.after(() => rmSync(dir, { recursive: true }));
+  const others: Promise<unknown>[] = [];
+  t.after(async () => { // also after a failure: whatever is held goes on, and ends
+    rmSync(join(dir, 'hold'), { force: true });
+    await Promise.all(others);
+    rmSync(dir, { recursive: true });
+  });
   const root = join(dir, 'opt');
   mkdirSync(join(root, 'versions'), { recursive: true });
   const env = { ...process.env, HERE: dir, PATH: `${onMachine}:${process.env.PATH}`, SEATS_ROOT: root, SEATS_TRIES: '1' };
-  const run = (from: string, ...args: string[]) => spawnSync('bash', [from, ...args], { encoding: 'utf8', env });
+  const run = (from: string, ...args: string[]) => spawnSync('bash', [from, ...args], { encoding: 'utf8', env, timeout: 10_000 });
   const arrive = (version: string, broken: boolean) => {
     const files = mkdtempSync(join(dir, 'new-'));
     copyFileSync(script, join(files, 'release.sh'));
@@ -54,7 +59,11 @@ function machine(t: TestContext) {
     const other = spawn('bash', [from, ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] });
     other.stdout.resume();
     other.stderr.resume();
-    return { ended: once(other, 'close'), kill: () => other.kill('SIGKILL') };
+    const ended = once(other, 'close');
+    others.push(ended);
+    /** Only the script itself, not what it has started. */
+    const kill = async () => { other.kill('SIGKILL'); await once(other, 'exit'); };
+    return { ended, kill };
   };
   return {
     install: (version: string, broken = false) => run(arrive(version, broken), 'install', version),
@@ -63,7 +72,7 @@ function machine(t: TestContext) {
     /** Starting this version takes until the next call. */
     hold(version = '') { writeFileSync(join(dir, 'hold.new'), version); renameSync(join(dir, 'hold.new'), join(dir, 'hold')); },
     async starting(version: string) {
-      while (!existsSync(join(dir, 'starting')) || readFileSync(join(dir, 'starting'), 'utf8').trim() !== version) await sleep(20);
+      while (!existsSync(join(dir, 'starting')) || readFileSync(join(dir, 'starting'), 'utf8').trim() !== version) await sleep(20, undefined, { signal: t.signal });
     },
     /** Its website is online too. */
     online: (version: string) => run(join(root, 'current/release.sh'), 'online', version, `id-of-${version}`, 'https://api-seat.example.com'),
@@ -171,7 +180,7 @@ test('while one version is installed or taken back, nobody else can change anyth
     const before = m.list();
     for (const { status, stderr } of [m.install('20270104-d'), m.run('before'), m.run('back', '20270101-a'), m.online('20270102-b')]) {
       assert.equal(status, 1, when);
-      assert.match(stderr, /right now\. So nothing was changed\. Try again/, when);
+      assert.match(stderr, /right now, so this changed nothing here\. .*deploy:list before you try again/, when);
     }
     assert.deepEqual(m.list(), before, when);
   };
@@ -196,12 +205,13 @@ test('while one version is installed or taken back, nobody else can change anyth
   assert.equal(m.up(), '20270104-d');
 });
 
-test('an installation that was killed does not block the next one', { timeout: 20_000 }, async (t) => {
+test('an installation that was killed blocks others only until what it started has ended', { timeout: 20_000 }, async (t) => {
   const m = machine(t);
   m.hold('20270101-a');
   const other = m.installing('20270101-a');
   await m.starting('20270101-a');
-  other.kill();
+  await other.kill();
+  assert.match(m.install('20270102-b').stderr, /right now/); // the restart of the server still goes on
   m.hold();
   await other.ended;
   assert.equal(m.install('20270102-b').status, 0);
@@ -228,7 +238,7 @@ const onComputer = programs({
       *"release.sh before") [ ! -e "$HERE/nothing-before" ] || { echo "There is no version before 20270102-b." >&2; exit 1; }
         echo "20270101-a id-of-20270101-a https://api-seat.example.com" ;;
       *"release.sh list") ;;
-      *"release.sh back "*) ${log('server back to $(echo "$*" | sed "s/.*back //")')} ;;
+      *"release.sh back "*) [ ! -e "$HERE/busy-later" ] || exit 1; ${log('server back to $(echo "$*" | sed "s/.*back //")')} ;;
       *"release.sh online "*) ${log('noted $(echo "$*" | sed "s/.*online [^ ]* //")')}; [ ! -e "$HERE/note-broken" ] ;;
     esac`,
   npx: `case "$3" in
@@ -254,7 +264,7 @@ function computer(t: TestContext, settings: Record<string, string> = {}) {
   };
   writeFileSync(join(dir, 'deploy/settings'), Object.entries(all).map(([name, value]) => `${name}=${value}\n`).join(''));
   return {
-    set: (name: 'signed-out' | 'website-broken' | 'website-declined' | 'note-broken' | 'nothing-before' | 'no-time' | 'busy') => writeFileSync(join(dir, name), ''),
+    set: (name: 'signed-out' | 'website-broken' | 'website-declined' | 'note-broken' | 'nothing-before' | 'no-time' | 'busy' | 'busy-later') => writeFileSync(join(dir, name), ''),
     noTunnel: () => { bin = `${withoutTunnel}:${onComputer}`; },
     /** A test is no terminal, so it says that it has checked the address. */
     run: (...args: string[]) => run(['bash', join(dir, 'deploy/deploy.sh'), ...args], { ADDRESS_CHECKED: 'yes' }),
@@ -356,6 +366,15 @@ test('going back takes the website first, then the server, both to the same vers
   assert.equal(status, 0);
   assert.deepEqual(log, ['website back to id-of-20270101-a', 'server back to 20270101-a']);
   assert.deepEqual(c.inTerminal('back').log.slice(2), log); // Wrangler must not ask: after a "no", only the server would go back
+});
+
+test('it says to look before going back again, if the server could not go back', (t) => { // someone else may have done it already
+  const c = computer(t);
+  c.set('busy-later');
+  const { status, stderr, log } = c.run('back');
+  assert.equal(status, 1);
+  assert.match(stderr, /website is back at 20270101-a, but the server may not be\. .*deploy:list\. Only if a version newer than 20270101-a is running/);
+  assert.deepEqual(log, ['website back to id-of-20270101-a']);
 });
 
 test('going back to a website that asks another address changes nothing', (t) => {

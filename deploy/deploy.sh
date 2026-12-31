@@ -30,7 +30,11 @@ back() {
   # Without input, so that it cannot ask: after a "no" it would end as if it had worked.
   wrangler rollback "$website" --message "Back to $old" </dev/null
   echo "== Server"
-  release "back $old" || { echo "The website is back at $old, but the server is not. The two still work together." >&2; exit 1; }
+  # Someone else may be taking the server back to the same version. Going back again would then be one version too far.
+  release "back $old" || {
+    echo "The website is back at $old, but the server may not be. Wait a minute, then look at npm run deploy:list. Only if a version newer than $old is running, run npm run deploy:back again." >&2
+    exit 1
+  }
 }
 
 case ${1:-} in
