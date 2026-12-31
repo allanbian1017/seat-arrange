@@ -151,152 +151,151 @@ Security updates install by themselves. If one needs a restart of the machine, t
 
 ## Switching the site off, or removing it
 
-| | For a while | For good |
-|---|---|---|
-| What you do | Stop the machine | Remove everything, below |
-| Costs | Nothing for this site: a stopped machine gives its address back, and the disk and the database cost nothing within Google's [free amounts](https://docs.cloud.google.com/free/docs/free-cloud-features) | They stop. The days before still come on the next bill |
-| Charts and class lists | Stay | **Deleted.** There are no backups |
-| Going back | Start the machine | For up to 30 days, and Google does not promise that everything comes back |
+| | What happens | Costs | Charts and class lists |
+|---|---|---|---|
+| [Stop the machine](#for-a-while) | The site is off until you start it again | Nothing within Google's [free amounts](https://docs.cloud.google.com/free/docs/free-cloud-features): a stopped machine gives its address back | Stay |
+| [Remove everything, keep the project](#remove-everything-keep-the-project) | The project is as good as new, and you can set the site up in it again | They stop | **Gone for good.** There are no backups |
+| [Remove the project as well](#remove-the-project-as-well) | Nothing is left at Google | They stop | **Gone for good** |
 
 ### For a while
 
-Stop the machine with the first command under [Before the first real class list](#before-the-first-real-class-list), and start it with the second. The website still opens meanwhile, but says it cannot reach the server.
+Stop the machine with the first command under [Before the first real class list](#before-the-first-real-class-list), and start it with the second. The website still opens meanwhile, but says it cannot reach the server. Leave billing on: without it, Google [may delete things](https://docs.cloud.google.com/billing/docs/how-to/modify-project#disable_billing_for_a_project) in the project. If nobody signs in for six months, Google [deletes the sign-in client](https://support.google.com/cloud/answer/15549257); it sends an email 30 days before.
 
-- Leave billing on. If you [disable it](https://docs.cloud.google.com/billing/docs/how-to/modify-project#disable_billing_for_a_project), Google may delete things in the project.
-- If nobody signs in for six months and you do not change the sign-in client, Google [deletes it](https://support.google.com/cloud/answer/15549257). It sends an email 30 days before, and you can restore it for 30 days afterwards.
+### Save the charts first
 
-### Before you remove it
+While the site still runs, each teacher opens each of their charts and presses **Download PDF**. The PDF shows only students who have a seat. For the whole class list, press **Import or edit**, copy the text into a file, and press **Cancel**. If that button is grey, wait until the student turns are over, or press **Unlock seats** first. Deleted charts have to be restored first. The admin cannot do this for the teachers.
 
-**Removing cannot be undone.** Steps that delete something for good are marked with ⚠️.
+Google can also [export the database](https://docs.cloud.google.com/firestore/native/docs/manage-data/export-import) into a storage bucket. People cannot read that copy; it can only be loaded into a Firestore database again. If you make one, download it and delete the bucket afterwards, because it is not part of the steps below. Both kinds of copy hold students' names, so keep them as safe as the class lists.
 
-1. **Does anything else use the Google project?** Look through it in the console. Shutting it down deletes everything in it, not only this site. If something else is in there, follow [If the project has to stay](#if-the-project-has-to-stay) in place of step 6 below.
-2. **Save what you need, while the site still runs.** Each teacher opens each of their charts and presses **Download PDF**. The PDF shows only students who have a seat. For the whole class list, press **Import or edit**, copy the text into a file, and press **Cancel**. If that button is grey, wait until the student turns are over, or press **Unlock seats** first. Deleted charts have to be restored first. The admin cannot do this for the teachers, and nothing saves all charts at once. Go on only when every teacher has said that they have what they need.
-3. **Only if the site may come back in another project:** Google can [export the database](https://docs.cloud.google.com/firestore/native/docs/manage-data/export-import). People cannot read that copy; it can only be loaded into a Firestore database. It holds everything in the database, also what other apps keep there. It needs billing, a storage bucket, and permission for both, which the project's owner has. It costs one database read for each document, which here is a chart, a round of student turns or a teacher, and a little for storing and downloading the copy. Stop the machine first (step 1 below), so that this site changes nothing meanwhile. Choose your own name for the bucket, and run the commands one at a time:
+### Remove everything, keep the project
 
-   ```sh
-   gcloud storage buckets create gs://my-seats-copy --location=us-west1 --uniform-bucket-level-access --public-access-prevention --project=my-seats-project
-   gcloud firestore export gs://my-seats-copy/charts --database='(default)' --project=my-seats-project
-   mkdir ~/seats-copy
-   gcloud storage cp --recursive gs://my-seats-copy/charts ~/seats-copy --project=my-seats-project
-   ```
+Do this from top to bottom. It also works for a setup that stopped halfway: if a command says that something was not found, go on with the next one. If it offers to switch on a service, answer no and go on. At any other error, stop and solve that first.
 
-   Stop if one of them shows an error. If the first one does, do not use that bucket, because it may be another one with other files: choose another name. Keep the downloaded folder as it is. The bucket is deleted with the project, and sooner than the rest. If the project stays, delete the bucket that you made here yourself, under **Cloud Storage → Buckets**: it holds a second copy of all names. Google usually [keeps deleted files](https://docs.cloud.google.com/storage/docs/soft-delete) for seven more days, and charges for them.
+**If other apps use this project**, leave out step 3, because they share that database. Under **Firestore → Data**, delete only the collections `charts`, `rounds` and `teachers` instead, if they are this site's. The other steps touch only this site's things, but the lists in step 6 also show those of the other apps, and the plan there says 6 fewer. Because the database stays, a new setup of this site then needs another project.
 
-The PDFs and the export hold students' names and numbers. Keep them as safe as the class lists, outside this folder, and delete them when nobody needs them.
+**1. Get ready.** Open a terminal in the folder from which you ran `setup.sh`. Sign in with `gcloud auth login` if you signed out. Then load your settings, and check that the project shown is the one you mean:
 
-### Removing it
+```sh
+. deploy/settings
+echo "$PROJECT"
+```
 
-Skip what you never made. Do not use `terraform destroy`:
+Use this one terminal window for all steps. In a new one, load the settings again; without them, the commands stop with an error and do nothing.
 
-- If the database is in Terraform's record, it refuses with "Instance cannot be destroyed" and removes nothing. That protects the charts, and Google's own delete protection does so a second time. Do not follow its advice to switch the protection off or to use `-target`.
-- If the database is not in the record, because a setup stopped before, it does not refuse, and removes the other things in it.
-- The record never holds the project, the website, the sign-in and the budget, and Terraform does not put the domain's settings back.
+**2. ⚠️ The machine, network and server account.** Run these one at a time. Most ask before they delete.
 
-You do not need `terraform.tfstate` for these steps, but keep it until step 8.
+```sh
+gcloud compute os-login ssh-keys remove --key-file="$HOME/.ssh/google_compute_engine.pub" --project="${PROJECT:?}"
+gcloud compute instances delete seats --zone=us-west1-b --project="${PROJECT:?}"
+gcloud compute firewall-rules delete seats-maintenance --project="${PROJECT:?}"
+gcloud compute networks subnets delete seats --region=us-west1 --project="${PROJECT:?}"
+gcloud compute networks delete seats --project="${PROJECT:?}"
+gcloud projects remove-iam-policy-binding "${PROJECT:?}" --member="serviceAccount:seats-server@${PROJECT:?}.iam.gserviceaccount.com" --role=roles/datastore.user
+gcloud iam service-accounts delete "seats-server@${PROJECT:?}.iam.gserviceaccount.com" --project="${PROJECT:?}"
+```
 
-1. **Stop the machine**, as for a while, even if the site was never put online: `setup.sh` already started the tunnel on it. From now on nobody can use the site, and the address costs nothing.
-2. **The website, in Cloudflare**, if you ever ran `npm run deploy`.
-   1. Under **Workers & Pages**, open the Worker with the `name` in `deploy/wrangler.jsonc`, `seats-website`. Under **Settings → Domains & Routes**, remove `seat.example.com`.
-   2. ⚠️ Delete the Worker. That cannot be undone, but `npm run deploy` can make a new one. Do it in the dashboard, where you have it open, or with the command below. Type that in your own terminal: there it asks first, but in an automated one it answers yes by itself. If you have more than one Cloudflare account, say which one, as in section 4.
+The first one removes the machine's key from your Google account. Leave it out if you use `gcloud` for other machines too. The disk goes with the machine. If the server account is already gone, the last one says "permission denied" instead of "not found".
 
-      ```sh
-      npx wrangler@4.177.0 delete --config deploy/wrangler.jsonc
-      ```
+**3. ⚠️ The database, with every chart, class list and teacher. Nobody can bring them back.** It is protected against deletion, so the first command switches that off. The second one deletes it.
 
-   3. Under **SSL/TLS → Edge Certificates**, delete the certificate for `seat.example.com` if there is one. Cloudflare [leaves it behind](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/#certificates), which does no harm.
-3. **The server's address and the tunnel, in Cloudflare.** Never remove the domain itself.
-   1. Under your domain, **DNS → Records**, delete the record `api-seat`. Its comment is "Seating chart server, made by Terraform". If `seat` is still there and leads to the Worker, delete it too. Leave all others.
-   2. ⚠️ Under **Networking → Tunnels**, delete the tunnel `seats`. A deleted tunnel [cannot be restored](https://developers.cloudflare.com/cloudflare-one/faq/cloudflare-tunnels-faq/#is-it-possible-to-restore-a-deleted-tunnel), only made again. If Cloudflare says that it still has connections, make sure that the machine is stopped, and try again a few minutes later.
-4. **The domain's settings and proof.**
-   - If you chose `DOMAIN_SETTINGS=yes`, the [four settings](#3-domain-and-cloudflare) stay as `setup.sh` set them. If another site on the domain needs them otherwise, change them by hand; the table there says where. If you did not note the earlier values, look under **Manage Account → Audit Logs** on the day of your first `setup.sh`. Cloudflare [keeps the log](https://developers.cloudflare.com/fundamentals/account/account-security/audit-logs/) for 18 months, but the newer view shows only the last 90 days; the older one can be chosen there. It may show the earlier value. [Cloudflare's description](https://github.com/cloudflare/api-schemas) of these settings gives as defaults: Rocket Loader off, Always Online on, Always Use HTTPS off. It gives none for Bot Fight Mode.
-   - If you proved the domain in Search Console (section 6) and use it for nothing else: first note the value of your TXT record, `google-site-verification=…`. Search Console [shows it](https://support.google.com/webmasters/answer/7687615) under **Settings → Users and permissions**, in the menu next to your own name, as **Ownership verification details**, and no longer once the property is gone. Then press **Remove property** in the settings, and delete [the record with exactly that value](https://support.google.com/webmasters/answer/9357768) under **DNS → Records**. Others of that kind can belong to other people or services. If you cannot tell which is yours, leave them all: they do no harm.
-5. **The key for the machine.** `setup.sh` let `gcloud` add a key to your Google account, outside the project. If you use `gcloud` for no other machines, remove it now, because the command needs the project. If it finds no key, the setup never got that far:
+```sh
+gcloud firestore databases update --database='(default)' --no-delete-protection --project="${PROJECT:?}"
+gcloud firestore databases delete --database='(default)' --project="${PROJECT:?}"
+```
+
+**4. ⚠️ The website, in Cloudflare.** Skip this if you never ran `npm run deploy`.
+
+1. Under **Workers & Pages**, open the Worker with the `name` in `deploy/wrangler.jsonc`, `seats-website`. Under **Settings → Domains & Routes**, remove the website's address.
+2. Delete the Worker, there or with this command. Type it yourself: in an automated terminal it answers its own question with yes. If you have more than one Cloudflare account, say which one, as in section 4.
 
    ```sh
-   gcloud compute os-login ssh-keys remove --key-file="$HOME/.ssh/google_compute_engine.pub" --project=my-seats-project
+   npx wrangler@4.177.0 delete --config deploy/wrangler.jsonc
    ```
 
-   The key itself stays on your computer, as `google_compute_engine` and `google_compute_engine.pub` in `~/.ssh`. Delete both then.
+3. Under your domain, **SSL/TLS → Edge Certificates**, delete the certificate for exactly the website's address, if there is one. Cloudflare [leaves it behind](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/#certificates).
 
-6. ⚠️ **The Google project, with every chart and class list.** Its machine, network, server account, database and Google sign-in go with it.
-   1. Note the **project number**, because the bill shows a deleted project [only by its number](https://docs.cloud.google.com/billing/docs/how-to/reports):
+**5. ⚠️ The server's address and the tunnel, in Cloudflare.** Never remove the domain itself.
 
-      ```sh
-      gcloud projects describe my-seats-project --format='value(projectNumber)'
-      ```
+1. Under your domain, **DNS → Records**, delete the record of the server's address. Its comment is "Seating chart server, made by Terraform". If the website's address is still there, delete that too. Leave all others.
+2. Under **Networking → Tunnels**, delete the tunnel `seats`. That [cannot be undone](https://developers.cloudflare.com/cloudflare-one/faq/cloudflare-tunnels-faq/#is-it-possible-to-restore-a-deleted-tunnel). It works only once the machine is gone; if Cloudflare says that the tunnel still has connections, try again a few minutes later.
 
-   2. In **Billing → Account management**, open the menu next to the project and choose **Disable billing**. Shutting down disconnects billing too, but [Google advises](https://docs.cloud.google.com/resource-manager/docs/delete-restore-projects) to do this first, to avoid unexpected charges. Go straight on: without billing, Google may already delete data.
-   3. Under **IAM & Admin → Settings**, check the project's name at the top, press **Shut down** and enter the project ID.
+**6. Check that nothing is left.** These commands only read:
 
-   The project stops at once. **For 30 days** its owner can restore it; see [below](#if-you-change-your-mind-within-30-days). Google says that most things come back, not all, and that some services delete sooner. **After that, nobody can bring anything back.** Google can take about [six months](https://docs.cloud.google.com/docs/security/deletion) to erase the data from its own backups too.
-7. **Check that nothing is left**, below.
-8. **What is still with you.**
-   - Now: delete the API token in Cloudflare, under **My Profile → API Tokens**, and in your password manager. `npx wrangler@4.177.0 logout` ends Wrangler's sign-in, and `gcloud auth revoke` that of `gcloud`. Keep the last two if you use them for something else.
-   - ⚠️ After the 30 days, and once the check finds nothing: delete `deploy/settings`, and in `deploy/terraform/` the file `terraform.tfstate` and every `terraform.tfstate….backup`. They are not in Git, so there is no other copy. Not earlier: they are the only list of what `setup.sh` made, and you need them if you restore the project. If you have [started again](#starting-again-afterwards) meanwhile, these files belong to the new site. Then delete only the old ones that you moved away.
+```sh
+gcloud compute instances list --project="${PROJECT:?}"
+gcloud compute disks list --project="${PROJECT:?}"
+gcloud compute networks list --project="${PROJECT:?}"
+gcloud iam service-accounts list --project="${PROJECT:?}"
+gcloud firestore databases list --project="${PROJECT:?}"
+dig +short "${WEB_ORIGIN#https://}" "${API_ORIGIN#https://}"
+npx wrangler@4.177.0 deployments list --config deploy/wrangler.jsonc
+bash deploy/setup.sh plan
+```
 
-### Checking that nothing is left
+| Command | When everything is gone |
+|---|---|
+| `instances`, `disks`, `databases` | Nothing |
+| `networks` | Nothing or only `default`, which Google puts into every new project |
+| `service-accounts` | Nothing or only the "Compute Engine default service account", which Google made |
+| `dig` | Nothing. It can take a few minutes. If a record `*` covers your whole domain, there is an answer all the same |
+| `wrangler` | An error that the Worker does not exist |
+| `setup.sh plan` | It asks for the API token, changes nothing, and ends with `Plan: 15 to add, 0 to change, 0 to destroy` |
 
-Right away:
+The last one checks everything that Terraform made. Its list shows what is gone, so a part that is **not** in the list still exists. The 15 are the machine, the network with its subnetwork and firewall rule, the server account and its role, the database and five settings of it, the tunnel and its configuration, and the server's address.
 
-- [ ] `gcloud projects describe my-seats-project` shows `DELETE_REQUESTED`
-- [ ] In Cloudflare, `seats-website` is gone from **Workers & Pages**, `seats` from **Networking → Tunnels**, and `seat` and `api-seat` from **DNS → Records**
-- [ ] `https://seat.example.com` and `https://api-seat.example.com/healthz` no longer open. This can take a few minutes
+- `13 to add`: if only the tunnel and its configuration are not in the list, Cloudflare still remembers the deleted tunnel. Make sure that it is gone from **Networking → Tunnels**.
+- More than 15: Terraform's record is incomplete, for example because the setup stopped halfway. Then go by the other checks, and look for the tunnel and the server's address in Cloudflare yourself.
 
-The charges:
+After two or three days, **Billing → Reports** shows no new cost for the project. The days before come on the next bill, or the one after.
 
-- [ ] After two or three days, **Billing → Reports** shows no cost for the project after the day you shut it down. Look for its number. If the project stays, group by service instead: Compute Engine shows no cost any more, unless something else uses it. Google can take [up to two days](https://docs.cloud.google.com/billing/docs/how-to/modify-project) to report the last use
-- [ ] The next bill, at the beginning of the next month, holds only the days before. A late rest can come a month later
-- [ ] ⚠️ Then delete the budget under **Billing → Budgets & alerts**. It belongs to the billing account, so it can outlive the project. A deleted budget cannot be restored
+**7. Put Terraform's old record away.** Do this only after step 6. It describes things that are gone, and a new setup must not find it:
 
-The billing account itself costs nothing. Close it only if no other project uses it. Everything at Cloudflare was free, and the yearly fee for your domain goes on.
+```sh
+mkdir ~/seats-old-record
+mv deploy/terraform/terraform.tfstate* ~/seats-old-record/
+```
 
-### If the project has to stay
+Once step 6 shows that nothing is left, you do not need it any more and can delete that folder.
 
-This replaces step 6. In the Google Cloud console, delete only these, in this order:
+**What stays, and why**
 
-1. ⚠️ **Compute Engine → VM instances**: `seats`. Its disk goes with it.
-2. **VPC network → Firewall**: `seats-maintenance`. Then **VPC networks**: the subnet `seats`, and the network `seats`.
-3. **IAM & Admin → Service Accounts**: `seats-server`. Its name can stay in the list of permissions for [up to 60 days](https://docs.cloud.google.com/iam/docs/service-accounts-delete-undelete), marked as deleted.
-4. **Google Auth Platform → Clients**: this site's client. You can restore it for 30 days. The app's name and branding belong to the whole project, so leave them if another app uses them.
-5. **Cloud Storage → Buckets**: the bucket that you made for the export, if you did.
+| What | Why it does no harm |
+|---|---|
+| The six services that `setup.sh` switched on | Switched on, they cost nothing. A new setup needs them |
+| The network `default`, the "Compute Engine default service account" and permissions of Google's own accounts | Google made them, not this site. They cost nothing |
+| The Google sign-in with its client ID, and the budget | You made them by hand, and a new setup uses them again |
+| The proof of the domain in Search Console, and its TXT record | The same |
+| The API token, and the sign-ins of `gcloud` and Wrangler | The same. If you do not go on, see [below](#remove-the-project-as-well) |
+| With `DOMAIN_SETTINGS=yes`: the [four settings](#3-domain-and-cloudflare) of your domain | They stay as `setup.sh` set them. If another site needs them otherwise, change them by hand; section 3 says where |
 
-Leave the services that `setup.sh` switched on; something else may need them. **The database stays, with every name in it.** It is protected against deletion on purpose, and within Google's free amount it costs nothing. If the names have to go, someone who is sure that nobody needs them can follow [Google's guide](https://docs.cloud.google.com/firestore/native/docs/manage-databases#delete-database). ⚠️ That is for good, without the 30 days, and takes what other apps keep in the same database too.
+For the four settings, if you did not note the earlier values: **Manage Account → Audit Logs** in Cloudflare may still show them, on the day of your first `setup.sh`. It [keeps 18 months](https://developers.cloudflare.com/fundamentals/account/account-security/audit-logs/), but the newer view shows only 90 days. [Cloudflare's description](https://github.com/cloudflare/api-schemas) names as defaults Rocket Loader off, Always Online on and Always Use HTTPS off, and none for Bot Fight Mode.
 
-In the check, look for these names in place of `DELETE_REQUESTED`. For step 8, there are no 30 days to wait for.
+### Set it up again in the same project
 
-### If you change your mind within 30 days
+1. Wait at least five minutes after deleting the database. Google does not give out [its name](https://docs.cloud.google.com/firestore/native/docs/manage-databases#delete-database) again before. If `setup.sh` says that another name is still taken, wait a few minutes too.
+2. Make sure that `deploy/terraform/` has no `terraform.tfstate`. With the old one, Terraform can go on using the deleted tunnel, and the server cannot be reached.
+3. Go on with [section 4](#4-putting-it-online). `deploy/settings` stays as it is. In another folder, copy that file there first.
 
-If you have [started again](#starting-again-afterwards) with a new project meanwhile, do only steps 1 to 3. They bring back the old charts in the console, not the old site. The other steps would change Terraform's record of the new site, and two sites cannot have the same addresses.
+Then add the teachers again at `/admin`. If `setup.sh` still stops after waiting because something already exists, that part was not deleted: go back to its step, and run `setup.sh` again.
 
-1. [Restore the project](https://docs.cloud.google.com/resource-manager/docs/delete-restore-projects#restoring_a_project), under **Manage resources → Resources pending deletion**.
-2. Connect it to the billing account again. That can take some hours to work. Google's services can take 36 hours to come back, and the sign-in client one to three days.
-3. Look in the console under **Firestore** whether the charts are there. If not, stop here and ask Google. If you made an export, look under **Cloud Storage → Buckets** too: its bucket can come back with the project. Delete it if you have the download.
-4. Put back what you removed: sign in with `gcloud auth login` and `npx wrangler@4.177.0 login`, make a new API token (section 3), and prove the domain again (section 6, step 2). If the machine is there but stopped, start it, because `setup.sh` has to reach it.
-5. If you deleted the tunnel, tell Terraform to forget it and the server's address. This changes only its record:
+### Remove the project as well
 
-   ```sh
-   terraform -chdir=deploy/terraform state rm cloudflare_dns_record.seats cloudflare_zero_trust_tunnel_cloudflared_config.seats cloudflare_zero_trust_tunnel_cloudflared.seats
-   ```
+Only if nothing else uses the project. First do all the steps above. To keep 30 days for changing your mind, leave out step 3: the database then goes with the project, and Google can [usually restore](https://docs.cloud.google.com/resource-manager/docs/delete-restore-projects) both within that time.
 
-6. Run `bash deploy/setup.sh`. If its list wants to make or replace the database, type `no`, because the charts are not where Terraform expects them. When it is done, run `npm run deploy`.
+1. Note the project number, because the bill shows a deleted project [only by its number](https://docs.cloud.google.com/billing/docs/how-to/reports): `gcloud projects describe my-seats-project --format='value(projectNumber)'`
+2. In the Google Cloud console, under **Billing → Account management**, open the menu next to the project and choose **Disable billing**. Google advises to do this before shutting down.
+3. ⚠️ Under **IAM & Admin → Settings**, check the project's name at the top, press **Shut down** and enter the project ID. Its sign-in client goes with it. The ID can never be used again, so a new setup needs a new project and a new client.
+4. ⚠️ After the last bill, delete the budget under **Billing → Budgets & alerts**. It belongs to the billing account, not to the project.
+5. If you use them for nothing else: delete the API token in Cloudflare under **My Profile → API Tokens**, and sign out with `npx wrangler@4.177.0 logout` and `gcloud auth revoke`. On your computer, delete `deploy/settings`, and `google_compute_engine` and `google_compute_engine.pub` in `~/.ssh`.
+6. If you proved the domain in Search Console and use that for nothing else: first note your own TXT value there, under **Settings → Users and permissions**, in the menu next to your name, as [Ownership verification details](https://support.google.com/webmasters/answer/7687615). Then press **Remove property**, and delete the record with exactly that value under **DNS → Records**. If you cannot tell which is yours, leave them all.
+
+Google can take about [six months](https://docs.cloud.google.com/docs/security/deletion) to erase the data from its own backups too.
 
 ### If the setup stopped halfway
 
-- **First see what exists.** This shows Terraform's record of what it made, without signing in and without changing anything.
+Run `bash deploy/setup.sh` again, from the same folder. It keeps what exists and makes what is missing. To begin from nothing instead, [remove everything](#remove-everything-keep-the-project) and [set it up again](#set-it-up-again-in-the-same-project). `terraform -chdir=deploy/terraform state list` shows what Terraform made, but something it was just making can be missing there.
 
-  ```sh
-  terraform -chdir=deploy/terraform state list
-  ```
-
-  Look in the Google Cloud console and in Cloudflare too, even if the list is empty or it says "No state file was found". Something that was being made at the moment it stopped can be missing, and the file may be lost or in another folder. If you want to go on and something exists that is not in the list, do what [the point about a lost `terraform.tfstate`](#when-something-is-wrong) says first. For the tunnel and the address, the commands are on the [pages of Cloudflare's provider](https://registry.terraform.io/providers/cloudflare/cloudflare/latest/docs). The project, the budget, the sign-in client and the API token are never in it, because you made them by hand. Nor is the website, which exists only after `npm run deploy`.
-- **To go on:** run `bash deploy/setup.sh` again, from the same folder. It keeps what exists and makes what is missing. Once it says "Done", go on in section 4 with Wrangler's sign-in and `npm run deploy`.
-- **To remove it:** follow the steps above, each one, and skip only what is not there. If the machine exists, always begin by stopping it. Without a website, skip step 2. If you chose `DOMAIN_SETTINGS=yes`, look at all four settings in step 4, whatever the list says. Shut the project down even if it looks empty.
-
-### Starting again afterwards
-
-- **The old `terraform.tfstate`** describes the old project. With it, Terraform looks for things that are gone, and stops with an error or refuses to replace the database. So before you change anything, move `deploy/settings`, `terraform.tfstate` and its backups together into a folder of their own, outside this one. Keep that folder until the 30 days are over.
-- **Google:** a project ID [can never be used again](https://docs.cloud.google.com/resource-manager/docs/delete-restore-projects), not even by you. Start at section 1 with a new project, make a new sign-in client in it, and put both in a new `deploy/settings`. Prove the domain again only if you removed the proof.
-- **Cloudflare:** the old tunnel and `api-seat` have to be gone, or `setup.sh` stops because they exist. The domain can stay as it is.
+**Do not use `terraform destroy`.** While the database exists, it refuses to remove anything. Without the database, it removes the rest, but not the website, and it needs values that only `setup.sh` gives it.
 
 ## What is secret
 
