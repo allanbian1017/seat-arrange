@@ -28,9 +28,8 @@ case $DOMAIN_SETTINGS in
   *) echo "DOMAIN_SETTINGS must be yes or no." >&2; exit 1 ;;
 esac
 
-# shellcheck disable=SC2034 # used by deploy.sh
+# shellcheck disable=SC2034 # used by deploy.sh and remove.sh
 WEB_HOST=${WEB_ORIGIN#https://}
-# shellcheck disable=SC2034 # used by setup.sh
 REGION=us-west1 # Oregon, in the free tier
 ZONE=us-west1-b
 MACHINE=seats
@@ -40,3 +39,31 @@ gc() { gcloud --project="$PROJECT" --quiet "$@"; }
 on_machine() { gc compute ssh "$MACHINE" --zone="$ZONE" --tunnel-through-iap --command="$1"; }
 # The last line a command there answers with. On a new computer, gcloud first makes a key and says so in lines before it.
 answer_of_machine() { on_machine "$1" | tail -n 1; }
+
+WRANGLER=wrangler@4.177.0
+# Wrangler answers its own questions with yes if it thinks nobody can. CI=false says that this is no automatic build.
+wrangler() { CI=false npx --yes "$WRANGLER" "$@" --config deploy/wrangler.jsonc; }
+signed_in() {
+  wrangler whoami --json >/dev/null && return
+  echo "Sign in to Cloudflare first: npx $WRANGLER login" >&2
+  exit 1
+}
+
+tf() { terraform -chdir=deploy/terraform "$@"; }
+# Gives Terraform the settings and both sign-ins, for setup.sh and remove.sh alike.
+prepare_terraform() {
+  if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+    echo "Paste your Cloudflare API token. Nothing appears while you paste, and it is not saved."
+    read -r -s -p "Token: " CLOUDFLARE_API_TOKEN
+    echo
+  fi
+  [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "No Cloudflare API token was entered." >&2; exit 1; }
+  export CLOUDFLARE_API_TOKEN
+  # Terraform borrows the sign-in of gcloud for an hour, so there is no key to keep.
+  GOOGLE_OAUTH_ACCESS_TOKEN=$(gc auth print-access-token)
+  export GOOGLE_OAUTH_ACCESS_TOKEN
+  export TF_VAR_project=$PROJECT TF_VAR_region=$REGION TF_VAR_zone=$ZONE TF_VAR_machine=$MACHINE TF_VAR_domain=$DOMAIN TF_VAR_host=${API_ORIGIN#https://}
+  TF_VAR_domain_settings=$([ "$DOMAIN_SETTINGS" = yes ] && echo true || echo false)
+  export TF_VAR_domain_settings
+  tf init -input=false >/dev/null
+}
