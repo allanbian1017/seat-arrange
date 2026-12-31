@@ -94,7 +94,7 @@ WRANGLER_OUTPUT_FILE_PATH="$new/wrangler" wrangler deploy --domain "$WEB_HOST" -
   exit 1
 }
 release "online $version $website $API_ORIGIN" || {
-  echo "The website of $version was put online, but the machine could not note that, so you cannot go back to it later. Run npm run deploy again, but if someone else is changing the site too, agree with them first." >&2
+  echo "The website of $version was put online, but the machine did not confirm that it noted this. Without the note, you cannot go back to this version later. Run npm run deploy again, but if someone else is changing the site too, agree with them first." >&2
   exit 1
 }
 echo "$version is online at $WEB_ORIGIN."

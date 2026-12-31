@@ -329,7 +329,7 @@ test('it says so if the machine could not note that everything is online', (t) =
   c.set('note-broken');
   const { status, stderr } = c.run();
   assert.equal(status, 1);
-  assert.match(stderr, /could not note that/);
+  assert.match(stderr, /did not confirm that it noted this/);
 });
 
 test('without a terminal nothing starts, because Wrangler would not ask before taking over an address', (t) => {
