@@ -2,7 +2,7 @@
 
 Cloudflare serves the website. One small Google machine runs the server that the website asks for everything, and Cloudflare passes those requests on to it. Expect **about US$3.65 a month**; the [plan](student-seat-choice-plan.md#monthly-cost) shows why.
 
-You need: a Google account with a payment card, your domain on Cloudflare, and this folder on a computer with Node 24, Go, [`gcloud`](https://cloud.google.com/sdk/docs/install) and [Terraform](https://developer.hashicorp.com/terraform/install) 1.9 or later. The commands are for macOS or Linux. Allow about an hour. You choose two addresses on your domain, both right under it:
+You need: a Google account with a payment card, your domain on Cloudflare, and this folder on a computer with Node 24, Go, [`gcloud`](https://cloud.google.com/sdk/docs/install) and [Terraform](https://developer.hashicorp.com/terraform/install) 1.9 or later. The commands are for macOS or Linux. Allow about an hour, without section 6. You choose two addresses on your domain, both right under it:
 
 | Address | In this guide | What is there |
 |---|---|---|
@@ -17,28 +17,23 @@ You need: a Google account with a payment card, your domain on Cloudflare, and t
 3. Under **Billing → Budgets & alerts**, create a budget of $10 for this project, with email alerts. It warns you; it does not stop the spending.
 
 ### 2. Google sign-in
-In the console, open **Google Auth Platform**. Nothing here needs the site to be online already.
+In the console, open **Google Auth Platform**.
 
 1. Press **Get started** and fill in:
    - App name: the name of your site. It must not look like a name of Google's or of another organization
    - User support email: choose from the list, which has your own address and the Google Groups you manage. People who sign in may see it
    - Audience: **External**
    - Contact information: an address you read. Google writes there when something about the app has to change
-2. Under **Branding**, add `example.com` to **Authorized domains**, and save. That is your domain without `seat.`, and it covers every address on it. Google wants it there before you enter the website's address in step 5. Leave these empty:
-   - Logo: optional
-   - Home page, privacy policy and terms of service: the site has no such pages
-3. Under **Data Access**, add no scopes. The site asks only for the email address.
-4. Under **Audience**, press **Publish app**, so that Google no longer counts the site as a test.
-5. Under **Clients**, create a client of the type **Web application**:
+
+   Read Google's user data policy at the end. If you agree, accept it and press **Continue**, then **Create**.
+2. Under **Branding**, add `example.com` to **Authorized domains**, and save. That is your domain without `seat.`, and it covers every address on it. Google wants it there before you enter the website's address in step 4. If it asks for proof that the domain is yours, do step 2 of section 6 now; the domain has to be active in Cloudflare for that (section 3). The logo and the three links can stay empty for now.
+3. Under **Data Access**, add no scopes. Google's standard ones for signing in (`openid`, `email` and `profile`) are enough.
+4. Under **Clients**, create a client of the type **Web application**:
    - Authorized JavaScript origin: `https://seat.example.com`, the address of the website
    - Authorized redirect URIs: leave this empty
-6. Note the **client ID**. The site does not use the client secret.
+5. Note the **client ID**. The site does not use the client secret.
 
-**People see your domain, not the app's name.** Google shows the name and logo only after it has [verified the branding](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification). Signing in works without that, for any number of people. Publishing does not start the check; the button **Verify Branding** does. Leave it alone: the check needs a public home page that describes the site, and a privacy policy.
-
-**Google's [rules](https://developers.google.com/identity/protocols/oauth2/policies) ask every published app for those two pages**, and the site does not have them yet. If the console does not let you publish without them, leave the app in **Testing** and go on with step 5. As long as an app asks only for the name, email address and profile, Google lets everyone sign in there too.
-
-**If Google asks you to prove that the domain is yours**, first make sure that it is active in Cloudflare (section 3). Then add it as a **Domain** property in [Search Console](https://search.google.com/search-console), with the same Google account. Search Console gives you a TXT record. In Cloudflare, add it under **DNS → Records** with the name `@`, and keep it there. Then press **Verify** in Search Console. If that fails, try again later: it can take two or three days until Google sees the record.
+Do not press **Publish app** yet. The app stays in **Testing**, and section 6 says what has to be ready first. Everyone can sign in meanwhile, without being on Google's list of test users, because the site uses only the standard scopes. Google's pages disagree on whether people see a warning that the app is a test.
 
 If teachers use school-managed Google accounts, the school's Google administrator may have to allow this app.
 
@@ -85,12 +80,27 @@ Everything it makes is described in [main.tf](../deploy/terraform/main.tf). Terr
 ### 5. First visit
 Open the website's address and sign in with the admin's Google account. At `/admin`, add the teachers' email addresses.
 
+### 6. Publishing the Google sign-in
+Testing is meant for trying things out. For regular use, Google wants the app published, and has rules for that. **This site does not have the pages from step 1 yet**, so stop here until you have them.
+
+1. Have these pages ready, open to everyone and on your domain. Google [requires them](https://support.google.com/cloud/answer/13464321) of a published app:
+   - A home page that says what the site does and links to the privacy policy. A page with only the sign-in does not count
+   - A privacy policy that says what the site does with people's Google data
+   - Terms of service. Some of Google's pages require them and others call them optional, so having them is the safe choice
+2. Prove that the domain is yours. In [Search Console](https://search.google.com/search-console), use a Google account that is an owner or editor of the project, and add `example.com` as a **Domain** property. Follow the steps for Cloudflare if it offers them. Otherwise it gives you a TXT record: in Cloudflare, add it under **DNS → Records** with the name `@`, then press **Verify** in Search Console. Google can take two or three days to see the record. Keep it there afterwards.
+3. In **Google Auth Platform**, under **Branding**, enter the links to the pages, and a logo if you want one. Save.
+4. Under **Audience**, press **Publish app**.
+5. Under **Branding**, press **Verify Branding**. This usually takes a few minutes, but some days if someone at Google has to look at it. Then press **Publish branding** within seven days.
+
+Signing in keeps working all the time. Between steps 4 and 5, people see your domain in place of the app's name and logo. If you change the name, the logo or a link later, do step 5 again.
+
 ## Before the first real class list
 
 - [ ] The address opens, and Google sign-in works
 - [ ] It works on the school's network, on a school computer, and on an iPhone and an Android phone using mobile data
 - [ ] A school-managed Google account can sign in, if teachers will use one
 - [ ] Someone who is not on the list is refused
+- [ ] The Google sign-in is published (section 6), or you have decided to begin in Testing
 - [ ] A rehearsal with a made-up class and at least three students, one of them on a computer. One student misses their period, one pick is cancelled, and the machine is stopped for five minutes
 - [ ] Google's billing page agrees with the estimate afterwards
 
@@ -108,7 +118,7 @@ gcloud compute instances start seats --zone=us-west1-b --project=my-seats-projec
 | Go back a version | `npm run deploy:back`. It takes the website back, then the server. Saved charts stay. The version you left is removed with the next `npm run deploy` |
 | See the versions | `npm run deploy:list`. The last three that were completely online are kept |
 | Change the admin or the client ID | Change `deploy/settings`, then `bash deploy/setup.sh`. The current admin loses that right |
-| Change an address | Change it in `deploy/settings`, then `bash deploy/setup.sh` and `npm run deploy`. Change the website's address also in the Google sign-in client, and delete its old one in Cloudflare. If the new one is on another domain, first add that domain under **Branding → Authorized domains**. After a change of the server's address, `npm run deploy:back` refuses to go back to a version from before it, and says what to do instead |
+| Change an address | Change it in `deploy/settings`, then `bash deploy/setup.sh` and `npm run deploy`. Change the website's address also in the Google sign-in client, and delete its old one in Cloudflare. If the new one is on another domain, first add that domain under **Branding → Authorized domains**, and if the app is published, do steps 2, 3 and 5 of section 6 for it. After a change of the server's address, `npm run deploy:back` refuses to go back to a version from before it, and says what to do instead |
 | See what differs from the description | `bash deploy/setup.sh plan`. It changes nothing |
 | Change something in Google Cloud or Cloudflare | Change `deploy/terraform/main.tf`, then `bash deploy/setup.sh`. Read the list before typing `yes`, above all anything marked "destroyed" or "replaced" |
 | Replace the tunnel's token | Refresh it in Cloudflare, then `bash deploy/setup.sh`. It fetches the new one |
