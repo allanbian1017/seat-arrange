@@ -46,9 +46,10 @@ What a video already shows needs none.
 Above each, one line: what it shows and the commit it was made from. From the made-up data of the tests or a local page: made-up people only,
 and no real domain, address, project or client ID. Put them here, above the two lines, not in Git. Put the pictures in recordings/, after any npm run record,
 which empties it. Take the description just before uploading, as the upload replaces all of it:
-  mkdir -p recordings   # then put the pictures there
+  mkdir -p recordings
+Put the pictures in that folder, then get the description:
   gh pr view --json body -q .body > recordings/description.md
-  # add ![what it shows](recordings/before.png) and so on to that file; run all from the top folder
+Add ![what it shows](recordings/before.png) and so on to that file. Then, from the top folder:
   gh pr edit --body-file recordings/description.md --attach recordings/before.png --attach recordings/after.png
 With no "before", leave out before.png and its --attach.
 Without the right to push, drag the pictures into the description in the browser.
