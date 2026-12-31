@@ -1,6 +1,6 @@
 # 0044: A pull request that changes what people do shows it in short videos
 
-- **Status:** Accepted, 2026-12-30. Adds to [0043](0043-evidence-driven-verification.md)
+- **Status:** Accepted, 2026-12-30. Adds to [0043](0043-evidence-driven-verification.md). Saying "N/A" for changes of only wording, color or spacing is superseded by [0049](0049-screenshots-of-changed-looks.md)
 - **Decided by:** The user, in chat: what the videos are for, when they are needed, one command that replays a browser test, keeping them only in the pull request, making them again after every push, and saying what each one shows. How the command works, by Claude
 
 ## Context

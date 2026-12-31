@@ -81,9 +81,14 @@ Note: `.husky/pre-commit` runs `lint`, `check`, `test:unit`, `test:smoke`, and t
 - Remove a test only if another one would catch the same mistake.
 - Read the coverage report for changed code where a mistake would do harm. Do not add tests only to raise a number, or leave files out of the report. A missing check of important behavior blocks the merge.
 
-### Videos of changed steps (ADR 0044)
+### Videos and screenshots (ADR 0044, 0049)
 
-- When a teacher or student does something different, or gets a different result, the pull request shows it. After each push, run `npm run record -- "name of the browser test that shows it"`. It puts the newest videos in the description, and needs the GitHub CLI 2.99 or newer.
+- A pull request that visibly changes a page, or what it prints, shows it in its description. "N/A" and why only when nothing visible changes, such as documents, scripts or the inside of the server.
+- When a teacher or student does something different, or gets a different result: a video. After each push, run `npm run record -- "name of the browser test that shows it"`. It puts the newest videos in the description, and needs the GitHub CLI 2.99 or newer.
 - The test says what each video shows, for a reviewer who does not know the code: `shows(page, 'Student 1 confirms a seat')` before each part, with the page of the person who does it. The command refuses a video without this.
 - If no browser test shows the change, write one in the same pull request. In a browser test that needs more time, use `test.slow()`.
-- Not for changes of only wording, color or spacing. If the videos cannot be made, say why and leave the pull request a draft.
+- A change of only look, such as wording, color, size or spacing: screenshots, before and after, with the same browser and window size, also when the pull request has videos of something else. A new page or part has no "before". What a video already shows needs none.
+- Above each screenshot, one line: what it shows and the commit it was made from. After a push, make them again if the look changed since; if not, add that it is the same at the new commit.
+- Upload them into the description, above the recording lines, never into Git. From the top folder: put them in `recordings/` (`mkdir -p recordings`, after any `npm run record`, which empties it), save the description just before uploading with `gh pr view --json body -q .body > recordings/description.md`, add `![what it shows](recordings/before.png)` and so on to it, then run `gh pr edit --body-file recordings/description.md --attach recordings/before.png --attach recordings/after.png`, which replaces the whole description. With no "before", leave out `before.png` and its `--attach`. Without the right to push, drag the pictures into the description in the browser.
+- They show made-up people only, from the data of the tests or a local page, and no real domain, address, project or client ID: the repository is public.
+- If the videos or screenshots cannot be made, say why and leave the pull request a draft.

@@ -155,6 +155,8 @@ Security updates install by themselves. If one needs a restart of the machine, t
 
 **For good:**
 
+Use this only for the setup from this guide, with its unedited `terraform.tfstate`, the default Terraform workspace, and no `TF_CLI_ARGS*` or `TF_WORKSPACE` overrides. The Worker must be dedicated to this site, and Cloudflare's Worker and custom-domain lists must each fit on one page. The database, IAM bindings, and tunnel routes must be as created by `setup.sh`. See [ADR 0050](adr/0050-one-command-removes-the-site.md#limits).
+
 ```sh
 bash deploy/remove.sh
 ```

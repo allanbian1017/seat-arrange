@@ -21,6 +21,12 @@ The user wants to remove the site and set it up again in the same Google project
 - Terraform deletes the rest. `remove.sh` and `setup.sh` give it the same values, with the same lines in `common.sh`.
 - The website is deleted with Wrangler's own OAuth sign-in (with `CLOUDFLARE_API_TOKEN` unset when calling Wrangler), because Terraform's API token may not touch Workers.
 
+## Limits
+
+The command is for an unchanged deployment from `setup.sh` and, if used, `deploy.sh`. Use the state written by those scripts or by an earlier removal attempt, in the default Terraform workspace. Hand edits or imports into `terraform.tfstate`, any `TF_CLI_ARGS*` or `TF_WORKSPACE` overrides, and a different workspace saved by Terraform are outside this scope. The preflight does not catch every override or every mismatch between the saved state and the live database.
+
+The Worker serves this site at one custom domain. Shared Workers, Workers with extra routes, and account listings that need more than one page are outside scope. So are manually changed Firestore databases or fields, IAM bindings, project service settings, and tunnel routes for other services. The user accepted these limits in PR #27 and kept the one-command removal for the setup in the guide. [Independent review](https://github.com/allanbian1017/seat-arrange/pull/27#issuecomment-8251152141).
+
 ## What stays
 
 The Google project and its switched-on services, the Google sign-in, the budget, the key `gcloud` uses for machines, the Cloudflare API token, the domain and its settings, and maybe a certificate for `WEB_ORIGIN`. They add no charges beyond the domain, and a new setup uses them again. Terraform cannot put back the domain's earlier settings, because it never knew them.
@@ -39,4 +45,4 @@ The Google project and its switched-on services, the Google sign-in, the budget,
 - Accepted limits: the script does not notice a database replaced while the confirmation prompt is on screen, a Worker replaced under our name at our own address (that website is shown before the project ID is typed), or a replaced boot disk of the machine.
 - Google keeps the name of a deleted database for [about five minutes](https://docs.cloud.google.com/firestore/native/docs/manage-databases#delete-database). The script says when `setup.sh` can run again.
 - Without `terraform.tfstate`, the site can only be removed by hand.
-- Unit tests run the script offline with made-up programs, including failures at every step. A separate offline simulation also runs the real Terraform and providers against made-up servers; it is not in CI because it needs minutes and provider downloads. How Google and Cloudflare really answer shows only in a real run.
+- Unit tests run the script offline with made-up programs, including failures at every step. A separate offline simulation also runs the real Terraform and providers against made-up servers and takes several minutes. A live removal also succeeded at commit `ba1594c`.
