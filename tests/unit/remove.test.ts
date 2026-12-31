@@ -276,7 +276,7 @@ describe('deploy/remove.sh', { concurrency: true }, () => {
     const cases: Array<() => Promise<void>> = [
       // Replaced identity fields (including subnet and firewall)
       ...([
-        ['google_firestore_database', database, { uid: '1001' }, { uid: '2002' }],
+        ['google_firestore_database', database, { project: 'test', name: '(default)', uid: '1001' }, { project: 'test', name: '(default)', uid: '2002' }],
         ['google_service_account', 'google_service_account.server', { unique_id: '4001' }, { unique_id: '9999' }],
         ['google_compute_instance', 'google_compute_instance.seats', { instance_id: '2001' }, { instance_id: '8888' }],
         ['google_compute_network', 'google_compute_network.seats', { network_id: '3001' }, { network_id: '7777' }],
@@ -334,6 +334,10 @@ describe('deploy/remove.sh', { concurrency: true }, () => {
     const allGoneStale = site(t);
     allGoneStale.clearThere();
     allGoneStale.put('refreshed-gone', `${madeBySetup.join('\n')}\n`);
+    allGoneStale.drift([
+      { mode: 'managed', type: 'google_firestore_database', address: database, change: { before: { project: 'test', name: '(default)', uid: '1001' }, after: null } },
+      { mode: 'managed', type: 'google_compute_network', address: 'google_compute_network.seats', change: { before: { project: 'test', network_id: '3001' }, after: null } },
+    ]);
 
     // Harmless drift + changed tunnel service + null tunnel config + TXT/MX/CAA records at both hosts
     const harmless = site(t);
@@ -353,7 +357,7 @@ describe('deploy/remove.sh', { concurrency: true }, () => {
         mode: 'managed',
         type: 'google_firestore_database',
         address: database,
-        change: { before: { uid: '1001', delete_protection_state: 'DELETE_PROTECTION_ENABLED' }, after: { uid: '1001', delete_protection_state: 'DELETE_PROTECTION_DISABLED' } },
+        change: { before: { project: 'test', name: '(default)', uid: '1001', delete_protection_state: 'DELETE_PROTECTION_ENABLED' }, after: { project: 'test', name: '(default)', uid: '1001', delete_protection_state: 'DELETE_PROTECTION_DISABLED' } },
       },
       {
         mode: 'managed',
@@ -521,18 +525,34 @@ describe('deploy/remove.sh', { concurrency: true }, () => {
   });
 
   test('without the record of Terraform, or with one that does not fit the settings, it deletes nothing', async (t) => {
+    const mismatches = [
+      ['google_compute_network', 'google_compute_network.seats', { project: 'other' }],
+      ['google_firestore_database', database, { project: 'test', name: 'other' }],
+      ['cloudflare_dns_record', 'cloudflare_dns_record.seats', { name: 'api.example.com', zone_id: 'zone' }],
+      ['cloudflare_dns_record', 'cloudflare_dns_record.seats', { name: 'api-seat.example.com', zone_id: 'other-zone' }],
+      ['cloudflare_zero_trust_tunnel_cloudflared', tunnel, { account_id: 'other' }],
+    ] as const;
     await Promise.all([
       refuses(site(t, null), /terraform\.tfstate is not here/),
-      ...([
-        ['google_compute_network', 'google_compute_network.seats', { project: 'other' }],
-        ['google_firestore_database', database, { project: 'test', name: 'other' }],
-        ['cloudflare_dns_record', 'cloudflare_dns_record.seats', { name: 'api.example.com', zone_id: 'zone' }],
-        ['cloudflare_dns_record', 'cloudflare_dns_record.seats', { name: 'api-seat.example.com', zone_id: 'other-zone' }],
-        ['cloudflare_zero_trust_tunnel_cloudflared', tunnel, { account_id: 'other' }],
-      ] as const).map(([type, addr, values]) => {
+      ...mismatches.map(([type, addr, values]) => {
         const s = site(t);
         s.resources([{ mode: 'managed', type, address: addr, values }]);
         return refuses(s, new RegExp(`does not fit deploy/settings[\\s\\S]*${addr.replaceAll('.', '\\.')}`));
+      }),
+      // Mismatched saved entry missing live (404 on refresh -> dropped from prior_state, only in resource_drift.change.before):
+      // must stop before prompting and must not delete live resources such as (default).
+      ...mismatches.map(async ([type, addr, values]) => {
+        const s = site(t);
+        s.put('refreshed-gone', `${addr}\n`);
+        s.drift([{ mode: 'managed', type, address: addr, change: { before: values, after: null } }]);
+        const before = s.there();
+        const { status, shown, log } = await s.run('test');
+        assert.equal(status, 1, `${addr}: ${shown}`);
+        assert.match(shown, new RegExp(`Nothing was deleted\\.[\\s\\S]*does not fit deploy/settings[\\s\\S]*${addr.replaceAll('.', '\\.')}`), addr);
+        assert.doesNotMatch(shown, /type the project ID/, addr);
+        assert.deepEqual(log, [], addr);
+        assert.deepEqual(s.there(), before, addr);
+        assert.ok(s.there().includes('database'), addr);
       }),
     ]);
   });

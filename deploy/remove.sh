@@ -117,11 +117,12 @@ tf show -json "$plan" | node -e '
   const known = new Set([...fs.readFileSync("deploy/terraform/main.tf", "utf8").matchAll(/^\s*resource\s+"([^"]+)"\s+"([^"]+)"\s*\{/gm)].map((m) => `${m[1]}.${m[2]}`));
   const unknown = [...new Set([...recorded, ...managed.map((r) => r.address)].filter((a) => !known.has(a.replace(/\[.*$/, ""))))];
   if (unknown.length) fail("Terraform\x27s record holds resources that deploy/terraform/main.tf does not describe:", unknown);
-  const wrong = managed.filter(({ type, values = {} }) =>
+  const driftBefore = (plan.resource_drift ?? []).filter((r) => r.mode === "managed" && r.change?.before).map((r) => ({ type: r.type, address: r.address, values: r.change.before }));
+  const wrong = [...new Set([...managed, ...driftBefore].filter(({ type, values = {} }) =>
     (type.startsWith("google_") && (values.project ?? project) !== project) ||
     (type === "google_firestore_database" && values.name !== "(default)") ||
     (type.startsWith("cloudflare_") && ((values.account_id ?? account) !== account || (values.zone_id ?? zone) !== zone)) ||
-    (type === "cloudflare_dns_record" && values.name !== host)).map((r) => r.address);
+    (type === "cloudflare_dns_record" && values.name !== host)).map((r) => r.address))];
   if (wrong.length) fail("Terraform\x27s record does not fit deploy/settings. PROJECT, DOMAIN and API_ORIGIN have to be as they were when setup.sh last ran:", wrong);
   const ids = ["uid", "unique_id", "instance_id", "network_id", "subnetwork_id", "firewall_id"];
   const changed = (plan.resource_drift ?? []).filter(({ mode, type, change }) => {
