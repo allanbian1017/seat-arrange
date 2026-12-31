@@ -13,9 +13,10 @@
 
 # Only the sign-in page may contact Google, which checks who asks.
 # https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid
+# Google's script also writes styles into the page itself, so its button needs 'unsafe-inline' for styles, and only here: ADR 0048.
 /sign-in
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data:; connect-src %VITE_API_ORIGIN% https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data:; connect-src %VITE_API_ORIGIN% https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
   ! Cross-Origin-Opener-Policy
   Cross-Origin-Opener-Policy: same-origin-allow-popups
   ! Referrer-Policy
