@@ -2,7 +2,7 @@
 
 How to build [Spec v3 · afd19c68](student-photos-spec.md).
 
-**Status:** waiting for the user's approval, 2026-12-31. Nothing is built yet. Approving this plan also approves the spec, but not merging or deploying.
+**Status:** approved by the user together with Spec v3, in chat on 2026-12-31. Nothing is built yet. Merging and deploying need approvals of their own.
 
 ## Context
 
