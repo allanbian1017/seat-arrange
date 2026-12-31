@@ -45,4 +45,4 @@ The Google project and its switched-on services, the Google sign-in, the budget,
 - Accepted limits: the script does not notice a database replaced while the confirmation prompt is on screen, a Worker replaced under our name at our own address (that website is shown before the project ID is typed), or a replaced boot disk of the machine.
 - Google keeps the name of a deleted database for [about five minutes](https://docs.cloud.google.com/firestore/native/docs/manage-databases#delete-database). The script says when `setup.sh` can run again.
 - Without `terraform.tfstate`, the site can only be removed by hand.
-- Unit tests run the script offline with made-up programs, including failures at every step. A separate offline simulation also runs the real Terraform and providers against made-up servers and takes several minutes. A live removal also succeeded at commit `ba1594c`.
+- Unit tests run the script offline with made-up programs, including failures at every step. A separate offline simulation also runs the real Terraform and providers against made-up servers and takes several minutes. The user's real removal succeeded at commit `ba1594c`.
