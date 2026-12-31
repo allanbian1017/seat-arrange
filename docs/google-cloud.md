@@ -33,7 +33,7 @@ In the console, open **Google Auth Platform**.
    - Authorized redirect URIs: leave this empty
 5. Note the **client ID**. The site does not use the client secret.
 
-Do not press **Publish app** yet. The app stays in **Testing**, and section 6 says what has to be ready first. Everyone can sign in meanwhile, without being on Google's list of test users, because the site uses only the standard scopes. Google's pages disagree on whether people see a warning that the app is a test.
+Leave the app in **Testing** for now. The console refuses **Publish app** without a home page and a privacy policy, which this site does not have yet; see section 6. You do not have to add test users: [everyone can sign in](https://support.google.com/cloud/answer/15549945) to an app in Testing that uses only the standard scopes. Any other scope ends that. The same page says that people see no warning, but another of Google's pages mentions one.
 
 If teachers use school-managed Google accounts, the school's Google administrator may have to allow this app.
 
@@ -81,12 +81,12 @@ Everything it makes is described in [main.tf](../deploy/terraform/main.tf). Terr
 Open the website's address and sign in with the admin's Google account. At `/admin`, add the teachers' email addresses.
 
 ### 6. Publishing the Google sign-in
-Testing is meant for trying things out. For regular use, Google wants the app published, and has rules for that. **This site does not have the pages from step 1 yet**, so stop here until you have them.
+Testing is meant for trying things out; for regular use, Google wants the app published. **This site does not have the pages from step 1 yet**, so stop here until you have them.
 
-1. Have these pages ready, open to everyone and on your domain. Google [requires them](https://developers.google.com/identity/protocols/oauth2/policies) of a published app:
+1. Have these pages ready, open to everyone and on your domain. The console does not publish the app without the addresses of the first two:
    - A home page that says what the site does and links to the privacy policy. A page with only the sign-in does not count
    - A privacy policy that says what the site does with people's Google data
-   - Terms of service. Some of Google's pages require them and others call them optional, so having them is the safe choice
+   - Terms of service. The console does not ask for them, but [Google's rules](https://developers.google.com/identity/protocols/oauth2/policies) do. Other pages of Google's call them optional
 2. Prove that the domain is yours. In [Search Console](https://search.google.com/search-console), use a Google account that is an owner or editor of the project, and add `example.com` as a **Domain** property. Follow the steps for Cloudflare if it offers them. Otherwise it gives you a TXT record: in Cloudflare, add it under **DNS → Records** with the name `@`, then press **Verify** in Search Console. Google can take two or three days to see the record. Keep it there afterwards.
 3. In **Google Auth Platform**, under **Branding**, enter the links to the pages, and a logo if you want one. Save.
 4. Under **Audience**, press **Publish app**.
@@ -97,6 +97,7 @@ Signing in keeps working all the time. Between steps 4 and 5, people see your do
 ## Before the first real class list
 
 - [ ] The address opens, and Google sign-in works
+- [ ] A teacher can sign in whose Google account has no access to the project and is not one of its test users
 - [ ] It works on the school's network, on a school computer, and on an iPhone and an Android phone using mobile data
 - [ ] A school-managed Google account can sign in, if teachers will use one
 - [ ] Someone who is not on the list is refused
