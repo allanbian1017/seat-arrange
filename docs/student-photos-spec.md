@@ -1,4 +1,4 @@
-# Student photos in the class list — Spec v3 · afd19c68
+# Student photos in the class list — Spec v4 · c752566d
 
 ## Spec
 
@@ -37,7 +37,7 @@
 1. The school, and parents where needed, allow photos of students to be taken by teachers, stored in the United States and passed through Cloudflare (source: Q1)
 2. Photos are kept in the database that already holds the charts, one record for each (source: Q2)
 3. For charts and removed teachers, deleting still only marks a record, and a chart can be restored at any time (source: file "docs/student-seat-choice-spec.md R50, Q27", file "docs/adr/0030-deleting-only-marks-a-record.md")
-4. The planned hosting makes no database backups (source: file "docs/google-cloud.md, on the branch of pull request 13")
+4. The planned hosting makes no database backups (source: file "docs/infra-setup-guide.md")
 5. An erased photo is gone from the site at once, but not yet from Google. For up to 1 hour, someone with access to the Google project's data can still read it. Google then needs about 2 months in general to delete it from its active systems, and up to about 6 months in all, with its own backups (source: url "https://docs.cloud.google.com/firestore/native/docs/pitr", url "https://docs.cloud.google.com/docs/security/deletion")
 6. [Proposed] A page that is already open on another computer can keep showing an erased photo it had loaded, until that page hears of the change, is reloaded or is closed
 7. A chart is one database record of at most 1 MB, sent whole with every save, in requests of at most 1 MB. So photos cannot be kept inside the chart (source: file "server/handler/request.go", file "src/teacher/useSaving.ts", url "https://docs.cloud.google.com/firestore/quotas")

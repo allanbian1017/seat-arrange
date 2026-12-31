@@ -1,8 +1,8 @@
 # Plan: student photos in the class list
 
-How to build [Spec v3 · afd19c68](student-photos-spec.md).
+How to build [Spec v4 · c752566d](student-photos-spec.md).
 
-**Status:** approved by the user together with Spec v3, in chat on 2026-12-31. Nothing is built yet. Merging and deploying need approvals of their own.
+**Status:** approved by the user together with Spec v3, in chat on 2026-12-31. Spec v4 only corrects the name of the hosting guide. Nothing is built yet. Merging and deploying need approvals of their own.
 
 ## Context
 
@@ -37,7 +37,7 @@ Two of your answers change earlier decisions: photos are **really erased** (unti
 3. **`server/usecase/photo.go`:** save, open and erase, using `ownChart` in `usecase/chart.go`. In the same file, `adopt` also erases the photos of students who left or whose name changed. "Save", "lock", "unlock" and "start turns" all go through it. `Charts.Delete` erases all photos of the chart.
 4. **`server/repo/`:** `photo_model.go`, a reader for one photo, and `SavePhoto` and `ErasePhoto` on `Tx`. `ErasePhoto` is the only way to erase anything. `ChartsOf` also reads the list of photos.
 5. **`server/handler/photo.go`** and `routes.go`. The answer for a chart gets `photos`, and the list of charts the number of photos in each.
-6. **Guides:** `AGENTS.md`, `docs/server-packages.md` and `docs/google-cloud.md` say today that nothing is ever erased. The last one also gets how long a copy of an erased photo can survive at Google. The schema and the addresses in `docs/student-seat-choice-plan.md` are updated too.
+6. **Guides:** `AGENTS.md`, `docs/server-packages.md` and `docs/infra-setup-guide.md` say today that nothing is ever erased. The last one also gets how long a copy of an erased photo can survive at Google. The schema and the addresses in `docs/student-seat-choice-plan.md` are updated too.
 
 ## Pull request 2: page
 
@@ -62,11 +62,11 @@ Run for each pull request: `npm run lint`, `npm run check`, `npm run build`, `ma
 - The browser tests replace the camera with a drawn, moving face, so they do not depend on a real one.
 - **Videos** (ADR 0044) for pull request 2: the whole journey, and the replaced list.
 - **One check by hand, before real use:** a real camera on an iPad and on a school computer. No automatic test can show how these ask for permission. You can do it at the first trial on the real site, with a drawing in front of the camera. An iPad cannot test it on a local copy, because the camera needs https.
-- Then a fresh, read-only review of the exact commit against Spec v3. I fix what blocks, and have the new commit reviewed again. I stop at your review.
+- Then a fresh, read-only review of the exact commit against Spec v4. I fix what blocks, and have the new commit reviewed again. I stop at your review.
 
 ## Risks
 
-- **Going back to an older version of the site after photos exist.** The older server does not know the list of photos. If a teacher then saves a chart, its photos are no longer shown, but stay in the database until someone erases them by hand. The pull request and `docs/google-cloud.md` will say so.
+- **Going back to an older version of the site after photos exist.** The older server does not know the list of photos. If a teacher then saves a chart, its photos are no longer shown, but stay in the database until someone erases them by hand. The pull request and `docs/infra-setup-guide.md` will say so.
 - **A photo taken on another computer in the last 30 seconds** may be erased without the question, if this page deletes that student and saves before it hears of the photo.
 - **Erasing up to 500 photos in one step.** Google's current pages name no limit for this, but older ones said 500 records. If Google refuses, nothing is saved or erased, and the teacher can delete students in smaller groups.
 - **Narrow class list.** Two more icons leave less room for names, which are cut off earlier. The full name still shows on hover, and the column can become a little wider.
