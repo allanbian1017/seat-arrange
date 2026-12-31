@@ -12,8 +12,8 @@ Two of your answers change earlier decisions: photos are **really erased** (unti
 
 ## Order
 
-- Start from `main` after pull request #13 and the TypeScript guide pull request, because both this and the guide change `src/teacher/`.
-- No new cloud resource, no Terraform change, no new cost expected. So it does not have to wait for your first Google setup.
+- Start from `main` after the TypeScript guide pull request, because both change `src/teacher/`. Pull request #13, the hosting setup, is already merged.
+- No new cloud resource, no Terraform change, no new cost expected. The site is already online, so the feature reaches teachers with an ordinary `npm run deploy`. In `deploy/`, only the removal script changes (pull request 1, step 7).
 - Two pull requests, one on top of the other: **1. server**, **2. page**. Together they would be too much to review at once. The first changes nothing that a teacher sees.
 
 ## How it works
@@ -35,9 +35,10 @@ Two of your answers change earlier decisions: photos are **really erased** (unti
 1. **Decisions:** three ADRs with the next free numbers: photos as records of their own; photos are really erased (supersedes part of 0030); photos outside the revision (an exception to 0036). `docs/student-seat-choice-spec.md` becomes v15, where C6, C12, R25, R26 and R50 point to these exceptions.
 2. **`server/domain/photo.go`:** `Photo`, `PhotoUsecase`, and the check that it is a JPEG of 480 × 480 dots and at most 200 KB. `domain/chart.go`: `Chart.Photos`, outside `Content`, so a page can never send the list itself.
 3. **`server/usecase/photo.go`:** save, open and erase, using `ownChart` in `usecase/chart.go`. In the same file, `adopt` also erases the photos of students who left or whose name changed. "Save", "lock", "unlock" and "start turns" all go through it. `Charts.Delete` erases all photos of the chart.
-4. **`server/repo/`:** `photo_model.go`, a reader for one photo, and `SavePhoto` and `ErasePhoto` on `Tx`. `ErasePhoto` is the only way to erase anything. `ChartsOf` also reads the list of photos.
+4. **`server/repo/`:** `photo_model.go`, a reader for one photo, and `SavePhoto` and `ErasePhoto` on `Tx`. `ErasePhoto` is the server's only way to erase anything. `ChartsOf` also reads the list of photos.
 5. **`server/handler/photo.go`** and `routes.go`. The answer for a chart gets `photos`, and the list of charts the number of photos in each.
 6. **Guides:** `AGENTS.md`, `docs/server-packages.md` and `docs/infra-setup-guide.md` say today that nothing is ever erased. The last one also gets how long a copy of an erased photo can survive at Google. The schema and the addresses in `docs/student-seat-choice-plan.md` are updated too.
+7. **`deploy/remove.sh`:** it deletes the database only if that holds nothing but `charts`, `rounds` and `teachers`, so the first saved photo would make it refuse. `photos` joins that list, and the sentence that says what will be deleted names the photos. `tests/unit/remove.test.ts` shows that a database with photos is accepted and one with an unknown collection is still refused. ADR 0050 names only the three, so the ADR about photos as records adds the fourth.
 
 ## Pull request 2: page
 
@@ -56,12 +57,12 @@ Run for each pull request: `npm run lint`, `npm run check`, `npm run build`, `ma
 |---|---|---|
 | Fast server tests with mocks | 60% | Who may save, see and erase; refused for another teacher, a deleted chart, a student not in the list or with another name; allowed during turns and when locked; which photos a save, a lock, starting turns and deleting a chart erase; that a refused or outdated save erases nothing; picture too large or no JPEG; student answers hold no photo |
 | On the local Firestore | 15% | Photo and list change together; a photo leaves the revision alone; taking a photo while another save deletes that student leaves nothing behind; erasing 500 at once |
-| Fast page tests (`tests/unit`) | 10% | `losingPhotos`: left, renamed, new number, undo |
+| Fast Node tests (`tests/unit`) | 10% | `losingPhotos`: left, renamed, new number, undo. The removal script accepts photos and still refuses an unknown collection |
 | Browser | 15% | The journey: take, look, reload, retake, delete. A replaced list asks and then erases. Camera refused, missing or in use. A failed upload keeps the photo. Touch and keyboard. Dragging from a line still works. Accessibility, and three screen sizes |
 
 - The browser tests replace the camera with a drawn, moving face, so they do not depend on a real one.
 - **Videos** (ADR 0044) for pull request 2: the whole journey, and the replaced list.
-- **One check by hand, before real use:** a real camera on an iPad and on a school computer. No automatic test can show how these ask for permission. You can do it at the first trial on the real site, with a drawing in front of the camera. An iPad cannot test it on a local copy, because the camera needs https.
+- **One check by hand, before real use:** a real camera on an iPad and on a school computer. No automatic test can show how these ask for permission. You can do it on the real site once this is deployed there, with a drawing in front of the camera. An iPad cannot test it on a local copy, because the camera needs https.
 - Then a fresh, read-only review of the exact commit against Spec v4. I fix what blocks, and have the new commit reviewed again. I stop at your review.
 
 ## Risks
