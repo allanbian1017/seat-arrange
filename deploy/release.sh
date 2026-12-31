@@ -6,6 +6,7 @@
 #   release.sh before              shows the version before the current one, and what was noted about its website
 #   release.sh back <version>      goes back to that version, if it still is the one before
 #   release.sh list
+# Only one of these runs at a time, apart from list. Another one is refused and changes nothing (docs/adr/0047).
 # Versions start with their date by this machine's clock, so their names sort by age.
 set -euo pipefail
 root=${SEATS_ROOT:-/opt/seats}
@@ -13,6 +14,13 @@ tries=${SEATS_TRIES:-30}
 
 current() { if [ -L "$root/current" ]; then basename "$(readlink "$root/current")"; fi; }
 versions() { for dir in "$root"/versions/*/; do [ ! -d "$dir" ] || basename "$dir"; done; }
+
+# Until this script ends, nobody else can change anything. The system holds the lock, not the file, so it is gone as soon as
+# the script is, also after a crash or a restart.
+lock() {
+  exec 9>"$root/lock"
+  flock -n 9 || { echo "Someone else is changing the version on this machine right now. So nothing was changed. Try again in a minute." >&2; exit 1; }
+}
 
 # The version before the current one. Its website was online.
 before() {
@@ -37,6 +45,7 @@ start() {
 case ${1:-} in
   install)
     version=${2:?version}
+    lock
     old=$(current)
     # An older one would count as the first to remove. It can come late, if someone else deployed while it was built.
     if [ -n "$old" ] && [[ ! "$version" > "$old" ]]; then
@@ -73,17 +82,21 @@ case ${1:-} in
     version=${2:?version}
     website=${3:?website}
     api=${4:?api}
+    # A version that is being installed must not count as one of the last three: if it fails, a good one would be gone.
+    lock
     [ "$version" = "$(current)" ] || { echo "$version is not running." >&2; exit 1; }
     echo "$website $api" > "$root/versions/$version/online"
     # Keep the last three
     versions | sort -r | tail -n +4 | while read -r name; do rm -rf "${root:?}/versions/${name:?}"; done
     ;;
   before)
+    lock # deploy.sh asks this before it takes the website back, so it finds out in time
     old=$(before)
     echo "$old $(cat "$root/versions/$old/online")"
     ;;
   back)
     old=${2:?version}
+    lock
     now=$(current)
     if [ "$now" = "$old" ]; then echo "$old is running already."; exit; fi
     # Someone else may have changed it meanwhile. The server must not get older than the website.

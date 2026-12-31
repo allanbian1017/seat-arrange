@@ -1,6 +1,6 @@
 /* Putting versions online, tried in temporary folders. First release.sh, which changes versions on the machine.
  * `systemctl` and `curl` are made-up programs: the "server" answers with the version it was started with, unless that
- * version has a file named "broken". */
+ * version has a file named "broken". While a file named "hold" names a version, starting that version takes as long. */
 import test, { after, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -8,6 +8,7 @@ import { once } from 'node:events';
 import { chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('../../deploy/release.sh', import.meta.url));
@@ -22,8 +23,13 @@ function programs(texts: Record<string, string>) {
   }
   return dir;
 }
+// macOS has no flock. This one asks the system for the same lock, on the file that the script has open.
+const flock = `exec /usr/bin/perl -e 'use Fcntl ":flock"; open(my $file, ">&=", $ARGV[1]) or die; exit(flock($file, LOCK_EX | LOCK_NB) ? 0 : 1)' -- "$@"`;
 const onMachine = programs({
-  systemctl: 'rm -f "$HERE/up"; [ "$1" = stop ] || [ -e "$SEATS_ROOT/current/broken" ] || cat "$SEATS_ROOT/current/name" > "$HERE/up"',
+  ...(spawnSync('flock', ['--version']).error ? { flock } : {}),
+  systemctl: `name=$(cat "$SEATS_ROOT/current/name")
+    if [ -e "$HERE/hold" ]; then echo "$name" > "$HERE/starting"; while [ "$(cat "$HERE/hold" 2>/dev/null)" = "$name" ]; do /bin/sleep 0.02; done; fi
+    rm -f "$HERE/up"; [ "$1" = stop ] || [ -e "$SEATS_ROOT/current/broken" ] || echo -n "$name" > "$HERE/up"`,
   curl: 'printf \'{"version":"%s"}\' "$(cat "$HERE/up")"',
   sleep: ':',
   journalctl: 'echo "log of the server"',
@@ -34,16 +40,30 @@ function machine(t: TestContext) {
   t.after(() => rmSync(dir, { recursive: true }));
   const root = join(dir, 'opt');
   mkdirSync(join(root, 'versions'), { recursive: true });
-  const run = (from: string, ...args: string[]) => spawnSync('bash', [from, ...args], {
-    encoding: 'utf8', env: { ...process.env, HERE: dir, PATH: `${onMachine}:${process.env.PATH}`, SEATS_ROOT: root, SEATS_TRIES: '1' },
-  });
+  const env = { ...process.env, HERE: dir, PATH: `${onMachine}:${process.env.PATH}`, SEATS_ROOT: root, SEATS_TRIES: '1' };
+  const run = (from: string, ...args: string[]) => spawnSync('bash', [from, ...args], { encoding: 'utf8', env });
+  const arrive = (version: string, broken: boolean) => {
+    const files = mkdtempSync(join(dir, 'new-'));
+    copyFileSync(script, join(files, 'release.sh'));
+    writeFileSync(join(files, 'name'), version);
+    if (broken) writeFileSync(join(files, 'broken'), '');
+    return join(files, 'release.sh');
+  };
+  /** Someone else's command, which goes on beside the test. `ended` comes when none of its programs run any more. */
+  const meanwhile = (from: string, ...args: string[]) => {
+    const other = spawn('bash', [from, ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    other.stdout.resume();
+    other.stderr.resume();
+    return { ended: once(other, 'close'), kill: () => other.kill('SIGKILL') };
+  };
   return {
-    install(version: string, broken = false) {
-      const files = mkdtempSync(join(dir, 'new-'));
-      copyFileSync(script, join(files, 'release.sh'));
-      writeFileSync(join(files, 'name'), version);
-      if (broken) writeFileSync(join(files, 'broken'), '');
-      return run(join(files, 'release.sh'), 'install', version);
+    install: (version: string, broken = false) => run(arrive(version, broken), 'install', version),
+    installing: (version: string, broken = false) => meanwhile(arrive(version, broken), 'install', version),
+    goingBack: (version: string) => meanwhile(join(root, 'current/release.sh'), 'back', version),
+    /** Starting this version takes until the next call. */
+    hold(version = '') { writeFileSync(join(dir, 'hold.new'), version); renameSync(join(dir, 'hold.new'), join(dir, 'hold')); },
+    async starting(version: string) {
+      while (!existsSync(join(dir, 'starting')) || readFileSync(join(dir, 'starting'), 'utf8').trim() !== version) await sleep(20);
     },
     /** Its website is online too. */
     online: (version: string) => run(join(root, 'current/release.sh'), 'online', version, `id-of-${version}`, 'https://api-seat.example.com'),
@@ -144,6 +164,50 @@ test('two people who go back at once get the same version', (t) => { // otherwis
   assert.equal(m.up(), '20270102-b');
 });
 
+test('while one version is installed or taken back, nobody else can change anything', { timeout: 20_000 }, async (t) => {
+  const m = machine(t);
+  for (const v of ['20270101-a', '20270102-b']) { m.install(v); m.online(v); }
+  const refused = (when: string) => {
+    const before = m.list();
+    for (const { status, stderr } of [m.install('20270104-d'), m.run('before'), m.run('back', '20270101-a'), m.online('20270102-b')]) {
+      assert.equal(status, 1, when);
+      assert.match(stderr, /right now\. So nothing was changed\. Try again/, when);
+    }
+    assert.deepEqual(m.list(), before, when);
+  };
+  m.hold('20270103-c');
+  const install = m.installing('20270103-c', true);
+  await m.starting('20270103-c');
+  refused('while the new version starts');
+  m.hold('20270102-b');
+  await m.starting('20270102-b');
+  refused('while the version before it comes back');
+  m.hold('20270101-a');
+  assert.equal((await install.ended)[0], 1);
+  assert.equal(m.up(), '20270102-b');
+
+  const back = m.goingBack('20270101-a');
+  await m.starting('20270101-a');
+  refused('while someone goes back');
+  m.hold();
+  assert.equal((await back.ended)[0], 0);
+  assert.equal(m.up(), '20270101-a');
+  assert.equal(m.install('20270104-d').status, 0);
+  assert.equal(m.up(), '20270104-d');
+});
+
+test('an installation that was killed does not block the next one', { timeout: 20_000 }, async (t) => {
+  const m = machine(t);
+  m.hold('20270101-a');
+  const other = m.installing('20270101-a');
+  await m.starting('20270101-a');
+  other.kill();
+  m.hold();
+  await other.ended;
+  assert.equal(m.install('20270102-b').status, 0);
+  assert.equal(m.up(), '20270102-b');
+});
+
 const log = (text: string) => `echo "${text}" >> "$HERE/log"`;
 /* deploy.sh on this computer, with made-up programs for everything outside it. They write
  * down what was asked of them, in `log`. */
@@ -157,6 +221,7 @@ const onComputer = programs({
   curl: `echo "$*" | grep -q https://api-seat.example.com/healthz && printf '{"version":"%s"}' "$(cat "$HERE/up")"`,
   // On a new computer it makes a key first, and says so where the answer comes.
   gcloud: `echo "Generating public/private rsa key pair."
+    case "$*" in *release.sh*) [ ! -e "$HERE/busy" ] || { echo "Try again in a minute." >&2; exit 1; } ;; esac
     case "$*" in
       *"date -u"*) [ -e "$HERE/no-time" ] || echo 20270102-030405 ;;
       *" install "*) cat >/dev/null; echo "$*" | sed 's/.* install \\([^ ]*\\) .*/\\1/' > "$HERE/up"; ${log('server install $(cat "$HERE/up")')} ;;
@@ -189,7 +254,7 @@ function computer(t: TestContext, settings: Record<string, string> = {}) {
   };
   writeFileSync(join(dir, 'deploy/settings'), Object.entries(all).map(([name, value]) => `${name}=${value}\n`).join(''));
   return {
-    set: (name: 'signed-out' | 'website-broken' | 'website-declined' | 'note-broken' | 'nothing-before' | 'no-time') => writeFileSync(join(dir, name), ''),
+    set: (name: 'signed-out' | 'website-broken' | 'website-declined' | 'note-broken' | 'nothing-before' | 'no-time' | 'busy') => writeFileSync(join(dir, name), ''),
     noTunnel: () => { bin = `${withoutTunnel}:${onComputer}`; },
     /** A test is no terminal, so it says that it has checked the address. */
     run: (...args: string[]) => run(['bash', join(dir, 'deploy/deploy.sh'), ...args], { ADDRESS_CHECKED: 'yes' }),
@@ -225,6 +290,17 @@ test('the website stays as it is while the new server cannot be reached', (t) =>
   assert.equal(status, 1);
   assert.match(stderr, /The website was not changed/);
   assert.equal(log.at(-1), 'server install 20270102-030405-abc1234');
+});
+
+test('the website stays as it is while someone else changes the server', (t) => {
+  const c = computer(t);
+  c.set('busy');
+  for (const args of [[], ['back']]) {
+    const { status, stderr, log } = c.run(...args);
+    assert.equal(status, 1);
+    assert.match(stderr, /Try again in a minute/);
+    assert.deepEqual(log, ['build for https://api-seat.example.com']); // nothing more from going back
+  }
 });
 
 test('a website that fails is said clearly', (t) => {
