@@ -84,9 +84,9 @@ Open the website's address and sign in with the admin's Google account. At `/adm
 Testing is meant for trying things out; for regular use, Google wants the app published. **This site does not have the pages from step 1 yet**, so stop here until you have them.
 
 1. Have these pages ready, open to everyone and on your domain. The console does not publish the app without the addresses of the first two:
-   - A home page that says what the site does and links to the privacy policy. A page with only the sign-in does not count
+   - A home page that names the site, says what it does and links to the other two. A page with only the sign-in does not count
    - A privacy policy that says what the site does with people's Google data
-   - Terms of service. The console does not ask for them, but [Google's rules](https://developers.google.com/identity/protocols/oauth2/policies) do. Other pages of Google's call them optional
+   - Terms of service. The console does not mention them when it refuses to publish, but [Google's rules](https://developers.google.com/identity/protocols/oauth2/policies) and its [help for Branding](https://support.google.com/cloud/answer/15549049) ask for them. Its [guide for sign-in](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) calls them optional
 2. Prove that the domain is yours. In [Search Console](https://search.google.com/search-console), use a Google account that is an owner or editor of the project, and add `example.com` as a **Domain** property. Follow the steps for Cloudflare if it offers them. Otherwise it gives you a TXT record: in Cloudflare, add it under **DNS → Records** with the name `@`, then press **Verify** in Search Console. Google can take two or three days to see the record. Keep it there afterwards.
 3. In **Google Auth Platform**, under **Branding**, enter the links to the pages, and a logo if you want one. Save.
 4. Under **Audience**, press **Publish app**.
@@ -101,7 +101,7 @@ Signing in keeps working all the time. Between steps 4 and 5, people see your do
 - [ ] It works on the school's network, on a school computer, and on an iPhone and an Android phone using mobile data
 - [ ] A school-managed Google account can sign in, if teachers will use one
 - [ ] Someone who is not on the list is refused
-- [ ] The Google sign-in is published (section 6), or you have decided to begin in Testing
+- [ ] The Google sign-in is published and its branding verified (section 6). Google means Testing for trials, so use made-up class lists until then
 - [ ] A rehearsal with a made-up class and at least three students, one of them on a computer. One student misses their period, one pick is cancelled, and the machine is stopped for five minutes
 - [ ] Google's billing page agrees with the estimate afterwards
 
@@ -119,7 +119,7 @@ gcloud compute instances start seats --zone=us-west1-b --project=my-seats-projec
 | Go back a version | `npm run deploy:back`. It takes the website back, then the server. Saved charts stay. The version you left is removed with the next `npm run deploy` |
 | See the versions | `npm run deploy:list`. The last three that were completely online are kept |
 | Change the admin or the client ID | Change `deploy/settings`, then `bash deploy/setup.sh`. The current admin loses that right |
-| Change an address | Change it in `deploy/settings`, then `bash deploy/setup.sh` and `npm run deploy`. Change the website's address also in the Google sign-in client, and delete its old one in Cloudflare. If the new one is on another domain, first add that domain under **Branding → Authorized domains**, and if the app is published, do steps 2, 3 and 5 of section 6 for it. After a change of the server's address, `npm run deploy:back` refuses to go back to a version from before it, and says what to do instead |
+| Change an address | Change it in `deploy/settings`, then `bash deploy/setup.sh` and `npm run deploy`. Change the website's address also in the Google sign-in client. If it is on another domain, first add that one under **Branding → Authorized domains** and prove that it is yours (section 6, step 2). If this changes a link under **Branding**, do steps 3 and 5 of section 6. Only then delete the website's old address in Cloudflare. After a change of the server's address, `npm run deploy:back` refuses to go back to a version from before it, and says what to do instead |
 | See what differs from the description | `bash deploy/setup.sh plan`. It changes nothing |
 | Change something in Google Cloud or Cloudflare | Change `deploy/terraform/main.tf`, then `bash deploy/setup.sh`. Read the list before typing `yes`, above all anything marked "destroyed" or "replaced" |
 | Replace the tunnel's token | Refresh it in Cloudflare, then `bash deploy/setup.sh`. It fetches the new one |
