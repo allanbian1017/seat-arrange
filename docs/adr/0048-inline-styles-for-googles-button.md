@@ -19,11 +19,11 @@ The tests use a made-up Google script that had no styles, so they could not noti
 
 - On `/sign-in`, and on no other page, `style-src` is `'self' 'unsafe-inline' https://accounts.google.com/gsi/style`.
 - `script-src` stays as it is there: our own files and Google's one script. All other pages keep `style-src 'self'`.
-- The made-up script in the browser tests styles its button in the same three ways. The test fails if one of them has no effect or the browser reports an error. A unit test holds `'unsafe-inline'` to the styles of this one page.
+- The made-up script in the browser tests styles its button in the same three ways. The test fails if one of them has no effect or the browser reports an error. A unit test holds the policy of every page word for word.
 
 **What this allows that was blocked before:** if someone found a way to put their own HTML into the sign-in page, they could now also style it, for example to cover the page with something false. That is acceptable here:
 
-- The page shows only our own fixed texts. Nothing in it comes from an address, a teacher or a student, so there is no known way in.
+- Our page shows only fixed texts of our own. Nothing in it comes from an address, a teacher or a student, so there is no known way in. Google can show a teacher's name on its button, but in a frame of its own, which our page's styles cannot reach.
 - Scripts written into the page are still blocked. So are stylesheets, pictures and fonts from other addresses, which styles could use to send out what they find in a page.
 - Google's script, which we trust to run there, could already change how anything on the page looks.
 
@@ -33,7 +33,7 @@ The tests use a made-up Google script that had no styles, so they could not noti
 - **Hashes of Google's styles.** The narrowest, but Google changes its script without notice, and the button would break again. The styles already differ between Firefox and the other browsers. The attribute also needs `'unsafe-hashes'`.
 - **A nonce.** It has to be [new for each answer](https://www.w3.org/TR/CSP3/#security-nonces), and this page is a file that Cloudflare hands out, so a program of ours would have to run for each visit. Google's script does pass a nonce on to its `<style>` element, but a nonce [never covers attributes](https://www.w3.org/TR/CSP3/#match-element-to-source-list), so the logo would still be wrong. A fixed nonce in a public file protects nothing.
 - **Without Google's stylesheet,** as the button looks the same before signing in. The browser would report a blocked file at each visit, against Google's guide.
-- **A button of our own.** Google gives this page its token only through Google's button. Another of its ways to sign in would change the server too.
+- **No button from Google.** Google gives a page this token only through its button, or through [One Tap](https://developers.google.com/identity/gsi/web/guides/features), a window that opens by itself. That is another way to sign in, and Google does not show it to everyone. A button of our own would need a sign-in that changes the server too.
 
 ## Consequences
 

@@ -47,10 +47,11 @@ async function openWithGoogle(page: Page, website: string) {
 // This goes up to the server's own check of the token.
 test('signing in with Google sends its token to the server once', async ({ site, someoneElse }) => {
   const page = await someoneElse(); // `page` may not contact Google
-  const button = await openWithGoogle(page, site.url);
-  const [sent] = await Promise.all([page.waitForRequest(`${api}/auth/google`), button.click()]);
-  expect(sent.postDataJSON()).toEqual({ credential: 'forged' });
+  const sent: unknown[] = [];
+  page.on('request', (request) => { if (request.method() === 'POST' && request.url() === `${api}/auth/google`) sent.push(request.postDataJSON()); });
+  await (await openWithGoogle(page, site.url)).click();
   await expect(page.getByRole('alert')).toContainText('登入沒有成功');
+  expect(sent).toEqual([{ credential: 'forged' }]);
 });
 
 test("the page's security policy lets Google style its button", async ({ site, someoneElse }) => { // ADR 0048
