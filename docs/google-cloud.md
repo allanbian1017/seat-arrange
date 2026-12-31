@@ -83,7 +83,7 @@ Open the website's address and sign in with the admin's Google account. At `/adm
 ### 6. Publishing the Google sign-in
 Testing is meant for trying things out. For regular use, Google wants the app published, and has rules for that. **This site does not have the pages from step 1 yet**, so stop here until you have them.
 
-1. Have these pages ready, open to everyone and on your domain. Google [requires them](https://support.google.com/cloud/answer/13464321) of a published app:
+1. Have these pages ready, open to everyone and on your domain. Google [requires them](https://developers.google.com/identity/protocols/oauth2/policies) of a published app:
    - A home page that says what the site does and links to the privacy policy. A page with only the sign-in does not count
    - A privacy policy that says what the site does with people's Google data
    - Terms of service. Some of Google's pages require them and others call them optional, so having them is the safe choice
