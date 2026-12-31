@@ -32,7 +32,7 @@ back() {
   echo "== Server"
   # Someone else may be going back to the same version, or have put a new one online. Going back again would then be wrong.
   release "back $old" || {
-    echo "The website is back at $old, but the server may not be. Wait a minute, then look at npm run deploy:list. If $old is not running, run npm run deploy:back again, but if someone else is changing the site too, agree with them first." >&2
+    echo "The website was taken back to $old, but the server may not run it. npm run deploy:back always goes back one version from the one that is running. So wait a minute, look at npm run deploy:list, and run it again only if that leads to $old. If someone else is changing the site too, agree with them first." >&2
     exit 1
   }
 }

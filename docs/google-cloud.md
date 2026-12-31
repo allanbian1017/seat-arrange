@@ -99,7 +99,7 @@ gcloud compute instances start seats --zone=us-west1-b --project=my-seats-projec
 | Replace the tunnel's token | Refresh it in Cloudflare, then `bash deploy/setup.sh`. It fetches the new one |
 | Read the server's log | `gcloud compute ssh seats --zone=us-west1-b --tunnel-through-iap --project=my-seats-project --command='sudo journalctl -u seats -n 100'` |
 
-Only one person at a time can change the server's version. If someone else is putting one online or going back, the script says so and stops. Wait a minute, and look at `npm run deploy:list` before you try again. If you still need to, agree with them first.
+Only one person at a time can change the server's version. If someone else is putting one online or going back, the script says so and stops. Wait a minute, and look at `npm run deploy:list` before you try again. If you still need to, agree with them first. This does not cover the website, so do not go back while someone else's `npm run deploy` is still running.
 
 Security updates install by themselves. If one needs a restart of the machine, that happens at 04:00 Taiwan time. A new version of `cloudflared` restarts the tunnel at once, which takes a few seconds.
 

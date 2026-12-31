@@ -373,7 +373,7 @@ test('it says to look before going back again, if the server could not go back',
   c.set('busy-later');
   const { status, stderr, log } = c.run('back');
   assert.equal(status, 1);
-  assert.match(stderr, /website is back at 20270101-a, but the server may not be\. .*deploy:list\. If 20270101-a is not running, .*agree with them first/);
+  assert.match(stderr, /website was taken back to 20270101-a, but the server may not run it\. .*deploy:list, and run it again only if that leads to 20270101-a\. .*agree with them first/);
   assert.deepEqual(log, ['website back to id-of-20270101-a']);
 });
 
