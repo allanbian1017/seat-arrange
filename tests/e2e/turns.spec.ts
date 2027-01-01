@@ -4,7 +4,7 @@ import jsqr from 'jsqr';
 import { contentOf, type Round } from '../../src/api.ts';
 import { languages } from '../../src/i18n.ts';
 import { periodText, toBox } from '../../src/time.ts';
-import { api, comeBack, confirmSeat, expect, fromServer, listOf, openChart, openSeated, pasteList, room, save, type Site, test } from '../site.ts';
+import { api, comeBack, confirmSeat, expect, fromServer, gate, listOf, openChart, openSeated, pasteList, room, save, type Site, test } from '../site.ts';
 
 /** A class of 6, with 5 and 6 seated in front. Then 3, 1 and 5 are chosen for turns. */
 async function choose(page: Page, teacher: string) {
@@ -195,8 +195,7 @@ test('an answer to an old question does not undo what changed since', async ({ p
 test('turns start only with the periods that are shown', async ({ page, teacher }) => { // R30
   await choose(page, teacher);
   await expect(page.locator('#turns-start')).toBeEnabled();
-  let answer = () => {};
-  const held = new Promise<void>((done) => { answer = done; });
+  const { passed: held, open: answer } = gate();
   await page.route('**/turns/check', async (route) => { await held; await route.continue(); });
   await page.locator('#limit').fill('1');
   await expect(page.locator('#turns-start')).toBeDisabled();
@@ -219,10 +218,8 @@ test('saving works while the page asks for news', async ({ page, teacher }) => {
   await openSeated(page, teacher, 6);
   await save(page);
   await page.locator('#title').fill('三年二班');
-  let letGo = () => {};
-  const held = new Promise<void>((done) => { letGo = done; });
-  let answered = () => {};
-  const old = new Promise<void>((done) => { answered = done; });
+  const { passed: held, open: letGo } = gate();
+  const { passed: old, open: answered } = gate();
   const chart = /\/charts\/[^/]+$/;
   // The server has answered already, so what is held back is the chart from before
   await page.route(chart, async (route) => { const response = await route.fetch(); answered(); await held; await route.fulfill({ response }); }, { times: 1 });
@@ -239,8 +236,7 @@ test('saving works while the page asks for news', async ({ page, teacher }) => {
 test('an action works while the page asks for news', async ({ page, teacher, site }) => {
   await choose(page, teacher);
   const round = await start(page, site);
-  let answer = () => {};
-  const held = new Promise<void>((done) => { answer = done; });
+  const { passed: held, open: answer } = gate();
   const chart = /\/charts\/[^/]+$/;
   const asked = page.waitForRequest(chart);
   await page.route(chart, async (route) => { await held; await route.continue(); }, { times: 1 });
@@ -257,8 +253,7 @@ test('nothing changes until the turns have started', async ({ page, teacher }) =
   await choose(page, teacher);
   await expect(page.locator('#turns-start')).toBeEnabled();
   const title = await page.locator('#title').inputValue();
-  let answer = () => {};
-  const held = new Promise<void>((done) => { answer = done; });
+  const { passed: held, open: answer } = gate();
   await page.route('**/turns', async (route) => { await held; await route.continue(); });
   await page.locator('#turns-start').click();
   await expect(page.locator('#title')).toHaveAttribute('readonly');
@@ -400,8 +395,7 @@ test('news that was on its way does not replace a class list being edited', asyn
   const students = [...content.students, { id: 'added', no: '7', name: 'S7' }];
   const saved = await page.request.put(`${api}/charts/${chart.id}`, { data: { ...content, students, revision: chart.revision } });
   expect(saved.ok()).toBe(true);
-  let letGo = () => {};
-  const held = new Promise<void>((done) => { letGo = done; });
+  const { passed: held, open: letGo } = gate();
   const path = /\/charts\/[^/]+$/;
   const asked = page.waitForRequest(path);
   await page.route(path, async (route) => { await held; await route.continue(); }, { times: 1 });
@@ -421,8 +415,7 @@ test('news that was on its way does not replace a class list being edited', asyn
 
 test('no window about the class list opens while something is being saved', async ({ page, teacher }) => {
   await openSeated(page, teacher, 6);
-  let letGo = () => {};
-  const held = new Promise<void>((done) => { letGo = done; });
+  const { passed: held, open: letGo } = gate();
   await page.route(/\/charts\/[^/]+$/, async (route) => { await held; await route.continue(); }, { times: 1 });
   await page.locator('#add-student').focus();
   await page.keyboard.press('ControlOrMeta+s');

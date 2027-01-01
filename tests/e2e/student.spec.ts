@@ -4,7 +4,7 @@ import { devices, type Page } from '@playwright/test';
 import type { ChartAnswer } from '../../src/api.ts';
 import { languages } from '../../src/i18n.ts';
 import { periodText } from '../../src/time.ts';
-import { api, comeBack, confirmSeat, enterCode, expect, fromServer, listOf, openChart, pasteList, room, shows, type Site, startTurns, test, type Turns } from '../site.ts';
+import { api, comeBack, confirmSeat, enterCode, expect, fromServer, gate, listOf, openChart, pasteList, room, shows, type Site, startTurns, test, type Turns } from '../site.ts';
 
 /** The teacher does something to the running turns, with the newest chart on screen. */
 async function change(site: Site, { cookie, path }: Pick<Turns, 'cookie' | 'path'>, what: string, body: object = {}) {
@@ -81,8 +81,7 @@ test('while a seat is being confirmed, no other can be picked', async ({ page, t
   const { round } = await startTurns(site, teacher);
   await enterCode(page, round!.link, round!.students[0]!.code);
   await state(page, 'choosing');
-  let answer = () => {};
-  const held = new Promise<void>((done) => { answer = done; });
+  const { passed: held, open: answer } = gate();
   await page.route('**/confirm', async (route) => { await held; await route.abort(); }, { times: 1 });
   await page.locator('[data-seat="9"]').click();
   await page.locator('#confirm').click();
@@ -121,10 +120,8 @@ test('a page of a student who missed every chance says when choosing is closed',
 
 /** Holds back the next answer of this kind, which the server has given already. Returns how to let it through. */
 async function holdAnswer(page: Page, to: 'status' | 'confirm') {
-  let letGo = () => {};
-  const held = new Promise<void>((done) => { letGo = done; });
-  let answered = () => {};
-  const answer = new Promise<void>((done) => { answered = done; });
+  const { passed: held, open: letGo } = gate();
+  const { passed: answer, open: answered } = gate();
   await page.route(`**/${to}`, async (route) => {
     const response = await route.fetch();
     answered();
@@ -135,8 +132,7 @@ async function holdAnswer(page: Page, to: 'status' | 'confirm') {
 }
 /** The clocks of the server and the page both go on. What the page asks meanwhile reaches the server afterwards, because until then the two clocks do not agree. */
 async function wait(page: Page, site: Site, seconds: number) {
-  let goOn = () => {};
-  const moved = new Promise<void>((done) => { goOn = done; });
+  const { passed: moved, open: goOn } = gate();
   await page.route('**/status', async (route) => { await moved; await route.fallback(); }); // holds nothing back afterwards
   await site.later(seconds);
   await page.clock.runFor(seconds * 1000);
@@ -181,8 +177,7 @@ test('a slow answer never gives more time than there is', async ({ page, teacher
 test('one slow request does not shorten the time for good', async ({ page, teacher, site }) => {
   await page.clock.install();
   const { round } = await startTurns(site, teacher);
-  let goOn = () => {};
-  const held = new Promise<void>((done) => { goOn = done; });
+  const { passed: held, open: goOn } = gate();
   await page.route('**/status', async (route) => { await held; await route.continue(); }, { times: 1 });
   await enterCode(page, round!.link, round!.students[0]!.code);
   await wait(page, site, 15); // on its way to the server

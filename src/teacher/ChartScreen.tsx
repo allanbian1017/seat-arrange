@@ -62,11 +62,12 @@ function ChartScreen({ start }: { start: ChartAnswer }) {
   }
   const choosing = chosen !== null && !real.why;
   const mayChoose = () => !saving.starting && !real.newer;
+  const nothing = () => { /* no undo, redo or taking off while a seat is being chosen */ };
   const chart: Chart = !choosing ? real : {
-    ...real, frozen: true, why: 'choosing', canUndo: false, canRedo: false, undo: () => {}, redo: () => {},
+    ...real, frozen: true, why: 'choosing', canUndo: false, canRedo: false, undo: nothing, redo: nothing,
     clickPerson: (id) => { if (mayChoose()) choose(id); },
     clickSeat: (i) => { real.focusOn(i); const id = plan.seats[i]; if (id && mayChoose()) choose(id); },
-    takeOff: () => {},
+    takeOff: nothing,
     tweak: (next) => { if (!saving.starting) real.tweak(next); },
   };
   const { frozen, running } = chart;

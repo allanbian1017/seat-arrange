@@ -103,6 +103,9 @@ function update(state: State, action: Action): State {
       const quiet = isRunning(state.round) || isRunning(answer.round);
       return { ...open(answer, ended ? endNote(answer.round) : quiet ? null : (words) => words.refreshed), focusSeat: state.focusSeat };
     }
+    default:
+      action satisfies never; // the compiler refuses an action that is not handled above
+      return state;
   }
 }
 
@@ -219,4 +222,4 @@ export function useChart(start: ChartAnswer) {
 }
 export type Chart = ReturnType<typeof useChart>;
 
-export const newId = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+export const newId = () => `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;

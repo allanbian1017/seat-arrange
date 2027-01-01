@@ -61,6 +61,9 @@ function news(T: Words, status: Status | null) {
     case 'ended': return T.choosingOver;
     case 'closed': return T.choosingClosed;
     case undefined: return '';
+    default:
+      status?.state satisfies undefined; // the compiler refuses a new state that has nothing to say here
+      return '';
   }
 }
 

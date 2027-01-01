@@ -7,7 +7,7 @@ import { pdfFromJpeg } from '../../src/sheet.ts';
 const pairs = (r: ClassList) => r.students.map((s) => [s.no, s.name]);
 let n = 0;
 const planWith = (count: number, cols = 7, rows = 6) => C.resize(C.replaceStudents(C.newPlan(),
-  Array.from({ length: count }, (_, i) => ({ no: String(i + 1), name: 'S' + (i + 1) })), () => 'id' + n++), cols, rows);
+  Array.from({ length: count }, (_, i) => ({ no: String(i + 1), name: `S${i + 1}` })), () => `id${n++}`), cols, rows);
 
 test('reads common list shapes', () => {
   const want = [['01', 'Alice Wong'], ['02', 'Ben Li']];
@@ -43,8 +43,8 @@ test('student numbers can be text such as A1015', () => {
   // With no other name column, the second column is the name even if it looks like a number.
   assert.deepEqual(pairs(C.parseText('1\tS1\n2\tS2')), [['1', 'S1'], ['2', 'S2']]);
 
-  const list = ['A1015', 'B1001', 'A1002', 'A999'].map((no) => ({ no, name: 'S' + no }));
-  const p = C.seatByNumber(C.replaceStudents(C.newPlan(), list, () => 'id' + n++));
+  const list = ['A1015', 'B1001', 'A1002', 'A999'].map((no) => ({ no, name: `S${no}` }));
+  const p = C.seatByNumber(C.replaceStudents(C.newPlan(), list, () => `id${n++}`));
   assert.deepEqual(p.seats.slice(0, 4).map((id) => p.students.find((s) => s.id === id)?.no), ['A999', 'A1002', 'A1015', 'B1001']);
 });
 
@@ -111,7 +111,7 @@ test('editing a list keeps seats; a different class does not inherit them', () =
   const list = p.students.map(({ no, name }) => ({ no, name }));
   list[1]!.name = 'Renamed';
   assert.deepEqual(C.replaceStudents(p, list, () => 'x').seats, p.seats);
-  const other = C.replaceStudents(p, list.map((s) => ({ no: s.no, name: 'Z' + s.no })), () => 'new' + n++);
+  const other = C.replaceStudents(p, list.map((s) => ({ no: s.no, name: `Z${s.no}` })), () => `new${n++}`);
   assert.equal(other.seats.filter(Boolean).length, 0);
 });
 
@@ -122,11 +122,15 @@ test('seat by number starts at the bottom left with the front at the bottom', ()
   assert.deepEqual(nos({ ...p, frontAtTop: true }).slice(0, 7), ['7', '6', '5', '4', '3', '2', '1']);
 });
 
+test('a room size that is not a number is refused, not kept', () => {
+  assert.throws(() => C.resize(C.newPlan(), Number.NaN, 3), RangeError);
+});
+
 test('PDF cross-reference offsets point at objects', () => {
   const s = Buffer.from(pdfFromJpeg(new Uint8Array([255, 216, 255, 217]), 1, 1, '三班')).toString('latin1');
-  const offsets = [...s.matchAll(/^(\d{10}) 00000 n/gm)].map((m) => +m[1]!);
+  const offsets = [...s.matchAll(/^(\d{10}) 00000 n/gm)].map((m) => Number(m[1]!));
   offsets.forEach((o, i) => { assert.ok(s.startsWith(`${i + 1} 0 obj`, o)); });
-  assert.ok(s.startsWith('xref', +s.match(/startxref\n(\d+)/)![1]!));
+  assert.ok(s.startsWith('xref', Number(s.match(/startxref\n(\d+)/)![1]!)));
 });
 
 /** 1 to `count` seated by number in a 4 × 3 room, with some of them locked. */

@@ -21,6 +21,13 @@ const built = fileURLToPath(new URL('../.test-site/', import.meta.url));
 /** The address of this worker's server. Each worker has only one. */
 export let api = '';
 
+/** For holding something back in a test: `passed` waits until `open` is called. */
+export function gate() {
+  let open = () => { /* replaced at once: a promise runs its function before it returns */ };
+  const passed = new Promise<void>((done) => { open = done; });
+  return { passed, open };
+}
+
 /** A website, and a server with an empty database. Each worker has its own, so tests never see each other's clock. */
 export class Site {
   /** The address of the website */

@@ -18,8 +18,8 @@ const font = (size: number, weight = 400) => `${weight} ${size}px ${FONT}`;
 function ellipsize(ctx: CanvasRenderingContext2D, text: string, width: number) {
   if (ctx.measureText(text).width <= width) return text;
   const chars = Array.from(text);
-  while (chars.length && ctx.measureText(chars.join('') + '…').width > width) chars.pop();
-  return chars.join('').trimEnd() + '…';
+  while (chars.length && ctx.measureText(`${chars.join('')}…`).width > width) chars.pop();
+  return `${chars.join('').trimEnd()}…`;
 }
 
 /** Largest size at which the name fits on one line, or two if it has spaces. */
@@ -88,7 +88,7 @@ function draw(plan: Plan, T: Words, date = new Date()) {
     ctx.font = font(40);
     const all = wrap(ctx, waiting.map((s) => `${s.no} ${s.name}`.trim()), T.comma, width);
     const lines = all.slice(0, 5);
-    if (all.length > lines.length) lines[4] = ellipsize(ctx, lines[4] + ' …', width);
+    if (all.length > lines.length) lines[4] = ellipsize(ctx, `${lines[4]} …`, width);
     const start = bottom - (lines.length - 1) * 56;
     ctx.fillStyle = INK;
     lines.forEach((l, i) => { ctx.fillText(l, MARGIN + indent, start + i * 56); });
@@ -170,7 +170,7 @@ function draw(plan: Plan, T: Words, date = new Date()) {
 /** A one-page A4 landscape PDF around a JPEG. */
 export function pdfFromJpeg(jpeg: Uint8Array, width: number, height: number, title: string) {
   const encode = (s: string) => new TextEncoder().encode(s);
-  const hex = [...'\uFEFF' + title].flatMap((ch) => ch.split(''))
+  const hex = [...`\uFEFF${title}`].flatMap((ch) => ch.split(''))
     .map((u) => u.charCodeAt(0).toString(16).padStart(4, '0')).join('');
   const page = '841.89 595.28';
   const content = 'q 841.89 0 0 595.28 0 0 cm /Page Do Q';
@@ -200,7 +200,7 @@ export function pdfFromJpeg(jpeg: Uint8Array, width: number, height: number, tit
   });
   const xref = length;
   add(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`);
-  offsets.forEach((o) => { add(`${String(o).padStart(10, '0')} 00000 n \n`); });
+  for (const o of offsets) add(`${String(o).padStart(10, '0')} 00000 n \n`);
   add(`trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   const out = new Uint8Array(length);
   let pos = 0;

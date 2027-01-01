@@ -22,7 +22,7 @@ export function Running({ chart, saving, round }: { chart: Chart; saving: Saving
   const when = (seconds: number) => momentText(T, seconds);
   const nameOf = (s: RoundStudent) => { const who = chart.person(s.studentId); return who ? label(who) : '?'; };
   /** The revision is the one from when the teacher was asked, also if this page has heard of a newer chart since. */
-  const send = (to: string, body: object = {}, worked = () => {}) =>
+  const send = (to: string, body: object = {}, worked = () => { /* mostly there is nothing more to do */ }) =>
     saving.send('POST', `/turns${to}`, { revision: chart.saved.revision, ...body }, (answer) => { chart.news(answer); worked(); });
   const slips = (students: RoundStudent[]) => students.map((student) => ({ student, who: chart.person(student.studentId) }));
 
