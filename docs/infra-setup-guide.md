@@ -60,7 +60,7 @@ Your domain has to be **Active** in the Cloudflare dashboard. A domain bought fr
    | [Bot Fight Mode](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/) | Off | **Security → Settings**, filtered by **Bot traffic** | The site's requests can be held up or refused |
    | [Always Use HTTPS](https://developers.cloudflare.com/ssl/edge-certificates/additional-options/always-use-https/) | On | **SSL/TLS → Edge Certificates** | Someone who types the address without `https` can get a page that does not reach the server |
 
-   - `yes`: `setup.sh` sets all four for you. Choose this if the domain has no other site, or none that needs them otherwise. Look under **DNS → Records** first: other names there can be other sites or tunnels of yours.
+   - `yes`: `setup.sh` sets all four for you. Before its first run, look at the four in Cloudflare and note how they are now: nothing puts them back if you remove the site later. Choose this if the domain has no other site, or none that needs them otherwise. Look under **DNS → Records** first: other names there can be other sites or tunnels of yours.
    - `no`: `setup.sh` leaves them alone, and the token does not need the last two permissions. Take care of the four yourself, for both addresses.
    - If you change from `yes` to `no` later, run `setup.sh` once with a token that still has all permissions. Terraform reads the settings one last time and leaves them as they are.
 3. If you ever made a cache rule that says "cache everything", exclude both addresses from it.
@@ -149,10 +149,21 @@ Security updates install by themselves. If one needs a restart of the machine, t
 
 - **`terraform.tfstate` is lost.** Nothing online is affected. Before the next `setup.sh`, tell Terraform what already exists, with `terraform import` for each part. The [provider's pages](https://registry.terraform.io/providers/hashicorp/google/latest/docs) show the command at the end of each kind of resource.
 
-## Switching the site off
+## Switching the site off, or removing it
 
-- **For a while:** stop the machine, as above. Its address then costs nothing, and the charts stay. The website still opens, but says it cannot reach the server.
-- **For good:** delete the project in the Google Cloud console, under **IAM & Admin → Settings → Shut down**. That deletes every chart and class list, after 30 days in which you can change your mind. Then delete the Worker with the `name` in `deploy/wrangler.jsonc`, the tunnel, both addresses and the API token in Cloudflare.
+**For a while:** stop the machine with the first command under [Before the first real class list](#before-the-first-real-class-list), and start it with the second. The website still opens meanwhile, but says it cannot reach the server.
+
+**For good:**
+
+Use this only for the setup from this guide, with its unedited `terraform.tfstate`, the default Terraform workspace, and no `TF_CLI_ARGS*` or `TF_WORKSPACE` overrides. The Worker must be dedicated to this site, and Cloudflare's Worker and custom-domain lists must each fit on one page. The database, IAM bindings, and tunnel routes must be as created by `setup.sh`. See [ADR 0050](adr/0050-one-command-removes-the-site.md#limits).
+
+```sh
+bash deploy/remove.sh
+```
+
+This deletes all charts for good with no backup and takes the site offline. The Google project and its switched-on services, Google sign-in, budget, `gcloud`'s SSH key, Cloudflare API token, and your domain (with its settings from [section 3](#3-domain-and-cloudflare) and maybe a certificate for the website's address) stay.
+
+The user's real removal succeeded at commit `ba1594c`.
 
 ## What is secret
 

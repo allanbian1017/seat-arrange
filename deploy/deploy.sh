@@ -7,13 +7,6 @@
 # its own version and with the one before it.
 . "$(dirname "$0")/common.sh"
 
-# Wrangler answers its own questions with yes if it thinks nobody can. CI=false says that this is no automatic build.
-wrangler() { CI=false npx --yes wrangler@4.177.0 "$@" --config deploy/wrangler.jsonc; }
-signed_in() {
-  wrangler whoami --json >/dev/null && return
-  echo "Sign in to Cloudflare first: npx wrangler@4.177.0 login" >&2
-  exit 1
-}
 release() { on_machine "sudo bash /opt/seats/current/release.sh $1"; }
 
 back() {

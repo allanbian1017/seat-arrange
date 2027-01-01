@@ -41,7 +41,7 @@ The first start takes a few minutes. Once running, open `http://localhost:5173`.
 
 ### 3. Put it online
 
-It is not online yet. [docs/infra-setup-guide.md](docs/infra-setup-guide.md) explains how to put it there. The website is only files, which Cloudflare serves. The server keeps the data in Firestore, Google's database, and runs on one small Google machine behind Cloudflare.
+The [hosting guide](docs/infra-setup-guide.md) explains how to put the site online. The website is only files, which Cloudflare serves. The server keeps the data in Firestore, Google's database, and runs on one small Google machine behind Cloudflare.
 
 ## Changing the code
 
